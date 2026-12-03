@@ -17040,10 +17040,10 @@ var RLMCore = (function () {
         toast(byCode(index).name + " " + v.toFixed(2) + " " + (v >= cur ? "\u2265" : "\u2264") + " \u63D0\u9192\u5DF2\u6DFB\u52A0");
       };
       syncHomeToolsJL2();
-    }, /* 12-03 用户: 首页上证K线下方加多周期趋势条（日K/周K/60分/30分，拿着/警戒/走+Chandelier止损）*/
-  function idxEmaJL(arr, n) { if (!arr || arr.length < 2) return null; var k = 2/(n+1), v = arr[0]; for (var i=1;i<arr.length;i++) v = arr[i]*k+v*(1-k); return v; }
-  function idxDirJL(cs) { /* A股红涨绿跌：涨=1，跌=-1，盘=0 */ if (!cs || cs.length < 14) return 0; var last = cs[cs.length-1], e13 = idxEmaJL(cs,13), e26 = idxEmaJL(cs,26); if (!e13||!e26) return 0; return (last>e13&&e13>e26) ? 1 : (last<e13&&e13<e26) ? -1 : 0; }
-  function idxChandJL(dayBars) { /* Chandelier: 22日最高 - 3×ATR14 */ try { var dk = dayBars.slice(-23); if (dk.length < 2) return null; var hi22 = Math.max.apply(null, dk.map(function(b){return +b.h;})), atrs = [], prev = dk[0]; for (var i=1;i<dk.length;i++){var d=dk[i],tr=Math.max(+d.h-+d.l,Math.abs(+d.h-+prev.c),Math.abs(+d.l-+prev.c));atrs.push(tr);prev=d;} var atr14=atrs.slice(-14).reduce(function(s,v){return s+v;},0)/Math.min(14,atrs.length); return Math.round((hi22-3*atr14)*100)/100; } catch(e){return null;} }
+    } /* 12-03 用户: 首页上证K线下方加多周期趋势条（日K/周K/60分/30分，拿着/警戒/走+Chandelier止损）*/
+  window.idxEmaJL = function(arr, n) { if (!arr || arr.length < 2) return null; var k = 2/(n+1), v = arr[0]; for (var i=1;i<arr.length;i++) v = arr[i]*k+v*(1-k); return v; };
+  window.idxDirJL = function(cs) { if (!cs || cs.length < 14) return 0; var last = cs[cs.length-1], e13 = window.idxEmaJL(cs,13), e26 = window.idxEmaJL(cs,26); if (!e13||!e26) return 0; return (last>e13&&e13>e26) ? 1 : (last<e13&&e13<e26) ? -1 : 0; };
+  window.idxChandJL = function(dayBars) { try { var dk = dayBars.slice(-23); if (dk.length < 2) return null; var hi22 = Math.max.apply(null, dk.map(function(b){return +b.h;})), atrs = [], prev = dk[0]; for (var i=1;i<dk.length;i++){var d=dk[i],tr=Math.max(+d.h-+d.l,Math.abs(+d.h-+prev.c),Math.abs(+d.l-+prev.c));atrs.push(tr);prev=d;} var atr14=atrs.slice(-14).reduce(function(s,v){return s+v;},0)/Math.min(14,atrs.length); return Math.round((hi22-3*atr14)*100)/100; } catch(e){return null;} };
   window.drawIdxTrendJL = function() {
     var bar = document.getElementById('idxTrendBarJL'); if (!bar) return;
     try {
@@ -17057,8 +17057,8 @@ var RLMCore = (function () {
       /* 状态：拿着=日+周都涨；警戒=日涨但60分跌；走=日跌或破止损 */
       var st = (dirs.day <= 0 || (stop && cur > 0 && cur < stop)) ? 'exit' : (dirs.day > 0 && dirs.wk >= 0) ? 'hold' : 'warn';
       var WORD = {hold:'拿着', warn:'警戒', exit:'走'};
-      function pdCls(d) { return d>0?'up':d<0?'dn':'neu'; }
-      function pdTxt(d) { return d>0?'▲':d<0?'▼':'—'; }
+      var pdCls = function(d) { return d>0?'up':d<0?'dn':'neu'; };
+      var pdTxt = function(d) { return d>0?'▲':d<0?'▼':'—'; };
       var stopTxt = stop ? (stop + (cur>0?' '+(((stop/cur-1)*100).toFixed(1))+'%':'')) : '—';
       bar.className = st;
       bar.hidden = false;
