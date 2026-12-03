@@ -8519,7 +8519,7 @@ setRange = function (lo, hi) {
     mark();
   }
   function mark() { document.querySelectorAll('.zp-per button[data-p]').forEach(function (x) { x.className = +x.getAttribute('data-p') === per ? 'on' : ''; }); var hl = document.querySelector('.zp-per .zp-hl'); if (hl) hl.className = 'zp-hl' + (localStorage.getItem('zp_hl_v1') !== '0' ? ' on' : '');
-    var hl2 = document.querySelector('.zp-per .zp-hl2'); if (hl2) hl2.className = 'zp-hl2' + (localStorage.getItem('zp_hl2_v1') !== '0' ? ' on' : '');
+    var hl2 = document.querySelector('.zp-per .zp-hl2'); if (hl2) hl2.className = 'zp-hl2' + (localStorage.getItem('zp_ob_v1') !== '0' ? ' on' : '');   /* 12-03: OB按钮亮度跟 zp_ob_v1 */
     var pt = document.querySelector('.zp-per .zp-pat'); if (pt) pt.className = 'zp-pat' + (localStorage.getItem('zp_pat_hist_v1') !== '0' ? ' on' : '');
     var fbt = document.querySelector('.zp-per .zp-fib'); if (fbt) fbt.className = 'zp-fib' + (localStorage.getItem('zp_fib_v1') !== '0' ? ' on' : '');
     var bib = document.querySelector('.zp-per .zp-bi'); if (bib) bib.className = 'zp-bi' + (localStorage.getItem('zp_bi_v1') === '1' ? ' on' : '');
@@ -9697,7 +9697,7 @@ function zpTopLayJL() {
     }
   } catch (e1) { }
   try { var w = c.querySelector('svg.acW'), pb = hs.querySelector('.pbJL');
-    if (w && window.__zpBallUpJL) { var sl = $('zpBallJL'); if (!sl) { sl = document.createElement('div'); sl.id = 'zpBallJL'; } if (sl.parentNode !== L) L.appendChild(sl); while (sl.firstChild) sl.removeChild(sl.firstChild); sl.appendChild(w); }   /* 11-25 用户「振幅小球和温度计放我画的地方(现价和表盘中间空着那块), 不要压字压线」 */
+    if (w && window.__zpBallUpJL) { var sl = $('zpBallJL'); if (!sl) { sl = document.createElement('div'); sl.id = 'zpBallJL'; } if (sl.parentNode !== L || sl !== hs.nextSibling) L.insertBefore(sl, hs.nextSibling);   /* 12-03 用户: 振幅球紧跟 #hSub 后面, 不再 appendChild 追到底 */ while (sl.firstChild) sl.removeChild(sl.firstChild); sl.appendChild(w); }
     else if (w && pb) pb.insertBefore(w, pb.firstChild); } catch (e2) { }
   var box = function (cls) { var d = null; for (var i = 0; i < c.children.length; i++) if (c.children[i].classList.contains(cls)) d = c.children[i]; if (!d) { d = document.createElement('div'); d.className = cls; c.appendChild(d); } return d; };
   var r2 = box('zpR2'), r3 = box('zpR3'), r4 = box('zpR4');
