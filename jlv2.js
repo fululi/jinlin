@@ -61,20 +61,24 @@
   function fmtYi(v) { if (!isFinite(v)) return "—"; var a = v / 1e8; return (a >= 0 ? "+" : "") + a.toFixed(1) + "亿"; }
   function pct(v) { return isFinite(v) ? (v >= 0 ? "+" : "") + v.toFixed(2) + "%" : "—"; }
 
-  /* ---------- JSONP（自建，不碰 emJsonpJL） ---------- */
-  var cbN = 0;
+  /* ---------- JSONP（自建，不碰 emJsonpJL / jlReq） ---------- */
+  var cbN = 0, REQ = { attempts: 0, succeeded: 0, failed: 0, active: 0, cacheHits: 0, startedAt: Date.now() };
+  function reqStats() { return { attempts: REQ.attempts, succeeded: REQ.succeeded, failed: REQ.failed, active: REQ.active, cacheHits: REQ.cacheHits, startedAt: REQ.startedAt }; }
+  window.JLV2ReqStatsJL = reqStats;
   function jsonp(hosts, path, cb, tmo) {
     var i = 0, done = false, mycb = "jlv2cb" + (++cbN), tm;
-    function fin() { if (done) return; done = true; clearTimeout(tm); try { delete window[mycb]; } catch (e) { } }
+    REQ.active++;
+    function fin(ok) { if (done) return; done = true; REQ.active--; if (ok) REQ.succeeded++; else REQ.failed++; clearTimeout(tm); try { delete window[mycb]; } catch (e) { } }
     function tryHost() {
       if (done) return;
-      if (i >= hosts.length) { fin(); cb(new Error("all-hosts-fail"), null); return; }
+      if (i >= hosts.length) { fin(false); cb(new Error("all-hosts-fail"), null); return; }
       var h = hosts[i++];
       var s = document.createElement("script");
       var sep = path.indexOf("?") >= 0 ? "&" : "?";
       s.src = h + path + sep + "cb=" + mycb + "&_=" + Date.now();
+      REQ.attempts++; /* 每个真实script请求都计，含换host重试；不是jlReq估算值 */
       tm = setTimeout(function () { s.remove(); tryHost(); }, tmo || 8000);
-      window[mycb] = function (d) { fin(); s.remove(); cb(null, d); };
+      window[mycb] = function (d) { fin(true); s.remove(); cb(null, d); };
       s.onerror = function () { if (!done) { clearTimeout(tm); s.remove(); tryHost(); } };
       document.body.appendChild(s);
     }
@@ -301,18 +305,37 @@
       cb(null, S.atr);
     });
   }
-  function fetchOneEtf(i, cb) {
-    /* ETF状态契约: asOf=净额所属交易日; fetchedAt=组内最早成功收到净额的时间(ms), 非绘制/量比完成时间。
-       quoteAt=实时补值时组内最早f124(ms); 日线源只有日期时为null, 不虚构收盘时刻。
-       flowSource=daykline/ulist; 字段随rows缓存, 旧缓存缺时间仍视为未知。
-       买入闸取300×4(510300/510310/510330/159919); 首页宽基另加510050/588000/159915。
-       买入闸盘中10分钟、午休冻结11:30有效值、盘后须15:00报价; 缺失/过期不计分且禁绿。
-       isToday仅兼容字段, 消费时应重新比较asOf; 日线单有日期不能证明盘后已收盘。 */
-    /* jl-C: 第4项=多只合并(4只沪深300ETF按日期求和, 都有的日期才算); 日K盘中无今日行→9:30后用ulist实时f62(f124须为今天)补今日; 补不上则asOf=最后一行日期, 卡面标"截至" */
+  var ETF_HIST = { flow: {}, amt: {} }, ETF_FLY = false, ETF_Q = [];
+  function etfPhaseJL() { var w = new Date().getDay(), n = nowMin(); return (w === 0 || w === 6 || n < 930) ? "pre" : n >= 1500 ? "close" : "live"; }
+  function etfDayJL(kind, sid, path, cb) {
+    var key = today() + "|" + etfPhaseJL() + "|" + sid, box = ETF_HIST[kind], hit = box[key];
+    if (hit) { REQ.cacheHits++; cb(null, hit.rows, hit.at); return; }
+    jsonp(P2H, path, function (e, d) {
+      var rows = !e && d && d.data && d.data.klines && d.data.klines.length ? d.data.klines : null;
+      if (!rows) { cb(e || new Error(kind)); return; }
+      var at = Date.now(); box[key] = { rows: rows, at: at }; cb(null, rows, at);
+    });
+  }
+  function etfLiveJL(cb) {
+    var ids = [], seen = {};
+    CFG.etfs.forEach(function (e) { (e[3] || [e[0]]).forEach(function (sid) { if (!seen[sid]) { seen[sid] = 1; ids.push(sid); } }); });
+    jsonp(P2, "/api/qt/ulist.np/get?fltt=2&invt=2&fields=f12,f62,f124,f6&secids=" + ids.join(",") + "&ut=" + UT, function (e, d) {
+      var dl = !e && d && d.data && d.data.diff ? (Array.isArray(d.data.diff) ? d.data.diff : Object.values(d.data.diff)) : [], byCode = {}, out = {};
+      dl.forEach(function (r) { byCode[String(r.f12)] = r; });
+      ids.forEach(function (sid) { if (byCode[sid.slice(2)]) out[sid] = byCode[sid.slice(2)]; });
+      cb(out);
+    });
+  }
+  function liveRowsJL(sids, live, field) {
+    var dl = sids.map(function (sid) { return live && live[sid]; });
+    return dl.length === sids.length && dl.every(function (r) { return r && r.f124 && new Date(+r.f124 * 1e3).toLocaleDateString("sv-SE") === today() && isFinite(+r[field]); }) ? dl : null;
+  }
+  function fetchOneEtf(i, live, cb) {
+    /* asOf/fetchedAt/quoteAt/flowSource原契约不变；四只300ETF仍按同日期对齐。 */
     var e0 = CFG.etfs[i], sids = e0[3] || [e0[0]], got = [], received = [], left = sids.length, bad = null;
     sids.forEach(function (sid, j) {
-      jsonp(P2H, "/api/qt/stock/fflow/daykline/get?secid=" + sid + "&lmt=25&end=20500101&fields1=f1,f2,f3,f7&fields2=f51,f52&ut=" + UT, function (e, d) {
-        if (e || !d || !d.data || !d.data.klines || !d.data.klines.length) bad = e || new Error("etf" + i); else { got[j] = d.data.klines; received[j] = Date.now(); }
+      etfDayJL("flow", sid, "/api/qt/stock/fflow/daykline/get?secid=" + sid + "&lmt=25&end=20500101&fields1=f1,f2,f3,f7&fields2=f51,f52&ut=" + UT, function (e, rows, at) {
+        if (e) bad = e; else { got[j] = rows; received[j] = at; }
         if (--left > 0) return;
         if (bad) { cb(bad); return; }
         var m = {};
@@ -325,24 +348,15 @@
           var avgAbs = prev.length ? prev.reduce(function (a, r) { return a + Math.abs(r.v); }, 0) / prev.length : NaN;
           var d5 = arr.slice(-5).reduce(function (a, b) { return a + b.v; }, 0);
           var out = { secid: e0[0], name: e0[1], code: e0[2], today: last.v, asOf: last.d, fetchedAt: fetchedAt, quoteAt: quoteAt, flowSource: flowSource, isToday: last.d === today(), rel: isFinite(avgAbs) && avgAbs > 0 ? last.v / avgAbs : NaN, d5: d5, arr: arr };
-          fetchVolRatio(sids, function (vr) { out.vr = vr; cb(null, out); }); /* jl-VR: 成交额量比, 同步性用 */
+          fetchVolRatio(sids, live, function (vr) { out.vr = vr; cb(null, out); });
         };
-        // 即使日线已有今日行也核对实时f124，防止把刚收到的旧日内累计当新报价/收盘值。
-        var _wd = new Date().getDay(); if (_wd === 0 || _wd === 6 || nowMin() < 930) { fin(); return; }
-        jsonp(P2, "/api/qt/ulist.np/get?fltt=2&invt=2&fields=f12,f62,f124&secids=" + sids.join(",") + "&ut=" + UT, function (e2, d2) {
-          try {
-            var dl = d2 && d2.data && d2.data.diff ? (Array.isArray(d2.data.diff) ? d2.data.diff : Object.values(d2.data.diff)) : [];
-            var ok = !e2 && dl.length === sids.length && dl.every(function (r) { return r.f124 && new Date(+r.f124 * 1e3).toLocaleDateString("sv-SE") === today() && isFinite(+r.f62); });
-            if (ok) {
-              if (arr[arr.length - 1].d === today()) arr.pop();
-              arr.push({ d: today(), v: dl.reduce(function (a, r) { return a + +r.f62; }, 0) });
-              fetchedAt = Date.now();
-              quoteAt = Math.min.apply(null, dl.map(function (r) { return +r.f124 * 1e3; }));
-              flowSource = "ulist";
-            }
-          } catch (e3) {}
-          fin();
-        });
+        var dl = liveRowsJL(sids, live, "f62");
+        if (dl) {
+          if (arr[arr.length - 1].d === today()) arr.pop();
+          arr.push({ d: today(), v: dl.reduce(function (a, r) { return a + +r.f62; }, 0) });
+          fetchedAt = Date.now(); quoteAt = Math.min.apply(null, dl.map(function (r) { return +r.f124 * 1e3; })); flowSource = "ulist";
+        }
+        fin();
       });
     });
   }
@@ -371,27 +385,51 @@
     var base = trimMeanJL(rows.slice(-21, -1).map(function (r) { return r.a; }));
     return { vr: base > 0 ? last.a / frac / base : NaN, frac: frac, d: last.d, live: live };
   }
-  function fetchVolRatio(sids, cb) {
+  function fetchVolRatio(sids, live, cb) {
     var got = [], left = sids.length, bad = false;
     sids.forEach(function (sid, j) {
-      jsonp(P2H, "/api/qt/stock/kline/get?secid=" + sid + "&klt=101&fqt=0&lmt=25&end=20500101&fields1=f1&fields2=f51,f57&ut=" + UT, function (e, d) {
-        if (e || !d || !d.data || !d.data.klines || !d.data.klines.length) bad = true; else got[j] = d.data.klines;
+      etfDayJL("amt", sid, "/api/qt/stock/kline/get?secid=" + sid + "&klt=101&fqt=0&lmt=25&end=20500101&fields1=f1&fields2=f51,f57&ut=" + UT, function (e, rows) {
+        if (e) bad = true; else got[j] = rows;
         if (--left > 0) return;
         if (bad) { cb(null); return; }
         var m = {};
         got.forEach(function (kl) { kl.forEach(function (r) { var p = r.split(","), o = m[p[0]] || (m[p[0]] = { n: 0, a: 0 }); o.n++; o.a += +p[1]; }); });
-        var rows = Object.keys(m).sort().filter(function (k) { return m[k].n === sids.length; }).map(function (k) { return { d: k, a: m[k].a }; });
-        try { cb(volRatioCalc(rows, today(), nowMin())); } catch (e2) { cb(null); }
+        var rows2 = Object.keys(m).sort().filter(function (k) { return m[k].n === sids.length; }).map(function (k) { return { d: k, a: m[k].a }; });
+        var dl = liveRowsJL(sids, live, "f6");
+        if (dl && rows2.length) {
+          if (rows2[rows2.length - 1].d === today()) rows2.pop();
+          rows2.push({ d: today(), a: dl.reduce(function (a, r) { return a + +r.f6; }, 0) });
+        }
+        try { cb(volRatioCalc(rows2, today(), nowMin())); } catch (e2) { cb(null); }
       });
     });
   }
   function fetchEtfs(cb) {
-    var out = [], left = CFG.etfs.length, bad = 0;
-    CFG.etfs.forEach(function (e0, i) {
-      setTimeout(function () {
-        fetchOneEtf(i, function (e, r) { if (e) { bad++; } else { out[i] = r; } if (--left <= 0) { if (bad >= CFG.etfs.length) { try { window.__jlDg && window.__jlDg.fail("jlv2:etf", function () { return new Promise(function (res) { fetchEtfs(function (e2) { paint(); res(!e2); }); }); }, "东财ETF净额通道受阻(网络/IP或风控)", function () { return !!(S.etf && S.etf.some(Boolean)); }); } catch (eD) {} cb(new Error("etf-all")); return; } S.etf = out; S.etfAt = hhmm(String(nowMin()).padStart(4, "0")); try { window.__jlDg && window.__jlDg.ok("jlv2:etf"); } catch (eO) {} lsSet("jlv2_etf_v1", { date: today(), rows: out, at: S.etfAt }); S.etfMs = Date.now(); try { document.dispatchEvent(new CustomEvent("jl:etf", { detail: out[0] || null })); } catch (eE) {} /* jl-B2-N1: 首页国家队A卡改读本结果, 不再自拉同4只ETF */ cb(null, out); } });
-      }, i * 350);
-    });
+    if (cb) ETF_Q.push(cb);
+    if (ETF_FLY) return; /* 启动/回前台/降级重试不叠发 */
+    ETF_FLY = true;
+    function done(e, out) { ETF_FLY = false; var q = ETF_Q.splice(0); q.forEach(function (f) { try { f(e, out); } catch (eQ) {} }); }
+    function run(live) {
+      var out = [], left = CFG.etfs.length, bad = 0;
+      CFG.etfs.forEach(function (e0, i) {
+        setTimeout(function () {
+          fetchOneEtf(i, live, function (e, r) {
+            if (e) bad++; else out[i] = r;
+            if (--left > 0) return;
+            if (bad >= CFG.etfs.length) {
+              try { window.__jlDg && window.__jlDg.fail("jlv2:etf", function () { return new Promise(function (res) { fetchEtfs(function (e2) { paint(); res(!e2); }); }); }, "东财ETF净额通道受阻(网络/IP或风控)", function () { return !!(S.etf && S.etf.some(Boolean)); }); } catch (eD) {}
+              done(new Error("etf-all")); return;
+            }
+            S.etf = out; S.etfAt = hhmm(String(nowMin()).padStart(4, "0"));
+            try { window.__jlDg && window.__jlDg.ok("jlv2:etf"); } catch (eO) {}
+            lsSet("jlv2_etf_v1", { date: today(), rows: out, at: S.etfAt }); S.etfMs = Date.now();
+            try { document.dispatchEvent(new CustomEvent("jl:etf", { detail: out[0] || null })); } catch (eE) {}
+            done(null, out);
+          });
+        }, i * 350);
+      });
+    }
+    var wd = new Date().getDay(); if (wd === 0 || wd === 6 || nowMin() < 930) run({}); else etfLiveJL(run);
   }
   /* jl-P2: ETF份额快照(ulist f38, 东财ETF该字段=基金份额, 待手机端确认). 按f124数据日存, 相邻两日份额差×最新价≈当日申赎金额 */
   function fetchShares(cb) {
@@ -451,13 +489,20 @@
   var CON_MAP = (window.__JL_CONCEPTS__ && window.__JL_CONCEPTS__.map) || {};
   function conOf(code) { var v = CON_MAP[code]; return (v && v.mc) || ""; } /* 主概念: 每票恰一个, 统计唯一归属 */
   S.ownYd = S.ownYd || []; /* 本模块补抓的异动事件（8205/8218/8202）*/
+  function ownYdKeyJL(x) { return String(x.c) + "|" + String(x.t) + "|" + String(x.tm); }
+  function mergeOwnYdJL(rows) {
+    var mp = new Map(), seq = 0;
+    (S.ownYd || []).concat(rows || []).forEach(function (x) { if (!x || !x.c) return; mp.set(ownYdKeyJL(x), { x: x, q: seq++ }); });
+    S.ownYd = Array.from(mp.values()).sort(function (a, b) { return (+a.x.tm - +b.x.tm) || (a.q - b.q); }).slice(-600).map(function (v) { return v.x; });
+    return S.ownYd;
+  }
   function fetchOwnYd(cb) {
     var tys = ["8205", "8218", "8202"], left = tys.length, okN = 0; /* jl-1076: 通道存活(返回过有效数据)与事件有无分离——区分"真无事件"和"取不到" */
     tys.forEach(function (ty) {
       jsonp(P2X, "/getAllStockChanges?type=" + ty + "&pageindex=0&pagesize=200&ut=" + UT + "&dpt=wzchanges", function (e, d) {
         if (!e && d && d.data && d.data.allstock) {
           okN++;
-          d.data.allstock.forEach(function (x) { S.ownYd.push({ c: String(x.c), m: +x.m, n: String(x.n), t: +x.t, tm: +x.tm }); });
+          mergeOwnYdJL(d.data.allstock.map(function (x) { return { c: String(x.c), m: +x.m, n: String(x.n), t: +x.t, tm: +x.tm }; }));
         }
         if (--left <= 0) { S.ydFetchOk = okN > 0; cb(null, S.ownYd); }
       });
@@ -518,19 +563,22 @@
       if (arr.length) { pts[code] = arr; cumKeys[code] = byKey; }
     });
     /* 全市场每分钟成交额 = 沪000001+深综399106 累计额差分（399001为成分指口径偏小不用） */
-    var slots = {}, allK = {}, prev = 0;
+    var slots = {}, allK = {}, prev = 0, prevK = "";
+    function txAdjacentJL(a, b) { var x = txMin(a), y = txMin(b); return y - x === 1 || (x === 690 && (y === 780 || y === 781)); } /* 午休算相邻交易分钟；普通缺口不算 */
     CFG.tx.amt.forEach(function (x) { Object.keys(cumKeys[x[0]] || {}).forEach(function (k) { allK[k] = 1; }); });
     Object.keys(allK).sort().forEach(function (k) {
       var tot = 0, full = true;
       CFG.tx.amt.forEach(function (x) { var v = (cumKeys[x[0]] || {})[k]; if (v == null) { full = false; return; } tot += v; });
       if (!full) return; /* 午休边界某源缺该分钟→跳过, 不串位 */
-      slots[k] = Math.max(0, tot - prev); prev = tot;
+      var dv = Math.max(0, tot - prev);
+      slots[k] = prevK && !txAdjacentJL(prevK, k) ? null : dv; /* 缺分钟时差值归属未知，不伪造放量/缩量 */
+      prev = tot; prevK = k;
     });
     S.tx = { ok: true, date: dtx, today: !!dtx && (dtx.replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3") === today()), pts: pts, slots: slots };
     /* 量能基准入库: 完整日曲线幂等入库, 保留 amtBasis+1 天（休市补看上一交易日也能入, 部分曲线>100分钟才收防污染） */
     if (dtx && Object.keys(slots).length > 100) {
       var st = lsGet("jlv2_amt_v1", {}) || {}; st.days = st.days || {};
-      var day = {}; Object.keys(slots).forEach(function (k) { day[k] = Math.round(slots[k]); });
+      var day = {}; Object.keys(slots).forEach(function (k) { if (slots[k] != null && isFinite(slots[k])) day[k] = Math.round(slots[k]); });
       st.days[dtx] = day;
       var dk = Object.keys(st.days).sort();
       for (var q = 0; q < dk.length - (CFG.tx.amtBasis + 1); q++) delete st.days[dk[q]];
@@ -539,14 +587,15 @@
   }
   /* 指数事件: 1分钟|环比|≥idx1m 或 5分钟净幅≥idx5m → 快拉/快跳水; 同向idxCool分钟内合并(时间滚最新, 幅度取更强) */
   function calcIdxEv(pts, cf) {
-    var raw = [], i;
-    for (i = 1; i < pts.length; i++) {
-      var m1 = (pts[i][1] - pts[i - 1][1]) / pts[i - 1][1] * 100;
-      if (Math.abs(m1) >= cf.idx1m) { raw.push({ start: pts[i][0], mn: pts[i][0], dir: m1 > 0 ? 1 : -1, m1: m1, m5: null }); continue; }
-      if (i >= 5) {
-        var m5 = (pts[i][1] - pts[i - 5][1]) / pts[i - 5][1] * 100;
-        if (Math.abs(m5) >= cf.idx5m) raw.push({ start: pts[i][0], mn: pts[i][0], dir: m5 > 0 ? 1 : -1, m1: m1, m5: m5 });
-      }
+    var raw = [], i, byMn = {};
+    pts.forEach(function (p) { if (p && isFinite(+p[1]) && +p[1] > 0) byMn[+p[0]] = +p[1]; });
+    function sameSession(a, b) { return (a <= 690 && b <= 690) || (a >= 780 && b >= 780); }
+    for (i = 0; i < pts.length; i++) {
+      var mn = +pts[i][0], cur = byMn[mn], p1 = byMn[mn - 1], p5 = byMn[mn - 5];
+      var m1 = p1 > 0 && sameSession(mn - 1, mn) ? (cur - p1) / p1 * 100 : null;
+      if (m1 != null && Math.abs(m1) >= cf.idx1m) { raw.push({ start: mn, mn: mn, dir: m1 > 0 ? 1 : -1, m1: m1, m5: null }); continue; }
+      var m5 = p5 > 0 && sameSession(mn - 5, mn) ? (cur - p5) / p5 * 100 : null;
+      if (m5 != null && Math.abs(m5) >= cf.idx5m) raw.push({ start: mn, mn: mn, dir: m5 > 0 ? 1 : -1, m1: m1, m5: m5 });
     }
     var out = [];
     raw.forEach(function (e) {
@@ -564,8 +613,9 @@
     var ks = Object.keys(slots).sort(), up = null, dn = null, i, j;
     for (i = cf.amtWin - 1; i < ks.length; i++) {
       var sum = 0, bsum = 0, bn = 0;
-      for (j = i - cf.amtWin + 1; j <= i; j++) { sum += slots[ks[j]] || 0; var b = basis[ks[j]]; if (b != null && b > 0) { bsum += b; bn++; } }
-      if (bn < cf.amtWin || bsum <= 0) continue; /* 基准窗不满(首日/尾段)不判定 */
+      var valid = true;
+      for (j = i - cf.amtWin + 1; j <= i; j++) { var sv = slots[ks[j]]; if (sv == null || !isFinite(sv) || sv < 0) { valid = false; break; } sum += sv; var b = basis[ks[j]]; if (b != null && b > 0) { bsum += b; bn++; } }
+      if (!valid || bn < cf.amtWin || bsum <= 0) continue; /* 当前窗或基准窗不满不判定 */
       var r = sum / bsum;
       if (r >= cf.amtUp) up = { mn: txMin(ks[i]), r: r, amt: sum, avg: bsum };
       else if (r <= cf.amtDn) dn = { mn: txMin(ks[i]), r: r, amt: sum, avg: bsum };
@@ -585,9 +635,8 @@
     var cc = lsGet("jinlin_yd_v1", null);
     var evs = [];
     if (cc && cc.date === today() && cc.ev && cc.ev.length) evs = cc.ev.slice(0, 1200); /* jl-1080: 800→1200对齐主模块写入上限——主模块按类型分块append, 800截掉尾部类型(8205/8218/8219/8220/8221/8222恒丢失)=板块异动恒0第二根因 */
-    (S.ownYd || []).forEach(function (x) {
-      if (!evs.some(function (e) { return e.c === x.c && e.t === x.t && e.tm === x.tm; })) evs.push(x);
-    });
+    var evSeen = new Set(evs.map(ownYdKeyJL));
+    (S.ownYd || []).forEach(function (x) { var k = ownYdKeyJL(x); if (!evSeen.has(k)) { evSeen.add(k); evs.push(x); } });
     if (CFG.yd.exst) evs = evs.filter(function (e) { return e && !/ST/.test(String(e.n || "")); }); /* jl-1078: 剔除ST/*ST(S*ST同名命中)——5%涨跌停口径≠主板, 六组聚合/代表个股/扩散横幅/最新全不掺入; 原始缓存不动, 只滤聚合入口 */
     /* jl-1076: tm实为HHMMSS(如144506=14:45:06), 原闸按HHMM(930~1500)比对=全量误筛——"大盘异动恒0组"自上线即如此的根源。统一换算真实分钟再过滤/分桶(原HHMM直接除以15跨整点还会出9:90伪时刻) */
     var toMin = function (v) { v = +v; return v > 2359 ? Math.floor(v / 10000) * 60 + Math.floor(v % 10000 / 100) : Math.floor(v / 100) * 60 + v % 100; };
@@ -1134,7 +1183,7 @@
   window.__JLV2P__ = function () { try { paint(); } catch (e) {} };
   window.__JLV2C__ = CFG;
   window.__JLV2TD__ = curTd; /* jl-B1-G1: 数据所属交易日(快照f124口径, 周末=上周五)单一真源, 板块强度等只读调用 */
-  window.__JLV2T__ = { calcIdxEv: calcIdxEv, calcAmtEv: calcAmtEv, fetchTxMin: fetchTxMin, deriveState: deriveState, deriveStruct: deriveStruct, tempPctJL: tempPctJL, gjdWide: gjdWide, shareFlow: shareFlow }; /* jl-gate: 买入闸只读调用 */ /* jl-1077: 纯函数暴露, 便于回测校准 */
+  window.__JLV2T__ = { calcIdxEv: calcIdxEv, calcAmtEv: calcAmtEv, parseTx: parseTx, fetchTxMin: fetchTxMin, fetchEtfs: fetchEtfs, deriveState: deriveState, deriveStruct: deriveStruct, tempPctJL: tempPctJL, gjdWide: gjdWide, shareFlow: shareFlow, mergeOwnYdJL: mergeOwnYdJL, buildGroups: buildGroups, volRatioCalc: volRatioCalc }; /* jl-gate: 买入闸只读调用 */ /* jl-1077: 纯函数暴露, 便于回测校准 */
 
   function smallOf(h) { var m0 = /<small>([\s\S]*)<\/small>/.exec(h || ""); return m0 ? m0[1] : ""; }
   function innerSum(x) { return String(x || "").replace("点标题展开", "").replace(/^<span class="jsum">/, "").replace(/<\/span>$/, ""); }

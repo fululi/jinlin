@@ -80,7 +80,13 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
     + ".gvJL i.tgT{font:700 9px/13px -apple-system,sans-serif;font-style:normal;background:#fff;color:#000;border-radius:3px;padding:0 4px;margin-left:4px}";
   function ensureCss() { if (!document.getElementById("gvCssJL")) { const s = document.createElement("style"); s.id = "gvCssJL"; s.textContent = CSS + ".gvTogJL{display:flex;align-items:baseline;gap:5px;width:100%;text-align:left;border:0;background:none;color:#fff;font:700 11.5px -apple-system,sans-serif;padding:4px 2px;min-height:0}.gvTogJL .gvPxJL{margin-left:auto;font:700 10.5px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.85)}.gvFoldAllJL>.gvJL{display:none!important}.gvJL .fx.fxell{font:700 10px -apple-system,'PingFang SC',sans-serif;color:rgba(255,255,255,.5);padding:1px 0}.gvJL .farB{margin-left:auto;font:800 10px -apple-system,'PingFang SC',sans-serif;font-style:normal;background:rgba(255,150,60,.2);border:1px solid rgba(255,150,60,.7);border-radius:6px;padding:0 5px;color:#ffb46a;white-space:nowrap}"; document.head.appendChild(s); } }
 
-  async function J(u) { const r = await fetch(u + (u.includes("?") ? "&" : "?") + "_t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }); if (!r.ok) throw Error("HTTP " + r.status); return r.json(); }
+  const REQ = { fetchAttempts: 0, jsonpAttempts: 0, succeeded: 0, failed: 0, active: 0, startedAt: Date.now() };
+  function reqStats() { return { fetchAttempts: REQ.fetchAttempts, jsonpAttempts: REQ.jsonpAttempts, attempts: REQ.fetchAttempts + REQ.jsonpAttempts, succeeded: REQ.succeeded, failed: REQ.failed, active: REQ.active, startedAt: REQ.startedAt }; }
+  async function J(u) {
+    REQ.fetchAttempts++; REQ.active++;
+    try { const r = await fetch(u + (u.includes("?") ? "&" : "?") + "_t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }); if (!r.ok) throw Error("HTTP " + r.status); const d = await r.json(); REQ.succeeded++; return d; }
+    catch (e) { REQ.failed++; throw e; } finally { REQ.active--; }
+  }
   async function mk(c, k, end, n) { const d = await J("https://proxy.finance.qq.com/ifzqgtimg/appstock/app/kline/mkline?param=" + c + ",m" + k + "," + (end || "") + "," + (n || 320)); return (d.data[c]["m" + k] || []).map((r) => ({ t: r[0], o: +r[1], c: +r[2], h: +r[3], l: +r[4], v: +r[5] })); }
   /* 1分钟一次只给320根(约1.3天), 按结束时刻往前再补一页800根, 凑满近5个交易日 */
   async function mk1(c) { const a = await mk(c, 1); if (!a.length) return a; let b = []; try { b = await mk(c, 1, a[0].t, 800); } catch (e) { } const s = a[0].t; return b.filter((x) => x.t < s).concat(a); }
@@ -88,7 +94,15 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
   async function mn(c) { const d = await J("https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=" + c); const x = d.data[c]; let pv = 0; return { date: x.data.date, pts: x.data.data.map((s) => { const a = s.split(" "), cv = +a[2], v = cv - pv; pv = cv; return { t: a[0], p: +a[1], v: v }; }) }; }
 
   /* ===== jl-1197: 东财备选——腾讯失败先原地重试一次, 仍失败才走东财; 每只票各自判断, 不设全局标记 ===== */
-  const EM = (u) => new Promise((ok, no) => { const cb = "gvEM" + Date.now() + Math.floor(Math.random() * 1e6), sc = document.createElement("script"); const done = () => { try { delete window[cb]; } catch (e) { } sc.remove(); }; const tm = setTimeout(() => { done(); no(Error("东财超时")); }, 10000); window[cb] = (d) => { clearTimeout(tm); done(); ok(d); }; sc.onerror = () => { clearTimeout(tm); done(); no(Error("东财连不上")); }; sc.src = u + "&cb=" + cb + "&_=" + Date.now(); document.head.appendChild(sc); });
+  const EM = (u) => new Promise((ok, no) => {
+    const cb = "gvEM" + Date.now() + Math.floor(Math.random() * 1e6), sc = document.createElement("script"); let live = true;
+    REQ.jsonpAttempts++; REQ.active++;
+    const done = (good) => { if (!live) return; live = false; REQ.active--; if (good) REQ.succeeded++; else REQ.failed++; try { delete window[cb]; } catch (e) { } sc.remove(); };
+    const tm = setTimeout(() => { done(false); no(Error("东财超时")); }, 10000);
+    window[cb] = (d) => { clearTimeout(tm); done(true); ok(d); };
+    sc.onerror = () => { clearTimeout(tm); done(false); no(Error("东财连不上")); };
+    sc.src = u + "&cb=" + cb + "&_=" + Date.now(); document.head.appendChild(sc);
+  });
   const emId = (c) => (/^sh/i.test(c) ? "1." : "0.") + String(c).replace(/\D/g, "");
   async function emK(c, klt, lmt) { const d = await EM("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=" + emId(c) + "&klt=" + klt + "&fqt=1&lmt=" + lmt + "&end=20500101&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56"); const k = d && d.data && d.data.klines; if (!k || !k.length) throw Error("东财无数据"); return k.map((r) => { const a = r.split(","); return { t: klt === 101 ? a[0] : a[0].replace(/\D/g, ""), o: +a[1], c: +a[2], h: +a[3], l: +a[4], v: +a[5] }; }); }
   /* 1分钟线聚合成 k 分钟线, 时刻标在K线结束(与腾讯 mkline 同口径: 09:30 撮合根并入第一根) */
@@ -173,7 +187,7 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
       if (!m) grp.push({ bull: g.bull, lo: z[0], hi: z[1], mem: [g] });
       else { m.mem.push(g); m.lo = Math.min(m.lo, z[0]); m.hi = Math.max(m.hi, z[1]); }
     });
-    const ck = (() => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), w = d.getDay(); return (w === 0 || w === 6 || m < 570 || m >= 900) ? 3 : m < 630 ? 0 : m < 810 ? 1 : m < 870 ? 2 : 3; })();
+    const ck = (() => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), w = d.getDay(); return (w === 0 || w === 6 || m < 570 || m >= 900) ? 3 : m < 630 ? null : m < 810 ? 0 : m < 870 ? 1 : m < 900 ? 2 : 3; })(); /* null=10:30前，尚无“到10:30仍未补”条件样本 */
     const rt = RT[code];
     const m1d = m1.map((x) => ({ t: dg(x.t), h: x.h, l: x.l }));
     grp.forEach((g) => {
@@ -190,8 +204,9 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
         if (td && age >= 0) { const r = td[g.bull ? "u" : "d"][1 + Math.min(age, 5)]; g.rt = md(bd) + "起·已挂" + (age + 1) + "天 · 下一交易日补 " + r[1] + "% · 3日内补 " + r[2] + "%（样本" + r[0] + "）"; g.pr = [null, r[1], r[2]]; }
         else if (td && age < 0) { const r = td[g.bull ? "u" : "d"][0]; g.rt = "今日形成 · 当天补 " + r[1] + "% · 次日前补 " + r[2] + "% · 3日内补 " + r[3] + "%"; g.pr = [r[1], r[2], r[3]]; }
       } else if (bd === today) {   /* 今天形成的分钟缺口: 本地重算表(该时点仍未补) */
-        const r = MT[code] && MT[code][L] ? (MT[code][L][ck] || [])[g.bull ? 0 : 1] : null;
-        g.rt = !r ? "" : r[0] < 5 ? "样本不足（" + r[0] + "个）" : (ck < 3 ? "当天补 " + r[1] + "% · " : "") + "次日前 " + r[2] + "% · 3日内 " + r[3] + "%（" + r[0] + "个）"; g.pr = !r || r[0] < 5 ? null : (ck < 3 ? [r[1], r[2], r[3]] : [null, r[2], r[3]]);
+        const r = ck == null ? null : MT[code] && MT[code][L] ? (MT[code][L][ck] || [])[g.bull ? 0 : 1] : null;
+        g.rt = ck == null ? "10:30后出同条件概率" : !r ? "" : r[0] < 5 ? "样本不足（" + r[0] + "个）" : (ck < 3 ? "当天补 " + r[1] + "% · " : "") + "次日前 " + r[2] + "% · 3日内 " + r[3] + "%（" + r[0] + "个）";
+        g.pr = ck == null || !r || r[0] < 5 ? null : (ck < 3 ? [r[1], r[2], r[3]] : [null, r[2], r[3]]);
       } else g.rt = md(bd) + "起的分钟缺口 · 隔日无统计";   /* jl-gapfix: 原拿"今天形成"的概率套到往天缺口上, 偏高, 不再显示 */
       g.born = g.mem.slice().sort((a, b) => dg(a.t) - dg(b.t)).map((m) => ({ lv: m.lv, t: dg(m.t) }));
       const t0 = g.born[0].t.padEnd(12, "9").slice(0, 12), segs = []; let on = false;
@@ -378,5 +393,6 @@ dgp.forEach((g) => {
       document.querySelectorAll('.hldGapRowJL[data-gv="' + code + '"]').forEach((el) => paint(el, code));
     });
   }
-  window.JLGapIV = { render, compute, _st: ST };
+  window.JLGapIV = { render, compute, reqStats, _st: ST };
+  window.JLGapIVReqStats = reqStats;
 })();
