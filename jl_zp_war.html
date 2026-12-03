@@ -6,6 +6,7 @@
 <!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=4" data-src="zp"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>做T作战屏</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1520'/%3E%3Cpath d='M12 42L25 29l10 8 17-20' fill='none' stroke='%23ffc654' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:dark;--bg:#131722;--card:#1e222d;--sub:#181c27;--line:#2a2e39;--txt:#ffffff;--dim:#e6e9f0;--red:#f23645;--green:#22ab94;--amber:#ffb84d;--gold:#ffd66e;--blue:#7ab8ff;--ink:#eef3f8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:light) and (min-width:99999px){:root:not([data-theme="dark"]){color-scheme:light;--bg:#f2f4f7;--card:#fff;--sub:#f2f5f8;--line:#dce2e9;--txt:#17212b;--dim:#5b6c7c;--red:#d9363e;--green:#0d9a60;--amber:#b06a00;--gold:#977100;--blue:#1f63c2;--ink:#17212b}}
@@ -620,7 +621,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   <button class="cta" id="cta">▶ 看盘中引擎怎么做上周五</button>
 </div>
 
-<div id="duoJL"><div class="card duo" id="resoCard"><div class="duoH"><b>今日共振</b><span class="duoT" id="resoTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="resoMiniJL"></div><div class="duoW" id="jlResoMountJL"></div></div><div class="card duo" id="waveCardJL"><div class="duoH"><b>日线波段</b><span class="duoT" id="waveTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="waveMiniJL"></div></div><div class="card duo" id="mptCardJL"><div class="duoH"><b>多周期共振</b><span class="duoT" id="mptTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="mptMiniJL"></div></div></div>
+<div id="duoJL"><div class="card duo" id="resoCard"><div class="duoH"><b>今日共振</b><span class="duoT" id="resoTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="resoMiniJL"></div><div class="duoW" id="jlResoMountJL"></div></div><div class="card duo" id="waveCardJL"><div class="duoH"><b>日线波段</b><span class="duoT" id="waveTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="waveMiniJL"></div></div><div class="card duo" id="mptCardJL"><div class="duoH"><b>周期共振</b><span class="duoT" id="mptTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="mptMiniJL"></div></div></div>
 <div class="card" id="truleCard"><div id="jlTRuleMountJL"></div></div>
 <!-- 11-21 用户「先把计算买卖(做T算账)做好」: 旧「仓位测算·周五跑测」卡(价格和1900股写死)换成 jl_tbook.js 做T算账 -->
 <div class="card sizecard">
@@ -834,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '多空', 'DK', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=5"></script>
+<script src="jl_tri.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=5"></script>
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -1612,11 +1613,11 @@ var legLabJL = function (x, y, isH, p, ref, pcOn, pend) {   /* pcOn: 第二行�
   window.__LBLASTJL = LB.slice();   /* 11-20 02:37: 实时振幅标签防压用(上一帧标签框位置) */
   if (pend) {   /* 待确认: 小方块改成虚线空框, 整个标签半透明; 反向走够阈值后这一点进入确认列表, 自动换成实心那套 */
     gh.appendChild(el('rect', { x: x0c, y: by0 + 1, width: 10, height: 10, rx: 2.5, fill: 'none', stroke: isH ? '#ff5fb0' : '#4f9dff', 'stroke-width': .9, 'stroke-dasharray': '1.5 1.2' }));
-    if (!noPreJL) { /* 12-03 用户「分时那一排（高）这个去掉」: 删高/低文字，只保留色块 */ }
+    if (!noPreJL) { var tq = tx(x0c + 5, by0 + 8.8, isH ? '高' : '低', isH ? '#ff9fd0' : '#a0ccff', 7.5, 'middle', 400); tq.removeAttribute('stroke'); tq.setAttribute('opacity', 0.95); gh.appendChild(tq); }   /* 12-04 用户「之前还有亮白色的高低字现在都没了」: 恢复 11-23 版的 高/低 字(待确认=淡粉/淡蓝), 12-03 误删 */
   } else {
   /* 11-13 用户: 高=粉底白字, 低=蓝底白字, 细、清楚 (tx 自带3px深色描边会把小方块糊成黑底 → 这里去掉描边) */
   gh.appendChild(el('rect', { x: x0c, y: by0 + 1, width: 10, height: 10, rx: 2.5, fill: isH ? '#ff4fa8' : '#2f86ff' }));
-  if (!noPreJL) { /* 12-03 用户「分时那一排（高）这个去掉」: 删高/低文字，只保留色块 */ }
+  if (!noPreJL) { var hq = tx(x0c + 5, by0 + 8.9, isH ? '高' : '低', '#fff', 7.8, 'middle', 400); hq.removeAttribute('stroke'); hq.removeAttribute('stroke-width'); gh.appendChild(hq); }   /* 12-04 用户「之前还有亮白色的高低字现在都没了」: 恢复 11-23 版色块里的亮白 高/低 字, 12-03 误删 */
   }
   /* 11-13 用户「压字了, 字细一些亮一些要清晰」: 去掉粗描边(字发糊), 改成字后面一块半透明深底(压着线/iv带也看得清), 字细、颜色提亮 */
   /* 11-13 用户「不要黑色背景重复多次」: 撤掉每个标签后面的深底; 改成很细的深色描边(0.9), 字细不糊 */
@@ -1912,7 +1913,7 @@ if (ext && SP[ext.ix]) {
           }
         } catch (ePdJL) { }
       }
-      try { if (localStorage.getItem('zp_hl2_v1') !== '0' && window.zpHL2JL) window.zpHL2JL(gh, SP, KJL, perJL, xSPJL, Y, YLO, YHI, PX0, LX, el); } catch (eHL2) { }   /* 11-25c 新高低点层(口径表 HL1) */
+      /* 12-04 用户：原“高”按钮已替换为 OB，停用旧高低点折线层；HL 红蓝圈仍由 HL 按钮独立控制。 */
       try { if (THJL) {   /* 11-20 用户「上涨振幅怎么搞成粉色阀值走法!」: 球标签回到球旁(钉高低点, 11-06b原位), 收回未批的"贴现价走"; 字内价格保留盘中现价(晚9批) */
         var tMainJL = THJL.s, tPriceJL = THJL.sp || '';   /* 11-20 12:53 用户定案: 主字7.5→11px(放大1.5倍, 不是很大, 清晰亮, 仍细体), 价格小一号9px */
         var tw2 = (tMainJL.length + tPriceJL.length) * 6.7, hit = null, ty2, tx2, an2 = 'start';
@@ -3224,7 +3225,7 @@ function ampChipsJL() {
   ampCardJL();
   try { zpTopLayJL(); } catch (eTl) { }   /* 11-23c 用户「振幅卡上移」(效果图v3): */
   try { waveMiniJL(); } catch (eWm) { }
-  try { mptMiniJL(); } catch (eMpt) { }   /* 12-03 E类: 多周期共振状态矩阵 */
+    try { mptMiniJL(); } catch (eMpt) { }   /* 12-03 E类: 多周期共振状态矩阵 → 12-04 改为 Elder 三屏(EMA定方向, RSO/MACD只展示) */
 }
 /* 11-09夜 用户: 日线波段提示(只提示, 不改买卖): 收盘价比持有以来最高收盘跌够12% → 次日开盘清仓; 空仓后比最低收盘涨够12% → 次日开盘买回.
    回测 4/1~11/6 15只: 平均 +14.9%(一直拿 +2.1%), 永鼎躲过 7月/10月. 盘中用现价预估, 以收盘为准; 阈值跟复盘"日线波段"(jlamp_sw, 没开=12%) */
@@ -3623,142 +3624,93 @@ function waveMiniJL() {
   }
   h.innerHTML = R;
 }
-/* 12-03 E类 多周期状态矩阵（mptMiniJL）
-   方法论: Elder Triple Screen + Weinstein周期分层 + 现有所有指标
-   周期分工: 日线=趋势方向(护城河) / 15分=波段节奏 / 5分=入场确认 / 1分=精确时机
-   每个周期评分三维: MACD方向(柱增=+1/柱减=-1/零轴上=+0.5) + 均线多空(5>10>20=+1) + 波段位置(>60%=偏高/-0.5，<40%=偏低/+0.5)
-   综合共振度: 0-100%，>75%=强共振绿，50-75%=中性黄，<50%=分歧红 */
+/* 12-04 设计二：Elder 三屏分层。EMA13/26 决定方向；RSO/MACD 只展示，不参与计票。 */
+var stMpb=document.createElement('style');stMpb.textContent="\n#mptCardJL{flex:1 1 100%!important}\n#mptCardJL .mpb-tiers{display:flex;gap:4px;margin:5px 0 6px}\n#mptCardJL .mpb-tier{flex:1;min-width:0;padding:6px 4px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:rgba(255,255,255,.035);position:relative;overflow:hidden}\n#mptCardJL .mpb-tier:after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.12)}\n#mptCardJL .mpb-tier.up:after{background:#f23645}#mptCardJL .mpb-tier.dn:after{background:#22ab94}\n#mptCardJL .mpb-role{font-size:8px;color:#b7c3d2;white-space:nowrap}#mptCardJL .mpb-per{font-size:9px;color:#fff;margin:1px 0 2px;white-space:nowrap}\n#mptCardJL .mpb-dir{font-size:16px;font-weight:800;line-height:1.1;color:#fff}#mptCardJL .up .mpb-dir{color:#f23645}#mptCardJL .dn .mpb-dir{color:#22ab94}\\n#mptCardJL .mpb-verdict.nodata{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14)}\n#mptCardJL .mpb-sub{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:2px;padding:1px 3px;border-radius:3px;font-size:7.5px;line-height:1.25;white-space:nowrap;color:#c6d0dc;background:rgba(255,255,255,.045)}\n#mptCardJL .mpb-sub.r{color:#ff8a8e;background:rgba(242,54,69,.12)}#mptCardJL .mpb-sub.g{color:#63d8c3;background:rgba(34,171,148,.12)}\n#mptCardJL .mpb-rso{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:4px 0 6px}\n#mptCardJL .mpb-cell{text-align:center;padding:3px 1px;border-radius:5px;background:rgba(255,255,255,.035);font-size:7.5px;color:#c6d0dc}\n#mptCardJL .mpb-cell.hi{background:rgba(242,54,69,.12);color:#ff8a8e}#mptCardJL .mpb-cell.lo{background:rgba(34,171,148,.12);color:#63d8c3}\n#mptCardJL .mpb-cell b{display:block;font-size:8px;color:#fff;margin-top:1px}\n#mptCardJL .mpb-note{font-size:8px;color:#aebdce;margin:4px 0;line-height:1.4}\n#mptCardJL .mpb-align{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:8.5px;color:#fff;margin:4px 0}\n#mptCardJL .mpb-track{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}#mptCardJL .mpb-fill{height:100%;background:#f23645}\n#mptCardJL .mpb-verdict{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px 7px;border-radius:7px;background:rgba(242,54,69,.08);border:1px solid rgba(242,54,69,.24);margin-top:5px}\n#mptCardJL .mpb-verdict.warn{background:rgba(255,210,31,.07);border-color:rgba(255,210,31,.25)}#mptCardJL .mpb-verdict.exit{background:rgba(34,171,148,.07);border-color:rgba(34,171,148,.25)}\n#mptCardJL .mpb-verdict b{font-size:11px;white-space:nowrap}#mptCardJL .mpb-verdict span{min-width:0;font-size:8px;color:#d5dee9;text-align:right;margin-left:auto}\n#mptCardJL .mpb-levels{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}#mptCardJL .mpb-level{flex:1;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,.035);font-size:8px;color:#c6d0dc;white-space:nowrap}\n#mptCardJL .mpb-level b{font-size:10px;color:#fff;margin-left:3px}\n#mptCardJL .mpb-verdict .mpb-why{flex-basis:100%;margin-left:0;text-align:left;font-size:10px;line-height:1.5;color:rgba(255,255,255,.88)}\\n#mptCardJL .mpb-turn{display:grid;gap:4px;margin-top:5px}#mptCardJL .mpb-tr{display:flex;align-items:flex-start;gap:6px;padding:5px 7px;border-radius:7px;font-size:10px;line-height:1.5;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}\\n#mptCardJL .mpb-tr b{flex:none;font-size:10.5px;color:#fff;white-space:nowrap}#mptCardJL .mpb-tr.n b{color:#edc265}#mptCardJL .mpb-tr.w b{color:#63d8c3}#mptCardJL .mpb-tr.s b{color:#ff8a8e}#mptCardJL .mpb-tr span{min-width:0;color:rgba(255,255,255,.9);overflow-wrap:anywhere}#mptCardJL.wide .mpb-role{font-size:10px}#mptCardJL.wide .mpb-per{font-size:11px}#mptCardJL.wide .mpb-sub{font-size:9px}#mptCardJL.wide .mpb-cell{font-size:9px}\n";document.head.appendChild(stMpb);
 function mptMiniJL() {
-  /* 12-03 用户: 多周期共振卡 → 持仓趋势卡；A股红涨绿跌；大圆点+拿着/警戒/走；四周期▲▼—；止损Chandelier；压力近20日高；删MACD柱符号/均线多空/斐波%/百分比共振 */
   var h = $('mptMiniJL'), tt = $('mptTJL'); if (!h) return;
   try {
-    var cur = LIVE.last || 0, sd = LIVE.sessDate || '';
+    var cur = LIVE.last || 0;
     if (!cur || !LIVE.hist) { h.innerHTML = '<div class="dr"><span class="t" style="color:#cfd8e6">数据暂缺</span></div>'; return; }
-    var dayK  = (LIVE.hist.day  || []).filter(function(b){ return b && b.c > 0; });
-    var m15K  = (LIVE.hist.m15  || []).filter(function(b){ return b && b.c > 0; });
-    var m5K   = (LIVE.hist.m5   || []).filter(function(b){ return b && b.c > 0; });
-    var m1K   = (LIVE.hist.m1   || []).filter(function(b){ return b && b.c > 0; });
-
-    /* ── 趋势方向：用 EMA13 > EMA26 且 收盘 > EMA13 → 涨；否则跌；两者接近 → 盘 ── */
-    function emaOf(arr, n) {
-      if (!arr || arr.length < 2) return null;
-      var k = 2/(n+1), v = arr[0];
-      for (var i=1;i<arr.length;i++) v = arr[i]*k + v*(1-k);
-      return v;
-    }
-    function dirOf(cs) {
-      /* A股：涨=1，跌=-1，盘=0 */
-      if (!cs || cs.length < 14) return 0;
-      var last = cs[cs.length-1];
-      var e13 = emaOf(cs, 13), e26 = emaOf(cs, 26);
-      if (!e13 || !e26) return 0;
-      var bullish = last > e13 && e13 > e26;
-      var bearish = last < e13 && e13 < e26;
-      return bullish ? 1 : bearish ? -1 : 0;
-    }
-
-    var dirs = {
-      day: dirOf(dayK.map(function(b){return +b.c;})),
-      m15: dirOf(m15K.map(function(b){return +b.c;})),
-      m5:  dirOf(m5K.map(function(b){return +b.c;})),
-      m1:  dirOf(m1K.map(function(b){return +b.c;}))
+    var K = {
+      day:(LIVE.hist.day || []).filter(function(b){return b && b.c > 0;}),
+      m15:(LIVE.hist.m15 || []).filter(function(b){return b && b.c > 0;}),
+      m5:(LIVE.hist.m5 || []).filter(function(b){return b && b.c > 0;}),
+      m1:(LIVE.hist.m1 || []).filter(function(b){return b && b.c > 0;})
     };
-
-    /* ── Chandelier Exit止损：22日最高 − 3×ATR(日) ── */
-    var chandStop = null;
-    try {
-      var dk = dayK.slice(-23);
-      if (dk.length >= 2) {
-        var hi22 = Math.max.apply(null, dk.map(function(b){return +b.h;}));
-        var atrs = [], prev = dk[0];
-        for (var i=1;i<dk.length;i++) {
-          var d=dk[i], tr=Math.max(+d.h-+d.l, Math.abs(+d.h-+prev.c), Math.abs(+d.l-+prev.c));
-          atrs.push(tr); prev=d;
-        }
-        var atr14 = atrs.slice(-14).reduce(function(s,v){return s+v;},0) / Math.min(14,atrs.length);
-        chandStop = Math.round((hi22 - 3*atr14)*100)/100;
-      }
-    } catch(eCh){}
-
-    /* ── 压力：近20日最高收盘 ── */
-    var res20 = null;
-    try {
-      var dk20 = dayK.slice(-20);
-      if (dk20.length >= 3) res20 = Math.max.apply(null, dk20.map(function(b){return +b.h;}));
-      res20 = res20 ? Math.round(res20*100)/100 : null;
-    } catch(eR){}
-
-    /* ── 状态判断：拿着/警戒/走 ── */
-    /* 拿着：日+15分都涨；警戒：日涨但15分跌/盘；走：日跌 或 现价<止损 */
-    var status;
-    if (dirs.day <= 0 || (chandStop && cur < chandStop)) {
-      status = 'exit';
-    } else if (dirs.m15 >= 0 && dirs.day > 0) {
-      status = 'hold';
-    } else {
-      status = 'warn';
+    function closes(a){return a.map(function(b){return +b.c;});}
+    function ema(cs,n){if(!cs || cs.length<2)return null;var k=2/(n+1),v=cs[0];for(var i=1;i<cs.length;i++)v=cs[i]*k+v*(1-k);return v;}
+        /* 12-04 用户「15分/1分的▲很勉强」: 收盘价离EMA13、或EMA13离EMA26 不到0.1% → 记为贴线, 卡上用空心三角, 提醒随时翻向 */
+    function dirOf(cs){
+      if(!cs || cs.length<27)return {d:0,t:false};var last=cs[cs.length-1],e13=ema(cs,13),e26=ema(cs,26);
+      if(!(e13>0&&e26>0))return {d:0,t:false};var d=last>e13&&e13>e26?1:last<e13&&e13<e26?-1:0;
+      var t=d!==0&&(Math.abs(last-e13)/e13<.001||Math.abs(e13-e26)/e26<.001);return {d:d,t:t};
     }
-
-    /* ── 渲染 ── */
-    var DOT = {
-      hold: '<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#f23645;box-shadow:0 0 7px rgba(242,54,69,.55);flex:none;margin-right:6px"></span>',
-      warn: '<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#ffd21f;box-shadow:0 0 6px rgba(255,210,31,.5);flex:none;margin-right:6px"></span>',
-      exit: '<span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#22ab94;box-shadow:0 0 6px rgba(34,171,148,.45);flex:none;margin-right:6px"></span>'
-    };
-    var WORD = { hold:'<b style="font-size:14px;font-weight:700;color:#f23645">拿着</b>', warn:'<b style="font-size:14px;font-weight:700;color:#ffd21f">警戒</b>', exit:'<b style="font-size:14px;font-weight:700;color:#22ab94">走</b>' };
-    var HINT = {
-      hold: '<span style="margin-left:auto;font-size:9px;color:#fff">日▲ 15分▲</span>',
-      warn: '<span style="margin-left:auto;font-size:9px;color:#ffd21f">15分出问题</span>',
-      exit: '<span style="margin-left:auto;font-size:9px;color:#22ab94">止损或日线破</span>'
-    };
-
-    function perIcon(d) {
-      if (d > 0) return '<span style="color:#f23645;font-size:12px;font-weight:700">▲</span>';
-      if (d < 0) return '<span style="color:#22ab94;font-size:12px;font-weight:700">▼</span>';
-      return '<span style="color:#fff;font-size:12px">—</span>';
+    function macdOf(cs){
+      if(!cs || cs.length<27)return 0;var k12=2/13,k26=2/27,k9=2/10,e12=cs[0],e26=cs[0],dea=0,hist=0;
+      for(var i=1;i<cs.length;i++){e12=cs[i]*k12+e12*(1-k12);e26=cs[i]*k26+e26*(1-k26);var dif=e12-e26;dea=dif*k9+dea*(1-k9);hist=(dif-dea)*2;}
+      return hist>0?1:hist<0?-1:0;
     }
-
-    var perRows = '<div style="display:flex;border-radius:7px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);margin:7px 0 6px">'
-      + ['日线','15分','5分','1分'].map(function(name,i){
-          var dk2=[dirs.day,dirs.m15,dirs.m5,dirs.m1][i];
-          return '<div style="flex:1;text-align:center;padding:4px 2px;border-right:1px solid rgba(255,255,255,.07)">'
-            + '<div style="font-size:9px;color:#8fa0b4;margin-bottom:2px">'+name+'</div>'
-            + '<div>'+perIcon(dk2)+'</div></div>';
-        }).join('')
-      + '</div>';
-    /* 去掉最后一列右边框 */
-    perRows = perRows.replace('border-right:1px solid rgba(255,255,255,.07)"></div></div>', '"></div></div>');
-
-    var stopRow = '';
-    if (chandStop) {
-      var stopDist = cur > 0 ? ((chandStop/cur-1)*100).toFixed(1) : '';
-      var stopColor = cur < chandStop ? '#22ab94' : '#ffd21f';
-      stopRow = '<div style="display:flex;align-items:center;gap:5px;padding:5px 8px;background:rgba(255,225,77,.07);border:1px solid rgba(255,225,77,.3);border-radius:7px;margin-bottom:5px">'
-        + '<span style="font-size:9px;color:#ffd21f">止损</span>'
-        + '<span style="font-size:13px;font-weight:600;color:'+stopColor+'">'+chandStop+'</span>'
-        + (stopDist ? '<span style="font-size:9px;color:rgba(255,225,77,.55)">'+stopDist+'%</span>' : '')
-        + '<span style="margin-left:auto;font-size:9px;color:#fff;opacity:.45">收盘破才算</span></div>';
+        var DD={day:dirOf(closes(K.day)),m15:dirOf(closes(K.m15)),m5:dirOf(closes(K.m5)),m1:dirOf(closes(K.m1))};
+    var D={day:DD.day.d,m15:DD.m15.d,m5:DD.m5.d,m1:DD.m1.d},TH={day:DD.day.t,m15:DD.m15.t,m5:DD.m5.t,m1:DD.m1.t};
+    var MD={day:macdOf(closes(K.day)),m15:macdOf(closes(K.m15)),m5:macdOf(closes(K.m5)),m1:macdOf(closes(K.m1))};
+    var RM=window.zpRsoMultiJL?window.zpRsoMultiJL():null, rso={day:RM&&RM[101],m15:RM&&RM[15],m5:RM&&RM[5],m1:RM&&RM[1]};
+        function icon(d,t){return d>0?(t?'△':'▲'):d<0?(t?'▽':'▼'):'—';}
+    function iconT(k){return icon(D[k],TH[k]);}
+    function cls(d){return d>0?'up':d<0?'dn':'flat';}
+    function subCls(d){return d>0?'r':d<0?'g':'';}
+    function rName(v){return v==='hi'?'高':v==='lo'?'低':v==='mid'?'中':'—';}
+        function tier(role,per,d,subs,t){
+            return '<div class="mpb-tier '+cls(d)+'"><div class="mpb-role">'+role+'</div><div class="mpb-per">'+per+'</div><div class="mpb-dir" title="'+(t?'贴线：差距不到0.1%，随时可能翻向':'EMA13/26 方向')+'">'+icon(d,t)+'</div>'+subs+'</div>';
     }
-
-    var resRow = '';
-    if (res20 && cur > 0) {
-      var resDist = ((res20/cur-1)*100).toFixed(1);
-      resRow = '<div style="display:flex;align-items:center;gap:5px;padding:4px 8px;background:rgba(242,54,69,.06);border:1px solid rgba(242,54,69,.2);border-radius:6px">'
-        + '<span style="font-size:9px;color:#8fa0b4">压力</span>'
-        + '<span style="font-size:12px;font-weight:600;color:#ff8a8e">'+res20+'</span>'
-        + '<span style="font-size:9px;color:rgba(255,138,138,.5)">近20日高 · +'+resDist+'%</span></div>';
+    function subs3(k){
+      return '<span class="mpb-sub '+subCls(D[k])+'" title="'+(TH[k]?'贴线，差距不到0.1%':'')+'">EMA'+(D[k]>0?'顺':D[k]<0?'空':'盘')+(TH[k]?'≈':'')+'</span>'+
+        '<span class="mpb-sub '+(rso[k]==='hi'?'r':rso[k]==='lo'?'g':'')+'">RSO '+rName(rso[k])+'</span>'+
+        '<span class="mpb-sub '+subCls(MD[k])+'">MACD '+icon(MD[k])+'</span>';
     }
-
-    var html2 = '<div style="display:flex;align-items:center;margin-bottom:4px">'+DOT[status]+WORD[status]+HINT[status]+'</div>'
-      + perRows
-      + (status==='hold' ? '<div style="font-size:9px;color:#8fa0b4;margin-bottom:5px;padding-left:1px">1分▼ = 小调整，日+15分还好</div>' : '')
-      + (status==='warn' ? '<div style="font-size:9px;color:#ffd21f;margin-bottom:5px;padding-left:1px">节奏破了，留意止损价</div>' : '')
-      + (status==='exit' ? '<div style="font-size:9px;color:#22ab94;margin-bottom:5px;padding-left:1px">止损破了就走</div>' : '')
-      + stopRow + resRow;
-
-    if (tt) tt.innerHTML = WORD[status];
-    h.innerHTML = html2;
-  } catch(eM) { h.innerHTML = '<div class="dr"><span class="t" style="color:#cfd8e6">—</span></div>'; }
+    var entrySubs=['m5','m1'].map(function(k){return '<span class="mpb-sub '+subCls(D[k])+'">'+(k==='m5'?'5分':'1分')+iconT(k)+' · RSO'+rName(rso[k])+'</span>';}).join('')+
+      '<span class="mpb-sub">MACD 5'+icon(MD.m5)+' / 1'+icon(MD.m1)+'</span>';
+    var tiers=tier('护城河','日线',D.day,subs3('day'),TH.day)+tier('波段节奏','15分',D.m15,subs3('m15'),TH.m15)+tier('入场时机','5分 / 1分',D.m5,entrySubs,TH.m5);
+    var cells=[['日线','day'],['15分','m15'],['5分','m5'],['1分','m1']].map(function(x){var v=rso[x[1]];return '<div class="mpb-cell '+(v||'')+'">'+x[0]+'<b>'+rName(v)+'</b></div>';}).join('');
+        /* 12-04 用户：原来日线“盘”、没数据、真分歧都写「分歧观望」，分不清 → 分四种写；「小周期回调中」原来写死，现在看5分实际方向 */
+    var aligned=(D.day!==0&&D.day===D.m15)?2:(D.day!==0&&D.m15!==0?1:0), all=[D.day,D.m15,D.m5,D.m1], ref=all.filter(function(d){return d!==0&&d===D.day;}).length;
+    var status,word,hint,color;
+    if(D.day===0&&D.m15===0&&D.m5===0&&D.m1===0){status='warn';word='数据不足';hint='各周期K线不足27根 · 等数据';color='#ffd21f';}
+    else if(D.day===0){status='warn';word='日线无趋势';hint='日线EMA13/26还没排顺 · 先观望';color='#ffd21f';}
+    else if(D.m15===0){status='warn';word='等15分同向';hint='日线'+iconT('day')+' · 15分盘整 · 不硬做';color='#ffd21f';}
+    else if(D.day>0&&D.m15>0){status='hold';word='顺势持有';color='#f23645';hint=D.m5===-D.day?'小周期回调中 · 持有不动':D.m5===D.day?'5分同向 · 持有不动':'5分盘整 · 持有不动';}
+    else if(D.day<0&&D.m15<0){status='exit';word='同空回避';color='#22ab94';hint='日+15分趋势同空'+(D.m5===-D.day?' · 5分反弹不抄底':' · 不硬做');}
+    else{status='warn';word='分歧观望';hint='日线'+iconT('day')+' 与15分'+iconT('m15')+' 相反 · 不硬做';color='#ffd21f';}
+        /* 12-04 用户：止损原来只算多头、也不管结论方向 → 多头=22日高−3ATR / 压力=20日高；日线向下时换成空头=22日低+3ATR / 支撑=20日低 */
+    var chandStop=null,chandStopS=null,res20=null,sup20=null;
+    try{var dk=K.day.slice(-23);if(dk.length>=2){var hi22=Math.max.apply(null,dk.map(function(b){return +b.h;})),lo22=Math.min.apply(null,dk.map(function(b){return +b.l;})),atrs=[],prev=dk[0];for(var i=1;i<dk.length;i++){var d=dk[i];atrs.push(Math.max(+d.h-+d.l,Math.abs(+d.h-+prev.c),Math.abs(+d.l-+prev.c)));prev=d;}var atr=atrs.slice(-14).reduce(function(a,b){return a+b;},0)/Math.min(14,atrs.length);chandStop=Math.round((hi22-3*atr)*100)/100;chandStopS=Math.round((lo22+3*atr)*100)/100;}}catch(eCh){}
+    try{var dk20=K.day.slice(-20);if(dk20.length>=3){res20=Math.round(Math.max.apply(null,dk20.map(function(b){return +b.h;}))*100)/100;sup20=Math.round(Math.min.apply(null,dk20.map(function(b){return +b.l;}))*100)/100;}}catch(eR){}
+    var lv=D.day<0?[['空头止损',chandStopS],['支撑',sup20]]:[['多头止损',chandStop],['压力',res20]];
+        /* 12-04 用户「EMA顺啥意思/依据要说清楚」(借鉴流光驾驶舱 recentAnalysis 的 why)：结论后面写清 收盘价 与 EMA13/26 的关系 */
+    function whyOf(k,nm){var cs=closes(K[k]);if(!cs||cs.length<27)return nm+' K线不足27根';var l=cs[cs.length-1],a=ema(cs,13),b=ema(cs,26);return nm+' 收 '+l.toFixed(2)+(TH[k]?' ≈ ':' '+(l>a?'>':'<')+' ')+'EMA13 '+a.toFixed(2)+'，EMA13 '+(a>b?'>':'<')+' EMA26 '+b.toFixed(2);}
+    var why=[whyOf('day','日线'),whyOf('m15','15分')];if(status==='hold'||status==='exit')why.push('5分 '+iconT('m5'));
+    var whyHtml='<span class="mpb-why">依据：'+why.join('；')+'</span>';
+    /* 12-04 用户「该不该抛哪里看」(借鉴流光驾驶舱 turnAlerts)：转弱/转强 只列此刻的状态，不是历史提醒；RSO 不看1分(太频繁) */
+    var w=[],sg=[],F=window.__FFCUMJL,Wv=window.__JLWV,okW=!!(Wv&&Wv.code===STK.code),rn={day:'日线',m15:'15分',m5:'5分'};
+    ['day','m15','m5'].forEach(function(k){if(rso[k]==='hi')w.push('RSO '+rn[k]+'在高位');else if(rso[k]==='lo')sg.push('RSO '+rn[k]+'在低位');});
+    if(D.m15>0&&MD.m15<0)w.push('15分MACD绿柱');if(D.m15<0&&MD.m15>0)sg.push('15分MACD红柱');
+    /* 12-04 用户「参考的那几项为什么只体现RSO」: 驾驶舱的 三线顶/DK空↓/庄控转绿/趋势顶柱/乖离H1高位回落 —— 作战屏里都有同口径副图(jl_sx/jl_dk/jl_zd/jl_huo), 都按日线最新一根算; 这三个脚本原是点副图才加载, 这里没加载就先加载, 下次刷新补上 */
+    try{['jl_sx.js','jl_dk.js','jl_zd.js'].forEach(function(f){if(!document.querySelector('script[data-mpt][src^="'+f+'"]')){var sc=document.createElement('script');sc.src=f+'?v=1';sc.setAttribute('data-mpt','1');sc.onload=function(){this.setAttribute('data-ok','1');try{mptMiniJL();}catch(e1){ }};sc.onerror=function(){this.setAttribute('data-err','1');try{mptMiniJL();}catch(e1){ }};document.head.appendChild(sc);}});}catch(eL){ }
+    var db=K.day,cp=null;try{var co=JSON.parse(localStorage.getItem('zp_sx_cap_'+STK.code)||'null');if(co&&Date.now()-co.at<432e5)cp=co.v||co.cap||null;}catch(eC){ }
+    try{if(window.JLSx&&db.length>=55){var rS=JLSx.calc(db,cp),j=rS.n-1;if(rS.ding&&rS.ding[j])w.push('日线三线看顶区');if(rS.keng&&rS.keng[j])sg.push('日线三线黄金坑');}}catch(eS){ }
+    try{if(window.JLDk&&db.length>=30){var rK=JLDk.calc(db),j2=rK.n-1;if(rK.xk&&rK.xk[j2])w.push('日线DK空↓');if(rK.xd&&rK.xd[j2])sg.push('日线DK多↑');}}catch(eD){ }
+    try{if(window.JLZd&&db.length>=120){var rZ=JLZd.calc(db,cp),j3=rZ.n-1,zk=rZ.庄控||[];if(rZ.顶柱&&rZ.顶柱[j3])w.push('日线趋势顶柱');if(rZ.入场柱&&rZ.入场柱[j3])sg.push('日线趋势入场');if(j3>0&&zk[j3]<0&&zk[j3-1]>=0)w.push('日线庄控转绿');if(j3>0&&zk[j3]>0&&zk[j3-1]<=0)sg.push('日线庄控转红');}}catch(eZ){ }    try{if(window.JLHuo&&db.length>=30){var rH=JLHuo.calc(db),j4=rH.n-1,h1=rH.H1||[];if(j4>0&&h1[j4]>=5&&h1[j4]<h1[j4-1])w.push('日线乖离H1涨多回落 '+h1[j4].toFixed(1)+'%');if(j4>0&&h1[j4]<=-5&&h1[j4]>h1[j4-1])sg.push('日线乖离H1超跌反弹 '+h1[j4].toFixed(1)+'%');}}catch(eH){ }try{if(F&&F.code===STK.code&&F.rows&&F.rows.length>=6&&window.ffTurnPtsJL){var T=ffTurnPtsJL(F.rows),e=T[T.length-1];if(e){var hm=e.hm.slice(0,2)+':'+e.hm.slice(2);if(e.tp<0)w.push('主力 '+hm+' 起流出');else sg.push('主力 '+hm+' 起流入');}}}catch(eF){ }
+    if(okW){if(Wv.pos){if(Wv.cl>0&&cur<=Wv.cl)w.push('到清仓线 '+Wv.cl.toFixed(2));if(Wv.Z1>0&&cur>=Wv.Z1&&!Wv.s1)w.push('到+15%减仓位 '+Wv.Z1.toFixed(2));if(Wv.Z2>0&&cur>=Wv.Z2&&!Wv.s2)w.push('到+35%减仓位 '+Wv.Z2.toFixed(2));if(Wv.s1===1&&Wv.b1>0)sg.push('①减仓后接回价 '+Wv.b1.toFixed(2));}else if(Wv.bk>0&&cur<=Wv.bk)sg.push('到买回线 '+Wv.bk.toFixed(2));}
+    if(res20>0&&cur/res20-1>=-.03)w.push('贴近20日高 '+res20.toFixed(2));
+    var trRow=function(c,nm,a){return '<div class="mpb-tr '+c+'" title="只看现在这一刻的状态，不是历史提醒；RSO 不看1分"><b>'+nm+'</b><span>'+(a.length?a.join('；'):'当前无')+'</span></div>';};
+    var turns=(document.querySelector('script[data-mpt][data-err]')?'<div class="mpb-tr n"><b>没接上</b><span>三线、DK、庄控、趋势、乖离的脚本没加载到（index.html 要和 jl_ 开头的 js 放在同一个文件夹）</span></div>':'')+'<div class="mpb-turn">'+trRow('w','转弱',w)+trRow('s','转强',sg)+'</div>';
+    var levels='<div class="mpb-levels">'+lv.map(function(x){return '<div class="mpb-level">'+x[0]+'<b>'+(x[1]||'—')+'</b></div>';}).join('')+'</div>';
+        if(word==='数据不足')status='nodata';
+    h.innerHTML='<div class="mpb-tiers">'+tiers+'</div><div class="mpb-note">RSO 分位 · 近120根（只展示）</div><div class="mpb-rso">'+cells+'</div>'+
+      '<div class="mpb-note">EMA 趋势轴定结论 · RSO / MACD 不计票</div>'+
+            '<div class="mpb-align"><span>日+15分</span><div class="mpb-track"><div class="mpb-fill" style="width:'+(aligned/2*100)+'%;background:'+color+'"></div></div><b>'+aligned+'/2</b><span>全周期 '+(D.day===0?'—':ref+'/4')+'</span></div>'+
+            '<div class="mpb-verdict '+status+'"><b style="color:'+color+'">'+word+'</b><span>'+hint+'</span>'+whyHtml+'</div>'+turns+levels;
+    if(tt)tt.innerHTML='<b style="color:'+color+'">'+word+'</b>';
+  } catch(eM) { h.innerHTML='<div class="dr"><span class="t" style="color:#cfd8e6">—</span></div>'; }
 }
 /* 11-12 用户(设计稿v5): 今日一眼 —— 开/竞价/iv/高/低 画进一根价格条(虚框=▼最低~▼最高), 左边定档圆标(强涨/震荡/弱跌/冲高回落 = 10:00档 + 两市/本票主力), 振幅格原样在旁边(提醒/闪照旧) */
 function priceBarJL(A) {
@@ -3985,14 +3937,43 @@ function zpFlashOkJL() {
     if (w === 0 || w === 6 || hm < 915 || hm >= 1500) return false; return typeof liveToday === 'function' ? !!liveToday() : true; } catch (e) { return true; }
 }
 setInterval(function () { try { document.body && document.body.classList.toggle('zpNoFlash', !zpFlashOkJL()); } catch (e) { } }, 15000);   /* 兜底: 收盘后把 CSS 闪动(acNow/acHalo)也关掉 */
+function ampInsJL(c, w) { c.insertBefore(w, c.firstChild); if (w && w.__th) c.insertBefore(w.__th, c.firstChild); }   /* 12-04: 球图 + 温度计竖条一起插(有 __th 才插) */
 function ampWidgetJL(D, G) {
   var NSW = 'http://www.w3.org/2000/svg', s = document.createElementNS(NSW, 'svg'), E = function (n, a, x) { var e = document.createElementNS(NSW, n); for (var k in a) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; s.appendChild(e); return e; };
   s.setAttribute('viewBox', '0 0 344 100'); s.setAttribute('class', 'acW');   /* 12-03 用户: 温度计高度92→100,不压字 */
+  var split = !!(window.__zpTopL && window.__zpBallUpJL);   /* 12-04 用户「温度计: 平0.3 压着 6.6, 说了多少次不要压字; 挪到最左侧副盘上面, 拉长一点」: 球在顶部时温度计单独一张 svg(acTh) 放最左一列, 不再和圆环挤一张图 */
   var C = '#ff9a3c', CD = '#4ff0ff';
-  if (G) {
+  if (G && split) {
+    /* 徽标行(强/弱/震 + 平/高/低 x.x) 固定在顶上; 杆从徽标下面起, 冲高值写杆顶右侧、探底值写杆底右侧 → 顶部数值永远在徽标行下方, 不再和「平x.x」叠字.
+       数据(__GAPJL 冲/探中位数·强弱档·红盘比)、颜色(强橙/弱绿/震上橙下青, 开幅红绿, 现价点红绿)、公式全部同原来, 只改排版 */
+    var t = document.createElementNS(NSW, 'svg'); t.setAttribute('viewBox', '0 0 44 118'); t.setAttribute('class', 'acTh');
+    var ET = function (n, a, x) { var e = document.createElementNS(NSW, n); for (var k in a) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; t.appendChild(e); return e; };
+    var grC = G.gr === 1 ? '#ff9a3c' : G.gr === -1 ? '#22ab94' : null, C1 = grC || C, C2 = grC || CD;   /* 11-13 用户: 强=橙 / 弱=绿 / 震=原来橙上青下 */
+    var cx = 7, mid = 61, k = Math.min(7.0, 47 / Math.max(G.up, G.dn, 1));   /* 12-04: 杆行程 46→47, 竖条整列高 */
+    ET('line', { x1: cx, x2: cx, y1: mid - G.up * k, y2: mid, stroke: C1, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-opacity': G.gr === -1 ? 0.5 : 1 });
+    ET('line', { x1: cx, x2: cx, y1: mid, y2: mid + G.dn * k, stroke: C2, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-opacity': G.gr === 1 ? 0.5 : 1 });
+    ET('rect', { x: cx - 5, y: mid - 1.1, width: 10, height: 2.2, rx: 1.1, fill: '#fff' });
+    try { var opT = LIVE.open > 0 ? LIVE.open : 0, cuT = LIVE.last > 0 ? LIVE.last : 0;
+      if (opT && cuT && !LIVE.idx) { var rT = (cuT / opT - 1) * 100, yT = mid - Math.max(-(G.dn * k + 5), Math.min(G.up * k + 5, rT * k));
+        ET('circle', { cx: cx, cy: yT, r: 3, fill: rT >= 0 ? '#f23645' : '#22ab94', stroke: '#fff', 'stroke-width': .8 }); } } catch (eT) { }
+    ET('text', { x: cx + 8, y: mid - G.up * k + 3.5, 'font-size': 10.5, fill: C1 }, G.up.toFixed(1));
+    ET('text', { x: cx + 8, y: mid + G.dn * k + 3.5, 'font-size': 10.5, fill: C2 }, G.dn.toFixed(1));
+    var gpT = (Math.abs(G.gp) < 1 ? '平' : G.gp < 0 ? '低' : '高') + Math.abs(G.gp).toFixed(1);   /* 11-09夜: 和混合做法同口径 ≥1% 算高/低开 */
+    if (G.gr != null) {
+      var grF = G.gr === 1 ? '#ff9a3c' : G.gr === -1 ? '#22ab94' : '#cfe0ff';
+      ET('rect', { x: 0, y: 0, width: 14, height: 10, rx: 5, fill: grF });
+      ET('text', { x: 7, y: 7.8, 'font-size': 8, 'font-weight': 500, fill: '#06101c', 'text-anchor': 'middle' }, G.gr === 1 ? '强' : G.gr === -1 ? '弱' : '震');
+      ET('text', { x: 16, y: 7.8, 'font-size': 8.5, 'font-weight': 400, fill: G.gp < 0 ? '#4dffb4' : '#ff7b85' }, gpT);
+    } else
+      ET('text', { x: 0, y: 7.8, 'font-size': 8, fill: G.gp < 0 ? '#22ab94' : '#f23645' }, gpT);
+    ET('rect', { x: 0, y: 114, width: 14, height: 2.2, rx: 1.1, fill: 'rgba(255,255,255,.14)' });   /* 红盘占比(同口径): 杆底细条, 百分比写右下角 */
+    ET('rect', { x: 0, y: 114, width: 14 * G.red, height: 2.2, rx: 1.1, fill: '#f23645', opacity: .85 });
+    ET('text', { x: 44, y: 116.5, 'font-size': 6.5, fill: '#fff', opacity: .9, 'text-anchor': 'end' }, Math.round(G.red * 100) + '%');
+    s.__th = t;
+  } else if (G) {
     /* 11-13 用户: 强=橙 / 弱=绿 / 震=原来橙上青下; 顶上小圆标写 强/震/弱 */
     var grC = G.gr === 1 ? '#ff9a3c' : G.gr === -1 ? '#22ab94' : null, C1 = grC || C, C2 = grC || CD;
-    var cx = 17, mid = 42, k = Math.min(5.8, 38 / Math.max(G.up, G.dn, 1));   /* 12-03 用户: 温度计mid38→42/行程34→38,更高 */   /* 11-19晚5批 用户「还是小·胖·没有放大」: 行程29→34·上限5.0→5.8·字9.5→11·CSS max-height 100→124(窄屏锁1:1才是没放大的主因) */
+    var cx = 14, mid = 50, k = Math.min(7.0, 46 / Math.max(G.up, G.dn, 1));   /* 12-03 fix: mid38→50更长/行程→46/上限→7.0; cx 17→14 往左 */
     E('line', { x1: cx, x2: cx, y1: mid - G.up * k, y2: mid, stroke: C1, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-opacity': G.gr === -1 ? 0.5 : 1 });
     E('line', { x1: cx, x2: cx, y1: mid, y2: mid + G.dn * k, stroke: C2, 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-opacity': G.gr === 1 ? 0.5 : 1 });
     E('rect', { x: cx - 5, y: mid - 1.2, width: 10, height: 2.2, rx: 1.1, fill: '#fff' });   /* 11-19晚6批 用户「细但清晰明亮,要看出走动多远」: 横标14x5→10x2.2·杆2.6→1.6·点4.8→3; 行程34/字11不动 */
@@ -4014,10 +3995,10 @@ function ampWidgetJL(D, G) {
     E('rect', { x: 2, y: 80, width: 24 * G.red, height: 2.5, rx: 1.2, fill: '#f23645', opacity: .85 });
     E('text', { x: 28, y: 83, 'font-size': 6.5, fill: '#fff', opacity: .9 }, Math.round(G.red * 100) + '%');
   }
-  if (!D && window.__zpTopL) { s.setAttribute('viewBox', '0 0 100 92'); return s; }   /* 11-23c 用户「振幅卡上移」(效果图v3): 尺子并进价格条, 这里只留温度计+球 */
+  if (!D && window.__zpTopL) { s.setAttribute('viewBox', split ? '0 0 82 102' : '0 0 100 92'); if (split) s.setAttribute('data-empty', '1'); return s; }   /* 11-23c 用户「振幅卡上移」(效果图v3): 尺子并进价格条, 这里只留温度计+球; 12-04: 温度计拆走后这里只剩空球(隐藏) */
   if (!D) { E('text', { x: 60, y: 44, 'font-size': 9, fill: '#fff', opacity: .7 }, '开盘后出振幅圆环和价格尺'); return s; }
   /* 11-10 用户: 振x/x 剩x 那行撤了, 剩多少画进圆环 —— 环加大, 中间今/均, 环下写 剩x 或 超x */
-  var r = 36, c2 = 70, cy = 46, L = 2 * Math.PI * r, f = Math.min(1, D.amp / D.avg), over = D.amp >= D.avg, hot = D.amp >= D.avg * 1.4, rc = hot ? '#ff7a2e' : over ? '#ffe14d' : '#cfe0ff', lf = D.avg - D.amp;   /* 12-03 用户: 球r25→36,cy37→46 */
+  var r = 36, c2 = split ? 41 : 96, cy = 46, L = 2 * Math.PI * r, f = Math.min(1, D.amp / D.avg), over = D.amp >= D.avg, hot = D.amp >= D.avg * 1.4, rc = hot ? '#ff7a2e' : over ? '#ffe14d' : '#cfe0ff', lf = D.avg - D.amp;   /* 12-03 用户: 球r25→36,cy37→46 */  /* 12-03 fix: c2 70→96 给温度计让空间 */  /* 12-04: 温度计拆走 → 球回正中 c2=41 */
   E('circle', { cx: c2, cy: cy, r: r, fill: 'none', stroke: 'rgba(255,255,255,.10)', 'stroke-width': 4.5 });
   E('circle', { cx: c2, cy: cy, r: r, fill: 'none', stroke: rc, 'stroke-width': 4.5, 'stroke-linecap': 'round', 'stroke-dasharray': (L * f) + ' ' + L, transform: 'rotate(-90 ' + c2 + ' ' + cy + ')' });
   if (over && D.fl) E('circle', { 'class': 'acHalo', cx: c2, cy: cy, r: r + 5, fill: 'none', stroke: rc, 'stroke-width': 1.5, opacity: .8 });
@@ -4025,7 +4006,7 @@ function ampWidgetJL(D, G) {
   E('text', { x: c2, y: cy + 16, 'font-size': 11, fill: '#fff', opacity: .92, 'text-anchor': 'middle' }, '均' + D.avg.toFixed(1));
   E('text', { x: c2, y: cy + r + 16, 'font-size': 14, 'font-weight': 700, fill: lf > 0.05 ? '#ffe14d' : '#ff7a2e', 'text-anchor': 'middle' }, lf > 0.05 ? '剩' + lf.toFixed(1) + '%' : '超' + (-lf).toFixed(1) + '%');   /* 12-03: 剩%位置配合新r=36 */   /* 11-12 用户: 贼小9px → 13px粗体 */
   E('circle', { 'class': 'acRingHit', cx: c2, cy: cy + 4, r: r + 12, fill: 'transparent' });   /* 11-10 用户: 点圆环 展开/收起下面 */
-  if (window.__zpTopL) { s.setAttribute('viewBox', '0 0 100 92'); return s; }   /* 11-23c 用户「振幅卡上移」(效果图v3): 尺子(①②卖接/最低/最高)改刻在顶部价格条 priceBarJL */
+  if (window.__zpTopL) { s.setAttribute('viewBox', split ? '0 0 82 102' : '0 0 138 102'); return s; }   /* 12-03 顶部重排: c2=96, 环右缘132, 右留6px → viewBox宽138 */  /* 12-04: 温度计拆走 → 球单独 82 宽 */
   var RD = D.rd, X0 = 112, X1 = 334, vals = [D.lo, D.hi, D.cur];
   if (RD && RD.rh > 0) { X0 = 146; X1 = 298; }   /* 右端价不压尺子上的卖接短线 */   /* 11-10 用户: 两端留位置写 最低价(左)/最高价(右), 和小球同一行 */
   if (RD) { if (RD.rh > 0) vals.push(RD.rh, RD.rl); RD.mk.forEach(function (m) { if (!m.proj) vals.push(m.p); }); } else vals.push(D.upTo, D.dnTo);
@@ -4369,9 +4350,9 @@ function ampCardJL() {
     }
   } catch (eGW) { }
   /* 11-12 用户: 指数只看行情: 不给圆环/尺子/下一步, 只留一条说明, K线分时照常看 */
-  if (LIVE.idx) { c.innerHTML = '<div class="ac-r"><span class="k">指数</span><span>只看行情 · 不做T 不算买卖价</span></div>'; if (G0) c.insertBefore(ampWidgetJL(null, G0), c.firstChild); acBind(c); rulerSwJL(c); return; }
+  if (LIVE.idx) { c.innerHTML = '<div class="ac-r"><span class="k">指数</span><span>只看行情 · 不做T 不算买卖价</span></div>'; if (G0) ampInsJL(c, ampWidgetJL(null, G0)); acBind(c); rulerSwJL(c); return; }
   /* 11-07 用户: 价位卡(抛/吸、开盘打法、段均法)已彻底删除, 只留全天振幅法: 圆环(今/均)、剩x%、上看/下看 */
-  if (!A || A.code !== STK.code || !(A.amp >= 0 && A.avg > 0 && A.hi > 0)) { c.innerHTML = (r0 ? '<div class="ac-r">' + r0 + '</div>' : '') + (LIVE.open > 0 && !(A && A.avg > 0) ? '<div class="ac-r"><span style="color:#ffd21f">⚠ 日K没拿到 · 不出买卖价</span></div>' : '');   /* 11-16: 原兜底删了, 缺日K直接说 */ if (G0) c.insertBefore(ampWidgetJL(null, G0), c.firstChild); acBind(c); rulerSwJL(c); return; }
+  if (!A || A.code !== STK.code || !(A.amp >= 0 && A.avg > 0 && A.hi > 0)) { c.innerHTML = (r0 ? '<div class="ac-r">' + r0 + '</div>' : '') + (LIVE.open > 0 && !(A && A.avg > 0) ? '<div class="ac-r"><span style="color:#ffd21f">⚠ 日K没拿到 · 不出买卖价</span></div>' : '');   /* 11-16: 原兜底删了, 缺日K直接说 */ if (G0) ampInsJL(c, ampWidgetJL(null, G0)); acBind(c); rulerSwJL(c); return; }
   var r2 = '';
   if (A.amp >= 0 && A.avg > 0 && A.pc > 0) {
     var AP = ampParJL(), left = A.avg - A.amp, upTo = Math.ceil((A.lo + AP.xa * A.avg / 100 * A.pc) * 100) / 100, dnTo = Math.floor(A.hi * (1 - AP.rb) * 100) / 100;
@@ -4395,12 +4376,12 @@ function ampCardJL() {
   var tx = c.querySelector('.acTx'), rv = c.querySelector('.acRv');
   if (!tx) { c.innerHTML = '<div class="acTx"></div><div class="acRv" id="acRvJL">复盘 ›</div>'; tx = c.querySelector('.acTx'); }
   if (tx.__h !== nxh) { tx.innerHTML = nxh; tx.__h = nxh; }
-  var oldW = c.querySelector('svg.acW'); if (oldW) oldW.remove(); try { document.querySelectorAll('#hSub svg.acW').forEach(function (n) { n.remove(); }); } catch (eOw) { }   /* 11-09夜 用户: 竞价那行(数在左边小蜡烛)和 振x/x 剩x 那行(圆环有)不要, 换成下一步 + 做完的轮 */
+  var oldW = c.querySelector('svg.acW'); if (oldW) oldW.remove(); try { document.querySelectorAll('svg.acTh').forEach(function (n) { if (!(n.parentNode && n.parentNode.id === 'zpThJL')) n.remove(); }); } catch (eTh0) { }   /* 12-04: 温度计竖条清旧的(#zpThJL 里挂着的那个由 zpTopLayJL 换新) */ try { document.querySelectorAll('#hSub svg.acW').forEach(function (n) { n.remove(); }); } catch (eOw) { }   /* 11-09夜 用户: 竞价那行(数在左边小蜡烛)和 振x/x 剩x 那行(圆环有)不要, 换成下一步 + 做完的轮 */
   try {
     var AP2 = ampParJL(), upTo2 = Math.ceil((A.lo + AP2.xa * A.avg / 100 * A.pc) * 100) / 100, dnTo2 = Math.floor(A.hi * (1 - AP2.rb) * 100) / 100;
     var D = A.amp >= 0 && A.avg > 0 ? { lo: A.lo, hi: A.hi, cur: LIVE.last || A.hi, amp: A.amp, avg: A.avg, upTo: upTo2, dnTo: dnTo2, fl: A.afl } : null;
     if (D) { D.rd = RD1; window.__RDJL = D.rd ? { code: STK.code, rd: D.rd, mk: D.rd.mk } : null; }   /* 11-16: 带上 mk —— 原来盖掉 touchOkJL 写的 {mk}, 提醒尾巴「· ②卖24.01」一直没挂上(报错被吞) */
-    c.insertBefore(ampWidgetJL(D, G0), c.firstChild);
+    ampInsJL(c, ampWidgetJL(D, G0));
     try { var anB = c.querySelector('animate.acBall'); if (anB && anB.beginElement) anB.beginElement(); } catch (eB) { }
   } catch (eW) { }
   try {   /* 11-10 用户: 段提示(↑x%/x 段均 · 可高抛, 橙色到价闪) 放在尺子左上中间 */
@@ -7498,7 +7479,9 @@ function zpDdxScaleJL(rows) {   /* 11-19 用户「线的高低看不清」: 开�
       try { if (mode === 'ctrl') drawCtrl(P); else if (mode === 'flow') drawFlow(P); else if (mode === 'mix') drawMix(P); else if (mode === 'ddx') drawDdx(P); else if (mode === 'macd') drawMacdZ(P); else drawZz(P, Zz); } catch (eP) { if (P.length) throw eP; }   /* 11-14: 9:30 前没分时点, 副图画不了也别挡 VOL 竞价量读数 */
       legends();
       try { paneGrip(); } catch (eG) { }
+      window.__zpPaneD = D.pane; window.__zpPaneModeJL = mode;
       try { window.zpDrawPaint && window.zpDrawPaint(); } catch (e2) { }
+      try { window.zpDrawTrendAlert && window.zpDrawTrendAlert(); } catch (eTA) { }
       window.__zpSubErr = '';
     } catch (e) {   /* 11-26se 用户「这个改了吧」: 原来空 catch 吞掉异常→只剩空图; 现在控制台报一次 + 副图上一行字 */
       try { var em = String((e && e.message) || e).slice(0, 40); if (window.__zpSubErr !== em) { window.__zpSubErr = em; console.error('[zpSub] 副图画图出错', e); }
@@ -7646,6 +7629,8 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     var K = kA();
     L.forEach(function (ln) {
       if (ln.pn === 'wk') return;
+      anchorPaneLn(ln);
+      if (ln.pn === 'pane' && ln.vv === 1 && ln.sm && ln.sm !== window.__zpPaneModeJL) { ln._h = 1; return; }
       if ((ln.pm || 0) !== K.p) { ln._h = 1; return; }
       if (K.p && ln.ak) { var a = xDec(K, ln.ak, ln.ao), b = xDec(K, ln.bk, ln.bo); if (a == null || b == null) { ln._h = 1; return; } ln.ax = +a.toFixed(1); ln.bx = +b.toFixed(1); }
     });
@@ -7665,6 +7650,12 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
   function yOfPwk(p) { var g = wkG(); return g.Y0 + (g.hi - p) / (g.hi - g.lo) * g.H; }
   function enc(pn, y) { return pn === 'ch' ? +pOfY(y).toFixed(3) : pn === 'wk' ? +pOfYwk(y).toFixed(3) : +y.toFixed(1); }
   function dec(pn, v) { return pn === 'ch' ? Y(v) : pn === 'wk' ? yOfPwk(v) : v; }
+  /* 12-04 副图画线增强：新趋势线存指标值 av/bv，不再把屏幕 y 当指标值；旧线无 av/bv 时仍按原像素显示。 */
+  function paneScale() { return window.__zpPaneD && window.__zpPaneD.vy ? window.__zpPaneD : null; }
+  function paneVal(y) { var d = paneScale(); if (!d) return +y.toFixed(1); var v = d.vy(Math.max(0, Math.min(vbH($('zpPane')), y))); return isFinite(v) ? +v.toFixed(4) : +y.toFixed(1); }
+  function paneY(v) { var d = paneScale(), sv = $('zpPane'), h = vbH(sv); if (!d || !isFinite(v)) return v; var v0 = d.vy(0), v1 = d.vy(h); if (!(isFinite(v0) && isFinite(v1)) || Math.abs(v1 - v0) < 1e-9) return v; return +( (v - v0) / (v1 - v0) * h ).toFixed(1); }
+  function anchorPaneLn(ln) { if (ln.pn === 'pane' && ln.vv === 1 && isFinite(ln.av) && isFinite(ln.bv)) { ln.ay = paneY(ln.av); ln.by = paneY(ln.bv); } }
+  function setLnY(ln, pn, k, y) { ln[k] = enc(pn, y); if (pn === 'pane' && ln.vv === 1) ln[k === 'ay' ? 'av' : 'bv'] = paneVal(y); }
   /* 11-08 用户: 斐波不好画上去 → ①端点吸附附近蜡烛的高/低(分时=附近那几分钟的价), 手指挡着也能对准高低点; 离得远(竖向>28px)就不吸, 照手指位置
      ②手机上可以「点起点 → 再点终点」两下画好(原来只能按住拖, 只点一下会被当误触删掉); 按住拖照旧 */
   window.zpAnchorSnapJL = function (svg, x, y) {
@@ -7815,6 +7806,23 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
   }
   function paint() { var L = load(); svgs().forEach(function (x) { try { paintLines(x[0], x[1], L); } catch (e) { } }); paintBar(L); try { lposSync(L); } catch (eP) { } }   /* 11-18: 面板跟选中的多头仓位同步(拖动/改价都经 paint 刷新) */
   window.zpDrawPaint = paint;
+  window.zpDrawTrendAlert = function () {
+    var d = paneScale(); if (!d || !d.P || !d.snaps || d.P.length < 3 || typeof jlSigPush !== 'function') return;
+    var P = d.P, j = P.length - 2, L = load(), pk = typeof perNmJL === 'function' ? perNmJL(window.zpPerOf ? zpPerOf() : 0) : '';
+    function valAt(k) { var a = d.snaps(k); if (!a || !a.length || !isFinite(a[0][1])) return null; return +a[0][1]; }
+    var a = valAt(j - 1), b = valAt(j); if (a == null || b == null) return;
+    var tm = String(P[j].e || P[j].hm || '').slice(-4), ts = tm.length === 4 ? tm.slice(0, 2) + ':' + tm.slice(2) : '', id = ((window.STK && STK.code) || '') + '|' + (LIVE.sessDate || '') + '|' + tm;
+    L.forEach(function (ln, i) {
+      if (ln.pn !== 'pane' || ln._h || !ln.al || ln.k === 'fib' || ln.k === 'long') return;
+      var av = ln.vv === 1 && isFinite(ln.av) ? ln.av : paneVal(ln.ay), bv = ln.vv === 1 && isFinite(ln.bv) ? ln.bv : paneVal(ln.by), dx = ln.bx - ln.ax;
+      if (!isFinite(av) || !isFinite(bv) || Math.abs(dx) < .5) return;
+      var x0 = P[j - 1].x, x1 = P[j].x, lo = Math.min(ln.ax, ln.bx) - .1, hi = Math.max(ln.ax, ln.bx) + .1; if (x0 < lo || x0 > hi || x1 < lo || x1 > hi) return;
+      var la = av + (bv - av) * (x0 - ln.ax) / dx, lb = av + (bv - av) * (x1 - ln.ax) / dx, up = a < la && b >= lb, dn = a > la && b <= lb; if (!up && !dn) return;
+      var txt = (pk ? pk + ' · ' : '') + (up ? '上穿' : '跌破') + '你的副图趋势线 ' + (d.fmt ? d.fmt(lb) : lb.toFixed(2)) + (ts ? ' ' + ts : '');
+      /* 手画线由用户显式开启，不受自动指标“1分提醒全停”连坐；仍走原 jlSigPush → LIVE.keys → 外层浮动球。 */
+      jlSigPush('副图画线', txt, 'zptl|' + pk + '|' + i + '|' + (up ? 'u' : 'd') + '|' + id);
+    });
+  };
   window.zpHlApi = {
     mainLines: function () { return loadH().filter(function (h) { return (!h.pn || h.pn === 'ch') && h.p > 0; }); },   /* 11-12: 主图水平价格线(触碰提醒用) */
     rsoList: function () { return loadH().filter(function (h) { return h.pn === 'rso' && h.v != null && !rsoHid(h); }); },
@@ -7835,16 +7843,19 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     ulk: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="7" width="9" height="6.5" rx="1.3"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>',
     del: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>',
     fold: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>',
-    pen: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z"/></svg>'
+    pen: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13l1-3.5L11 2.5l2.5 2.5L6.5 12z"/></svg>',
+    al: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3.5 12.5h9l-1.2-1.8V7a3.3 3.3 0 0 0-6.6 0v3.7zM6.5 14a1.6 1.6 0 0 0 3 0"/></svg>'
   };
   function paintBar(L) {
     if (!bar) return;
     L = (L || load()).filter(function (x) { return !x._h; }); var nH = loadH().length;
     bar.classList.toggle('mini', mini);
-    bar.querySelectorAll('button[data-t]').forEach(function (b) { b.className = b.getAttribute('data-t') === tool ? 'on' : ''; });
+    bar.querySelectorAll('button[data-t]').forEach(function (b) { var on=b.getAttribute('data-t') === tool; b.className = on ? 'on' : ''; b.setAttribute('aria-pressed',String(on)); });
     var lk = bar.querySelector('.zd-lk'); lk.innerHTML = lock ? IC.lk : IC.ulk; lk.className = 'zd-lk' + (lock ? ' on' : ''); lk.title = lock ? '已锁定 · 点一下解锁' : '锁定画线'; lk.style.display = L.length || nH ? 'flex' : 'none';
     var ey = bar.querySelector('.zd-eye'); ey.classList.toggle('off', hid); ey.style.display = L.length || nH ? 'flex' : 'none';
     var dl = bar.querySelector('.zd-del'); dl.style.display = L.length || nH || meas ? 'flex' : 'none'; dl.title = sel >= 0 || selH >= 0 ? '删除选中' : meas && tool === 'meas' ? '清除测量' : '删除全部';
+    var ab = bar.querySelector('.zd-al'), SL = sel >= 0 ? L[sel] : null, canAl = SL && SL.pn === 'pane' && !SL._h && SL.k !== 'fib' && SL.k !== 'long';
+    ab.style.display = canAl ? 'flex' : 'none'; ab.classList.toggle('on', !!(canAl && SL.al)); ab.title = canAl && SL.al ? '提醒已开：已收完K线上穿或跌破这条线时提醒；点一下关闭' : '提醒已关：点一下开启上穿/跌破提醒'; ab.setAttribute('aria-pressed', String(!!(canAl && SL.al)));
     var tg = bar.querySelector('.zd-tg'); tg.innerHTML = mini ? IC.pen : IC.fold; tg.title = mini ? '展开画线工具' : '收起';
     window.zpDrawOn = !!tool && !mini;
     svgs().forEach(function (x) { x[1].style.touchAction = window.zpDrawOn ? 'none' : 'pan-y'; x[1].style.cursor = window.zpDrawOn ? 'crosshair' : ''; });
@@ -7912,12 +7923,13 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     pnl.querySelector('#zls').addEventListener('input', zlSet('sp'));
     pnl.querySelector('#zlq').addEventListener('change', zlSet('qty', true));   /* 股数在 blur/回车时生效并规整为 100 整数倍, 边打字边改会没法输入 */
     bar = document.createElement('div'); bar.className = 'zd-bar';
-    bar.innerHTML = '<button type="button" data-t="line" title="画线" aria-label="画线">' + IC.line + '</button>' +
+    bar.innerHTML = '<button type="button" data-t="line" title="趋势线：在主图或副图按住起点，拖到终点松手；需要提醒时选中线再点铃铛" aria-label="两点趋势线">' + IC.line + '</button>' +
       '<button type="button" data-t="hl" title="水平线(点一下放一条, 点价签锁住)" aria-label="水平线">' + IC.hl + '</button>' +
       '<button type="button" data-t="fib" title="斐波" aria-label="斐波">' + IC.fib + '</button>' +
       '<button type="button" data-t="meas" title="测量" aria-label="测量">' + IC.meas + '</button>' +
       '<button type="button" data-t="long" title="多头仓位(拖出: 起点=开仓, 终点=目标; 下面红框=止损, 拖蓝角改; 点画好的仓位弹出参数面板, 可改价格/股数)" aria-label="多头仓位"><svg viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="6" fill="#089981" opacity=".85"/><rect x="3" y="8.5" width="10" height="4.5" fill="#f23645" opacity=".85"/><line x1="3" y1="8.5" x2="13" y2="8.5" stroke="#fff" stroke-width="1"/></svg></button>' +   /* 11-18 可交互仓位工具: 独立参数面板 + 独立股数 */
       '<button type="button" class="zd-eye" title="隐藏/显示画线" aria-label="隐藏或显示画线">' + IC.eye + '</button>' +
+      '<button type="button" class="zd-al" title="开关选中副图趋势线的提醒" aria-label="开关选中副图趋势线的提醒">' + IC.al + '</button>' +
       '<button type="button" class="zd-lk" aria-label="锁定或解锁画线"></button>' +
       '<button type="button" class="zd-del" aria-label="删除">' + IC.del + '</button>' +
       '<button type="button" class="zd-tg" aria-label="收起或展开画线工具"></button>';
@@ -7937,6 +7949,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
       var b = ev.target.closest ? ev.target.closest('button') : null; if (!b) return;
       if (b.classList.contains('zd-tg')) { mini = !mini; if (mini) { tool = ''; meas = null; sel = -1; } saveUI(); paint(); return; }
       if (b.classList.contains('zd-lk')) { lock = !lock; if (lock) { tool = ''; sel = -1; drag = null; } saveUI(); paint(); return; }
+      if (b.classList.contains('zd-al')) { var LA = load(), la = sel >= 0 ? LA[sel] : null; if (la && la.pn === 'pane') { la.al = !la.al; save(LA); paint(); } return; }
       if (b.classList.contains('zd-eye')) { hid = !hid; sel = -1; saveUI(); paint(); return; }
       if (b.classList.contains('zd-del')) {
         var L = load();
@@ -7998,6 +8011,8 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     if (!H) return;
     var pn = H.pn, svg = H.svg, q = H.q, hit = tool ? null : H.hit;
     if (!hit && (tool === 'meas' || tool === 'fib' || tool === 'long') && pn !== 'ch') return;
+    if (activePid != null && activePid !== e.pointerId) return; activePid = e.pointerId;
+    if (!hit && (tool === 'meas' || tool === 'fib' || tool === 'long') && pn !== 'ch') return;
     e.preventDefault(); e.stopPropagation();
     if (hit && hit.k === 'hbody') { selH = hit.h; sel = -1; drag = { k: 'h', i: hit.h, svg: svg }; window.zpDrawBusy = true; paint(); return; }
     if (!hit && tool === 'hl') { var HN = loadH(); HN.push(pn === 'ch' ? { p: +pOfY(q.y).toFixed(3), lk: false } : pn === 'wk' ? { pn: 'wk', p: +pOfYwk(q.y).toFixed(3), lk: false } : pn === 'rso' && window.zpRsoV ? { pn: 'rso', y: +q.y.toFixed(1), v: zpRsoV.vOf(q.y), rp: window.zpPerOf ? zpPerOf() : 0, p: 0, lk: false, al: false } : { pn: pn, y: +q.y.toFixed(1), p: 0, lk: false }); saveH(HN); selH = HN.length - 1; sel = -1; drag = { k: 'h', i: selH, svg: svg }; window.zpDrawBusy = true; paint(); return; }
@@ -8013,10 +8028,16 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     if (hit) { sel = hit.i; drag = { k: hit.k, i: hit.i, pn: pn, svg: svg, sx: q.x, sy: q.y, o: hit, moved: false }; window.zpDrawBusy = true; paint(); return; }
     sel = -1; dropPend(); L = load();
     var sp0 = tool === 'fib' && pn === 'ch' ? fibSnap(svg, q.x, q.y) : null;   /* 11-08: 斐波起点吸附高低点 */
-    var it = { pn: pn, ax: sp0 ? sp0.x : +q.x.toFixed(1), ay: sp0 ? sp0.p : enc(pn, q.y), bx: sp0 ? sp0.x : +q.x.toFixed(1), by: sp0 ? sp0.p : enc(pn, q.y) }; if (tool === 'fib') it.k = 'fib'; if (tool === 'long') { it.k = 'long'; it.qty = qtyDef(); it.side = 'long'; it.cur = 'CNY'; }   /* 11-18 多头仓位: 独立股数(每轮→持仓→100), 固定 LONG/CNY, 存进 ln */
+    var it = { pn: pn, ax: sp0 ? sp0.x : +q.x.toFixed(1), ay: sp0 ? sp0.p : enc(pn, q.y), bx: sp0 ? sp0.x : +q.x.toFixed(1), by: sp0 ? sp0.p : enc(pn, q.y) }; if (pn === 'pane') { it.vv = 1; it.sm = window.__zpPaneModeJL || 'zz'; it.av = paneVal(q.y); it.bv = it.av; it.al = false; } if (tool === 'fib') it.k = 'fib'; if (tool === 'long') { it.k = 'long'; it.qty = qtyDef(); it.side = 'long'; it.cur = 'CNY'; }   /* 11-18 多头仓位: 独立股数(每轮→持仓→100), 固定 LONG/CNY, 存进 ln */
     L.push(it); save(L); drag = { k: 'new', i: L.length - 1, pn: pn, svg: svg, sx: q.x, sy: q.y, moved: false }; window.zpDrawBusy = true; paint();
   }
+  var mvRaf = 0, mvEv = null, activePid = null;
   function move(e) {
+    if (!drag || (activePid != null && e.pointerId !== activePid)) return;
+    if (e.cancelable) e.preventDefault(); mvEv = e;
+    if (!mvRaf) mvRaf = requestAnimationFrame(function () { mvRaf = 0; var ev = mvEv; mvEv = null; if (ev && drag) moveDo(ev); });
+  }
+  function moveDo(e) {
     if (!drag) return;
     var q = toS(drag.svg, e.clientX, e.clientY); if (!q) return;
     e.preventDefault();
@@ -8027,20 +8048,21 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     if (Math.hypot(q.x - drag.sx, q.y - drag.sy) > (drag.k === 'new' && ln.k === 'fib' ? 9 : 2)) drag.moved = true;   /* 11-08: 斐波手指抖几像素不算拖, 当成点起点 */
     if (drag.k === 'new' && ln.k === 'fib' && !drag.moved) return;
     var spm = ln.k === 'fib' && pn === 'ch' && drag.k !== 'body' ? fibSnap(drag.svg, q.x, q.y) : null;   /* 11-08: 斐波端点拖动时吸附高低点 */
-    if (drag.k === 'new' || drag.k === 'b') { ln.bx = spm ? spm.x : +cx.toFixed(1); ln.by = spm ? spm.p : enc(pn, q.y); }
-    else if (drag.k === 'a') { ln.ax = spm ? spm.x : +cx.toFixed(1); ln.ay = spm ? spm.p : enc(pn, q.y); }
+    if (drag.k === 'new' || drag.k === 'b') { ln.bx = spm ? spm.x : +cx.toFixed(1); if (spm) ln.by = spm.p; else setLnY(ln, pn, 'by', q.y); }
+    else if (drag.k === 'a') { ln.ax = spm ? spm.x : +cx.toFixed(1); if (spm) ln.ay = spm.p; else setLnY(ln, pn, 'ay', q.y); }
     else if (drag.k === 's') { ln.sp = enc(pn, q.y); ln.bx = +cx.toFixed(1); }
-    else { var dx = q.x - drag.sx, dy = q.y - drag.sy, o = drag.o; ln.ax = +(o.ax + dx).toFixed(1); ln.bx = +(o.bx + dx).toFixed(1); ln.ay = enc(pn, o.ay + dy); ln.by = enc(pn, o.by + dy); if (ln.k === 'long' && o.sy != null) ln.sp = enc(pn, o.sy + dy); }
-    save(L); paint();
+    else { var dx = q.x - drag.sx, dy = q.y - drag.sy, o = drag.o; ln.ax = +(o.ax + dx).toFixed(1); ln.bx = +(o.bx + dx).toFixed(1); setLnY(ln, pn, 'ay', o.ay + dy); setLnY(ln, pn, 'by', o.by + dy); if (ln.k === 'long' && o.sy != null) ln.sp = enc(pn, o.sy + dy); }
+    save(L); paintLines(drag.pn, drag.svg, L); paintBar(L);
   }
-  function up() {
-    if (!drag) return;
+  function up(e) {
+    if (!drag || (activePid != null && e && e.pointerId !== activePid)) return;
+    if (mvRaf) { cancelAnimationFrame(mvRaf); mvRaf = 0; } if (mvEv) { var ev = mvEv; mvEv = null; moveDo(ev); }
     try { if (drag.k === 'new' && drag.moved) { var Lq = load(), lq = Lq[drag.i]; if (lq && lq.k === 'long') { if (!(lq.sp > 0)) { lq.sp = longSp(lq); save(Lq); } sel = drag.i; } } } catch (eLq) { }   /* 11-18: 画完多头仓位自动选中 → 参数面板跟着弹出 */
     if (drag.k === 'h' && tool === 'hl') tool = '';   /* 放好一条就退出水平线工具, 回到十字线 */
     /* 11-18 用户「画图小工具点开后画了, 鼠标放另外地方就会继续重复, 还得找出来再点一下」: 照 TradingView, 画完一笔(拖出来的线/仓位/斐波第二下)就退出工具回十字线; 测量尺照旧 */
     if (((drag.k === 'new' && drag.moved) || drag.fin) && tool && tool !== 'meas') tool = '';
     if (drag.k === 'new' && !drag.moved) { var L = load(); if (L[drag.i] && L[drag.i].k === 'fib') { L[drag.i].bx = L[drag.i].ax; L[drag.i].by = L[drag.i].ay; save(L); pendF = drag.i; sel = -1; } else { L.splice(drag.i, 1); save(L); } }   /* 只点一下没拖 → 不留; 11-08 斐波例外: 当起点, 等第二下 */
-    drag = null; window.zpDrawBusy = false; paint();
+    drag = null; activePid = null; window.zpDrawBusy = false; paint();
   }
   document.addEventListener('pointerdown', function (e) { try { if (window.zpDrawOn || (window.zpDrawHit && window.zpDrawHit(e))) window.__zpDragT = Date.now(); } catch (_) { } }, true);   /* 11-13: 画线手势开始 → 实时重画让路 */
   ['pointerup', 'pointercancel'].forEach(function (t) { document.addEventListener(t, function () { window.__zpDragT = 0; }, true); });
@@ -8341,23 +8363,36 @@ setRange = function (lo, hi) {
     svg.appendChild(g);
   }
   /* 12-03 用户: OB指标加到作战屏 — 牛OB=黄框, 熊OB=红框; 结构突破前的反向K; 只画未被反向突破的最近3个; localStorage key zp_ob_v1=0 可关 */
+  /* 12-03 fix: 放宽算法——lookback 20根内找摆动高/低, 突破后往前6根找反向K, lastBreak 只防同方向重复 */
   function obCalcZP(K) {
-    var n = K.length, out = [], lastSH = null, lastSL = null, lastBreak = -1;
-    for (var i = 1; i < n; i++) {
-      if (lastSH === null || K[i].h > K[lastSH].h) lastSH = i;
-      if (lastSL === null || K[i].l < K[lastSL].l) lastSL = i;
-      if (lastSH !== null && i > lastSH && K[i].c > K[lastSH].h && i > lastBreak) {
-        lastBreak = i;
-        for (var o = i - 1; o >= Math.max(0, i - 6); o--) { if (K[o].c < K[o].o) { out.push({ i: o, top: K[o].h, bot: K[o].l, bull: true }); break; } }
-        lastSH = null;
+    var n = K.length, out = [];
+    for (var i = 10; i < n; i++) {
+      /* 向上突破: 找近20根摆动高点, 收盘超过它 → 往前找最近熊K作牛OB */
+      var swH = K[i - 1].h, swHi = i - 1;
+      for (var j = i - 2; j >= Math.max(0, i - 20); j--) { if (K[j].h > swH) { swH = K[j].h; swHi = j; } }
+      if (K[i].c > swH && K[i].c > K[i].o) {   /* 阳线突破摆动高 */
+        for (var o = i - 1; o >= Math.max(0, i - 8); o--) {
+          if (K[o].c < K[o].o) { out.push({ i: o, top: K[o].h, bot: K[o].l, bull: true, brk: i }); break; }
+        }
       }
-      if (lastSL !== null && i > lastSL && K[i].c < K[lastSL].l && i > lastBreak) {
-        lastBreak = i;
-        for (var o2 = i - 1; o2 >= Math.max(0, i - 6); o2--) { if (K[o2].c > K[o2].o) { out.push({ i: o2, top: K[o2].h, bot: K[o2].l, bull: false }); break; } }
-        lastSL = null;
+      /* 向下突破: 找近20根摆动低点, 收盘跌破它 → 往前找最近牛K作熊OB */
+      var swL = K[i - 1].l, swLi = i - 1;
+      for (var j2 = i - 2; j2 >= Math.max(0, i - 20); j2--) { if (K[j2].l < swL) { swL = K[j2].l; swLi = j2; } }
+      if (K[i].c < swL && K[i].c < K[i].o) {   /* 阴线跌破摆动低 */
+        for (var o2 = i - 1; o2 >= Math.max(0, i - 8); o2--) {
+          if (K[o2].c > K[o2].o) { out.push({ i: o2, top: K[o2].h, bot: K[o2].l, bull: false, brk: i }); break; }
+        }
       }
     }
-    return out.filter(function (ob) { for (var m = ob.i + 1; m < n; m++) { if (ob.bull ? K[m].c < ob.bot : K[m].c > ob.top) return false; } return true; }).slice(-3);
+    /* 去重: 同一个K只保留最新一次被突破的 */
+    var best = {};
+    out.forEach(function (ob) { var k = ob.i + '_' + (ob.bull ? 'b' : 's'); if (!best[k] || ob.brk > best[k].brk) best[k] = ob; });
+    out = Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return a.i - b.i; });
+    /* 过滤已被反向突破的 */
+    return out.filter(function (ob) {
+      for (var m = ob.i + 1; m < n; m++) { if (ob.bull ? K[m].c < ob.bot : K[m].c > ob.top) return false; }
+      return true;
+    }).slice(-4);   /* 最多画4个 */
   }
   function paintOB(svg, A) {
     var old = svg.querySelector('#zpOB'); if (old) old.remove();
@@ -8369,11 +8404,12 @@ setRange = function (lo, hi) {
     var gg = E('g', { 'clip-path': 'url(#zpOBclip)' }); g.appendChild(gg);
     obCalcZP(K).forEach(function (ob) {
       var k = K[ob.i]; if (!k || k.cx > x1) return;
-      var x0 = Math.max(PX0, k.cx - k.w / 2);
+      var kw = k.w > 0 ? k.w : Math.max(1, PW / Math.max(1, K.length) * .7);   /* 分时1分K没有蜡烛宽w，按可见分钟数补一个起点宽度 */
+      var x0 = Math.max(PX0, k.cx - kw / 2);
       var yT = Y(Math.min(ob.top, YHI)), yB = Y(Math.max(ob.bot, YLO)); if (!(yB - yT > 0)) return;
       var col = ob.bull ? '#ffd21f' : '#ff6b6b';
       gg.appendChild(E('rect', { x: x0, y: yT, width: Math.max(1, x1 - x0), height: Math.max(1, yB - yT), fill: col, 'fill-opacity': .13, stroke: col, 'stroke-width': .9, 'stroke-opacity': .7 }));
-      gg.appendChild(E('text', { x: x0 + 3, y: yT + 8, fill: col, 'font-size': 7.5, 'font-weight': 700, 'fill-opacity': .9 }, ob.bull ? '撑' : '压'));   /* 12-03 用户: +OB→撑 / -OB→压 */
+      gg.appendChild(E('text', { x: x0 + 3, y: yT + 8, fill: col, 'font-size': 7.5, 'font-weight': 700, 'fill-opacity': .9 }, ob.bull ? '+OB' : '-OB'));   /* 12-03 用户: 撑→+OB / 压→-OB */
     });
     svg.appendChild(g);
   }
@@ -8435,13 +8471,16 @@ setRange = function (lo, hi) {
       axisK(svg, A, F);
       if (liqOn) paintLiq(svg, A, function (i) { return A[i].cx; });
       paintOB(svg, A);   /* 12-03 用户: OB指标加到作战屏 */
-    } else if (liqOn) {   /* 分时: 11-10 用户(Buyside liquidity 分时又不见了): 等高/等低点常跨几天(11-09 的 B23.03 起于 11-05), 只用今天1分凑不够 → 前几天1分K(最多4天)接今天一起算, 图上只画今天这段, 从前几天起的框贴左边 */
+    } else {   /* 分时：LIQ 与 OB 共用当日1分K；12-04 补上原漏掉的 OB 绘制 */
       var T = agg(src(), 1).map(function (k) { k.cx = (X0F(k.s) + X0F(k.hm)) / 2; return k; }).filter(function (k) { return isFinite(k.cx); });
-      var d0L = LIVE.sessDate || '', HL = [], dL = {};
-      ((LIVE.hist && LIVE.hist.m1) || []).forEach(function (b) { var g = dg(b.t), d = g.slice(0, 8), hm = +g.slice(8, 12); if (!d0L || d >= d0L || hm < 931 || !(b.c > 0)) return; dL[d] = 1; HL.push({ d: d, o: b.o, h: b.h, l: b.l, c: b.c, cx: -1e4 }); });
-      var kL = Object.keys(dL).sort().slice(-4); HL = HL.filter(function (b) { return kL.indexOf(b.d) >= 0; });
-      var TT = HL.concat(T), nH = HL.length;
-      if (T.length) paintLiq(svg, TT, function (i) { return i < nH ? PX0 - 2 : TT[i].cx; });
+      if (liqOn) {   /* 11-10：等高/等低点常跨几天，最多接前4天计算，图上只画今天 */
+        var d0L = LIVE.sessDate || '', HL = [], dL = {};
+        ((LIVE.hist && LIVE.hist.m1) || []).forEach(function (b) { var g = dg(b.t), d = g.slice(0, 8), hm = +g.slice(8, 12); if (!d0L || d >= d0L || hm < 931 || !(b.c > 0)) return; dL[d] = 1; HL.push({ d: d, o: b.o, h: b.h, l: b.l, c: b.c, cx: -1e4 }); });
+        var kL = Object.keys(dL).sort().slice(-4); HL = HL.filter(function (b) { return kL.indexOf(b.d) >= 0; });
+        var TT = HL.concat(T), nH = HL.length;
+        if (T.length) paintLiq(svg, TT, function (i) { return i < nH ? PX0 - 2 : TT[i].cx; });
+      }
+      paintOB(svg, T);
     }
     try { window.zpVolInJL && zpVolInJL(); } catch (eVi) { }   /* 11-17晚: 主图底部量柱(蜡烛/分时都跟着视窗) */
     if (!window.zpPanning) try { declutter(svg); } catch (e) { }   /* 11-07: 手势中每帧对全图文字 getBBox 防叠, 手机上很卡 → 手势中跳过, 松手整套重画时再排 */
@@ -9697,12 +9736,24 @@ function zpTopLayJL() {
     }
   } catch (e1) { }
   try { var w = c.querySelector('svg.acW'), pb = hs.querySelector('.pbJL');
-    if (w && window.__zpBallUpJL) { var sl = $('zpBallJL'); if (!sl) { sl = document.createElement('div'); sl.id = 'zpBallJL'; } if (sl.parentNode !== L || sl !== hs.nextSibling) L.insertBefore(sl, hs.nextSibling);   /* 12-03 用户: 振幅球紧跟 #hSub 后面, 不再 appendChild 追到底 */ while (sl.firstChild) sl.removeChild(sl.firstChild); sl.appendChild(w); }
+    if (w && window.__zpBallUpJL) { var sl = $('zpBallJL'); if (!sl) { sl = document.createElement('div'); sl.id = 'zpBallJL'; } if (sl.parentNode !== L || sl !== hs.nextSibling) L.insertBefore(sl, hs.nextSibling); while (sl.firstChild) sl.removeChild(sl.firstChild); sl.appendChild(w);
+      /* 12-03 顶部重排: 复盘› 独立按钮放球右侧，不依赖振幅卡 rv（rv每次重渲染会重建） */
+      var rvB = document.createElement('div'); rvB.id = 'acRvJL'; rvB.textContent = '复盘 ›';
+      rvB.addEventListener('click', function (e) { e.stopPropagation(); if (window.zpRulerPg) window.zpRulerPg(1); });
+      sl.appendChild(rvB); }
     else if (w && pb) pb.insertBefore(w, pb.firstChild); } catch (e2) { }
+  try {   /* 12-04 用户「温度计挪到最左侧、副盘上面, 不压字」: 竖条挂到网格最左一列(grid-area th), 每轮换新 */
+    var th = c.querySelector('svg.acTh');
+    if (th) { var slot = $('zpThJL'); if (!slot) { slot = document.createElement('div'); slot.id = 'zpThJL'; }
+      if (slot.parentNode !== L) L.insertBefore(slot, L.firstChild);
+      while (slot.firstChild) slot.removeChild(slot.firstChild);
+      slot.appendChild(th); }
+  } catch (eTh) { }
   var box = function (cls) { var d = null; for (var i = 0; i < c.children.length; i++) if (c.children[i].classList.contains(cls)) d = c.children[i]; if (!d) { d = document.createElement('div'); d.className = cls; c.appendChild(d); } return d; };
   var r2 = box('zpR2'), r3 = box('zpR3'), r4 = box('zpR4');
   var tx = c.querySelector('.acTx'), rv = c.querySelector('.acRv');
-  if (tx && tx.parentNode !== r2) r2.appendChild(tx); if (rv && rv.parentNode !== r2) r2.appendChild(rv);
+  if (tx && tx.parentNode !== r2) r2.appendChild(tx);
+  var slR = $('zpBallJL'); if (rv && window.__zpBallUpJL && slR && slR.querySelector('svg.acW')) { if (rv.parentNode !== slR) slR.appendChild(rv); } else if (rv && rv.parentNode !== r2) r2.appendChild(rv);   /* 12-03 顶部重排: 复盘› 在球右边; 球回价格条时留在①行 */
   /* 第三行: 换档价|正常做T(「今日 强涨」藏掉, 胶囊已有) + 竞价图例 + 小球/尺子模式 */
   r3.querySelectorAll('.hk,.zpAuc,.zpMd').forEach(function (n) { n.remove(); });
   var dg = hs.querySelector('.hk.dg'); if (dg) r3.appendChild(dg);
@@ -9712,7 +9763,12 @@ function zpTopLayJL() {
   /* 第四行: 主力 x 15m x + 段提示 */
   r4.querySelectorAll('.hk').forEach(function (n) { n.remove(); });
   var ff = hs.querySelector('.hk.ffc'); if (ff) r4.insertBefore(ff, r4.firstChild);
-  var sg = c.querySelector('.acSeg'); if (sg && sg.parentNode !== r4) r4.appendChild(sg);
+  var sg = c.querySelector('.acSeg');
+  var chS = $('zpChipsJL');
+  if (sg && chS && window.__zpBallUpJL) {
+    [].slice.call(chS.querySelectorAll('.acSeg')).forEach(function(n){ if(n!==sg) n.remove(); });
+    if (sg.parentNode !== chS) chS.appendChild(sg);
+  } else if (sg && sg.parentNode !== r4) r4.appendChild(sg);
   var fb = $('acFdJL'), ch = $('zpChipsJL'); if (fb && ch && fb.parentNode !== ch) ch.appendChild(fb);
   try {   /* 折叠后一行: 振幅 · 在等的那条腿 · 股数钱 */
     var nx = c.querySelector('.acRow'), t1 = A && A.code === STK.code && A.avg > 0 ? A.amp.toFixed(1) + '/均' + A.avg.toFixed(1) : '', t2 = '', t3 = '';
@@ -9795,8 +9851,8 @@ function zpGaugeJL(A) {
 }
 </script>
 <script>
-/* 11-20 16:05 版本戳: 左下角小字, 一眼确认跑的是不是今天的修复版(旧副本没有它) */
-try { var vb = document.createElement('div'); vb.textContent = 'v11-20\u00b71605 \u4fee\u590d\u7248'; vb.style.cssText = 'position:fixed;left:4px;bottom:3px;font:9px/1 monospace;color:#7f93a8;opacity:.85;pointer-events:none;z-index:99999;letter-spacing:.5px'; (document.body || document.documentElement).appendChild(vb); } catch (eVs) { }
+/* 12-04 副图画线增强 v1：指标值锚定 + 趋势线穿越提醒 + 按帧拖动 */
+try { var vb = document.createElement('div'); vb.textContent = 'v12-04\u00b7\u8d8b\u52bf\u7ebf\u63d0\u9192+\u5171\u632f\u8bbe\u8ba12'; vb.style.cssText = 'position:fixed;left:4px;bottom:3px;font:9px/1 monospace;color:#7f93a8;opacity:.85;pointer-events:none;z-index:99999;letter-spacing:.5px'; (document.body || document.documentElement).appendChild(vb); } catch (eVs) { }
 </script>
 <!-- 11-23 用户「分时资金这个副图删掉」: 分单资金图(zpMainFlowJL, 11-21c 加的四条线分时/日线) 整段删; 资金数据 zpFFDJL/__FFCUMJL 照旧 -->
 <script>
@@ -9851,4 +9907,42 @@ try { var vb = document.createElement('div'); vb.textContent = 'v11-20\u00b71605
   paint(); (window.__zpSIraw || setInterval).call(window, paint, 1000);   /* 顶上按钮切了周期, 胶囊字跟着变 */
 })();
 </script>
+<style id="hdr1203eJL">
+/* 12-03 顶部重排 */
+html.zpBallUp body .quote>div:first-child{grid-template-columns:minmax(0,1fr) max-content!important;grid-template-areas:"px w" "pc w" "ch w" "wn wn" "amp amp" "sub sub"!important;column-gap:4px!important;align-items:start!important}
+html:not(.zpBallUp) body .quote>div:first-child{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"px" "pc" "ch" "wn" "amp" "sub"!important}
+#zpBallJL{grid-area:w;display:flex;flex-direction:row;align-items:flex-end;gap:6px;justify-self:end;align-self:start;flex:none;min-width:max-content;margin:0;padding:0!important}
+#zpBallJL svg.acW{width:clamp(120px,34vw,152px)!important;height:auto!important;max-height:none!important;display:block;flex:none}
+#zpBallJL #acRvJL,body.acFold #zpBallJL #acRvJL{display:block!important;visibility:visible!important;position:static!important;right:auto!important;bottom:auto!important;margin:0 0 8px 0!important;padding:0!important;font-size:10.5px!important;line-height:1.2;white-space:nowrap;cursor:pointer;flex:none;align-self:flex-end}
+#zpChipsJL{flex-wrap:nowrap!important;align-items:center!important}
+#zpChipsJL>.acSeg{order:2!important;margin-left:6px!important;flex-shrink:0!important}
+#zpChipsJL>.acSeg.su{color:#ff9a4d;border-color:rgba(255,138,61,.75);background:rgba(255,138,61,.12)}
+#zpChipsJL>.acSeg.sd{color:#4ff0ff;border-color:rgba(79,240,255,.7);background:rgba(79,240,255,.10)}
+#zpChipsJL>#acFdJL{order:1!important}
+#ampCardJL.zpTop .zpR2{min-height:0}
+</style>
+<style id="fix1204JL">
+/* 12-04 用户「温度计 平0.3 压着 6.6, 说了多少次不要压字; 挪到最左侧、副盘上面, 拉长一点」: 顶部网格加最左一列 th 放温度计竖条; 球图只剩圆环(不再和温度计挤一张图) */
+html.zpBallUp body .quote>div:first-child{grid-template-columns:auto minmax(0,1fr) max-content!important;grid-template-areas:"th px w" "th pc w" "th ch w" "wn wn wn" "amp amp amp" "sub sub sub"!important}
+#zpThJL{grid-area:th;align-self:start;justify-self:start;min-width:0;margin:0;padding:0}
+#zpThJL svg.acTh{display:block;width:48px;height:129px}
+#zpThJL svg.acTh text{font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;font-weight:400;stroke:none}
+#zpThJL:empty{display:none}
+body.acFoldAll #zpThJL{display:none!important}
+#zpBallJL svg.acW{width:clamp(74px,21vw,92px)!important}
+#zpBallJL svg.acW[data-empty]{display:none}
+/* 段提示: 12-03 挪进胶囊行后, 原 #ampCardJL .acSeg 那套字号/档位/闪动规则全不匹配了 → 字号跟成页面大字、跳档发光闪看不到. 这里按同一套口径补回: 字小一号细体(清新明亮), 涨橙/跌青蓝不变, 到档加深, 跳档 f1 淡闪 / f2 光晕 / f3 强光晕 */
+#zpChipsJL{flex-wrap:wrap!important;row-gap:2px}
+#zpChipsJL>.pbDg{flex:none;white-space:nowrap}
+#zpChipsJL>.acSeg{font-size:10.5px!important;font-weight:500!important;line-height:16px!important;padding:0 6px!important;border-radius:6px!important;border:1px solid;white-space:normal;max-width:100%;text-align:left}
+#zpChipsJL>.acSeg.s2,#zpChipsJL>.acSeg.s3{font-weight:600!important}
+#zpChipsJL>.acSeg.su.s2,#zpChipsJL>.acSeg.su.s3{color:#ff7a2e;background:rgba(255,122,46,.2)}
+#zpChipsJL>.acSeg.sd.s2,#zpChipsJL>.acSeg.sd.s3{color:#2fe9ff;background:rgba(47,233,255,.18)}
+#zpChipsJL>.acSeg.s3{border-width:1.5px}
+#zpChipsJL>.acSeg.f1{animation:segW1JL 1.6s ease-in-out infinite}
+#zpChipsJL>.acSeg.f2{animation:hkGlowJL .9s ease-in-out infinite}
+#zpChipsJL>.acSeg.f3{animation:segW3JL .8s ease-in-out infinite}
+body.zpNoFlash #zpChipsJL>.acSeg{animation:none!important}
+@media(prefers-reduced-motion:reduce){#zpChipsJL>.acSeg{animation:none!important}}
+</style>
 </html>
