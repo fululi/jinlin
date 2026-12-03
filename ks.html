@@ -992,8 +992,8 @@ function aggKlJL(kl, keyOf) {
   return out;
 }
 var PERIODS = [["TS", "分时"], ["1", "1"], ["5", "5"], ["15", "15"], ["30", "30"], ["60", "60分钟"], ["120", "120分钟"], ["101", "日"], ["102", "周"], ["103", "月"], ["Q", "季"], ["Y", "年"]];
-var TOOLS = [["trend", "趋势线", 2], ["hline", "水平线", 1], ["ray", "射线", 2], ["rect", "矩形", 2], ["fib", "斐波那契", 2], ["pct", "测幅%", 2], ["tri", "三角形", 3], ["hs", "头肩", 7], ["xabcd", "蝴蝶XABCD", 5], ["freedraw", "画笔", 2], ["poly", "折线", 999], ["lrchan", "画回归", 2], ["buy", "买点线", 1], ["priceline", "价线", 0]];
-var TICON = { trend: "╱", hline: "─", ray: "↗", rect: "▭", fib: "φ", pct: "⇅", tri: "△", hs: "肩", xabcd: "✕", freedraw: "✎", poly: "⦚", lrchan: "∥", buy: "Ⓑ", priceline: "¥" };
+var TOOLS = [["trend", "趋势线", 2], ["hline", "水平线", 1], ["ray", "射线", 2], ["rect", "矩形", 2], ["fib", "斐波那契", 2], ["pct", "测幅%", 2], ["tri", "三角形", 3], ["hs", "头肩", 7], ["xabcd", "蝴蝶XABCD", 5], ["abcd", "ABCD三角", 4], ["freedraw", "画笔", 2], ["poly", "折线", 999], ["lrchan", "画回归", 2], ["buy", "买点线", 1], ["priceline", "价线", 0]];
+var TICON = { trend: "╱", hline: "─", ray: "↗", rect: "▭", fib: "φ", pct: "⇅", tri: "△", hs: "肩", xabcd: "✕", abcd: "ABCD", freedraw: "✎", poly: "⦚", lrchan: "∥", buy: "Ⓑ", priceline: "¥" };
 var DCOLORS = ["#ffd21f", "#ff5459", "#1fdc93", "#2f9dff", "#f2f5f3", "#b48ee8", "#ff9a5c", "#3ddc97"];
 var KS_SEED = (function () {
   try {
@@ -1743,7 +1743,7 @@ function renderOneDrawing(ctx, v, im, dg, sel) {
   ctx.font = "10px -apple-system, sans-serif";
   ctx.textAlign = "left"; ctx.textBaseline = "middle";
   var t = dg.type;
-  var MINP = { trend: 2, hline: 1, ray: 2, rect: 2, fib: 2, pct: 2, tri: 3, hs: 7, xabcd: 5, freedraw: 2, lrchan: 2, buy: 1, poly: 999 };
+  var MINP = { trend: 2, hline: 1, ray: 2, rect: 2, fib: 2, pct: 2, tri: 3, hs: 7, xabcd: 5, abcd: 4, freedraw: 2, lrchan: 2, buy: 1, poly: 999 };
   if (pts.length < (MINP[t] || 2)) {
     // 进行中的多点画线：只画已落锚点之间的预览连线和点
     ctx.strokeStyle = (OC || "#e6b43c");
@@ -1955,6 +1955,21 @@ function renderOneDrawing(ctx, v, im, dg, sel) {
     ksHaloTextJL(ctx, rB.toFixed(3), pts[2].x + 5, pts[2].y + 10, RAT);
     ksHaloTextJL(ctx, rC.toFixed(3), pts[3].x + 5, pts[3].y + 10, RAT);
     ksHaloTextJL(ctx, rD1.toFixed(3) + " | XA:" + rD2.toFixed(3), pts[4].x + 5, pts[4].y + 10, RAT);
+  }
+  /* 12-03 用户: ABCD三角 — 4点，连线A→B→C→D，辅助虚线A→C和B→D，字母标注在各点 */
+  else if (t === "abcd") {
+    var abcCol = OC || "#b2b5be";
+    ctx.strokeStyle = abcCol; ctx.lineWidth = sel ? 1.6 : 1.3; ctx.setLineDash([]);
+    for (var ai = 0; ai < pts.length - 1; ai++) drawSeg(ctx, pts[ai], pts[ai + 1]);
+    if (pts.length >= 3) { ctx.setLineDash([3, 4]); ctx.lineWidth = 1; drawSeg(ctx, pts[0], pts[2]); }
+    if (pts.length >= 4) { drawSeg(ctx, pts[1], pts[3]); }
+    ctx.setLineDash([]); ctx.lineWidth = 1;
+    var ABCD = ["A", "B", "C", "D"], abcP = dg.pts;
+    for (var ai2 = 0; ai2 < pts.length; ai2++) {
+      ctx.fillStyle = sel ? "#ffd66e" : "#ffffff";
+      ctx.beginPath(); ctx.arc(pts[ai2].x, pts[ai2].y, 3, 0, 7); ctx.fill();
+      ksHaloTextJL(ctx, ABCD[ai2] + (abcP[ai2] && abcP[ai2].p != null ? " " + fwp(abcP[ai2].p) : ""), pts[ai2].x + 5, pts[ai2].y - 7, sel ? "#ffd66e" : "#ffffff");
+    }
   }
   // 选中态：画锚点手柄（可拖拽微调）
   if (sel && pts.length) {
@@ -3297,6 +3312,12 @@ function hitTest(pt, soft) { // soft=true 时锁定对象也可命中(点选弹�
         distSeg(pt.x, pt.y, pts[2], pts[3]), distSeg(pt.x, pt.y, pts[3], pts[4]),
         distSeg(pt.x, pt.y, pts[0], pts[2]), distSeg(pt.x, pt.y, pts[1], pts[3]), distSeg(pt.x, pt.y, pts[2], pts[4]));
     }
+    /* 12-03 ABCD三角 hit检测: A→B→C→D连线 + A→C和B→D辅助虚线 */
+    else if (t === "abcd") {
+      for (var ah = 0; ah < pts.length - 1; ah++) d = Math.min(d, distSeg(pt.x, pt.y, pts[ah], pts[ah + 1]));
+      if (pts.length >= 3) d = Math.min(d, distSeg(pt.x, pt.y, pts[0], pts[2]));
+      if (pts.length >= 4) d = Math.min(d, distSeg(pt.x, pt.y, pts[1], pts[3]));
+    }
     if (d < bestD) { bestD = d; best = idx; }
   }
   return best;
@@ -4102,7 +4123,7 @@ function ksUiIconJL(name) {
     ray: '<path d="m4 20 16-16M13 4h7v7"/>', rect: '<rect x="4" y="6" width="16" height="12" rx="1"/>',
     fib: '<path d="M3 5h18M3 10h18M3 15h18M3 20h18M5 20 19 5"/>', pct: '<path d="M7 3v18m-3-3 3 3 3-3M17 21V3m-3 3 3-3 3 3"/>',
     tri: '<path d="m12 4 9 16H3Z"/>', hs: '<path d="m2 17 4-7 3 5 3-12 3 12 3-5 4 7M3 19h18"/>',
-    xabcd: '<path d="m3 17 4-12 5 14 5-14 4 12M3 17h18M7 5l10 0"/>', freedraw: '<path d="m4 16 12-12 4 4L8 20H4ZM14 6l4 4"/>',
+    xabcd: '<path d="m3 17 4-12 5 14 5-14 4 12M3 17h18M7 5l10 0"/>', abcd: '<path d="M3 14L7 4L12 12L16 6M3 14L16 6" opacity=".7" stroke-dasharray="2 2"/><path d="M3 14L7 4L12 12L16 6"/>', freedraw: '<path d="m4 16 12-12 4 4L8 20H4ZM14 6l4 4"/>',
     poly: '<path d="m3 17 5-10 6 8 7-12"/><circle cx="8" cy="7" r="1"/><circle cx="14" cy="15" r="1"/>',
     lrchan: '<path d="m3 14 18-9M3 19l18-9M3 9l18-9"/>', buy: '<path d="M4 18h16M12 16V4m-5 5 5-5 5 5"/>',
     priceline: '<path d="M3 12h18M16 4v16M13 7l3-3 3 3"/>', range: '<path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 12h10"/>',
@@ -4137,7 +4158,7 @@ function organizeToolsJL(el) {
   if (!_embMode()) return;
   var tools = Array.from(el.querySelectorAll("[data-tool]")), actions = Array.from(el.querySelectorAll("[data-action]")), alerts = el.querySelector(".ksAlSec"), lock = el.querySelector(".ksLkRow");
   el.replaceChildren(); ksUiHeadJL(el, "画线工具", "选好工具，再在图表上落点");
-  [["常用画线", ["trend", "hline", "ray", "rect", "freedraw", "poly"]], ["测量与形态", ["fib", "pct", "lrchan", "tri", "hs", "xabcd"]], ["价格标记", ["buy", "priceline"]]].forEach(function (g) { ksUiSectionJL(el, g[0], tools.filter(function (b) { return g[1].indexOf(b.dataset.tool) >= 0; })); });
+  [["常用画线", ["trend", "hline", "ray", "rect", "freedraw", "poly"]], ["测量与形态", ["fib", "pct", "lrchan", "tri", "hs", "xabcd", "abcd"]], ["价格标记", ["buy", "priceline"]]].forEach(function (g) { ksUiSectionJL(el, g[0], tools.filter(function (b) { return g[1].indexOf(b.dataset.tool) >= 0; })); });
   ksUiSectionJL(el, "编辑与辅助", actions);
   if (lock) { var help = document.createElement("span"); help.className = "ksLkHelp"; help.textContent = "防止误拖与误删"; lock.appendChild(help); el.appendChild(lock); }
   if (alerts) el.appendChild(alerts);

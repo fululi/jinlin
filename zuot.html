@@ -493,7 +493,8 @@ function fibCard(id,c){
     sv+='<g data-fill="'+r.p+'" data-lab="'+c.short+' '+r.k+'" style="cursor:pointer">';
     if(on) sv+='<rect x="'+X0+'" y="'+(Math.min(t,y)-13)+'" width="'+(XR-X0)+'" height="'+(Math.abs(t-y)+18)+'" rx="5" fill="'+col+'" fill-opacity=".14"/>';
     sv+='<line x1="'+X0+'" x2="'+XR+'" y1="'+y+'" y2="'+y+'" stroke="'+col+'" stroke-opacity="'+(on?.95:.6)+'" stroke-width="'+(on?1.5:1)+'"'+(r.anchor?' stroke-dasharray="4 3"':'')+'/>';
-    sv+='<text x="'+(X0+6)+'" y="'+t+'" font-size="11" fill="'+col+'"'+(r.done?' text-decoration="line-through"':'')+'>'+r.k+(stx?' · '+stx:'')+'</text>';
+    /* 12-03 用户「高低今日已过 收盘 重叠压字」: stx 较长时换行，不再和 r.k 挤一行 */
+    sv+='<text x="'+(X0+6)+'" y="'+t+'" font-size="11" fill="'+col+'"'+(r.done?' text-decoration="line-through"':'')+'>'+r.k+(stx&&stx.length>4?'<tspan x="'+(X0+6)+'" dy="13" font-size="9.5" opacity=".75">'+stx+'</tspan>':stx?' · '+stx:'')+'</text>';
     sv+='<text x="'+(X0+150)+'" y="'+t+'" font-size="'+(on?13.5:12.5)+'" fill="'+col+'" text-anchor="end"'+(r.done?' text-decoration="line-through"':'')+'>'+f(r.p)+'</text>';
     if(rp) sv+='<text x="'+(X0+154)+'" y="'+t+'" font-size="10" fill="'+col+'"'+(r.done?' text-decoration="line-through"':'')+'>'+rp+'</text>';
     sv+='<text x="'+(XR-2)+'" y="'+t+'" font-size="9.5" fill="#fff" text-anchor="end">'+(above?'+':'−')+d.toLocaleString()+'</text></g>';

@@ -681,7 +681,9 @@ function card5DdxAmounts(raw) {
       try { all = JSON.parse(localStorage.getItem("jl5d_seq_log_v1") || "{}"); } catch (e) { }
       o = all[code]; if (!o || o.d !== L.date) o = all[code] = { d: L.date, L: [] };
       const nowT = pts.length ? pts[pts.length - 1].t : "", same = (a, b) => a.s === b.side && Math.abs(a.v - b.v) < 0.005;
-      if (Q && !Q.done) path.forEach((p) => { if (!o.L.some((x) => same(x, p))) o.L.push({ s: p.side, v: +p.v.toFixed(2), t0: nowT, hit: "" }); });
+      /* 12-03 用户「10.09没出现过却显示✓」: t0为空时全天数据都被扫描导致误判 → 兜底用"0930"，确保只看开盘后 */
+      const safeT0 = nowT || "0930";
+      if (Q && !Q.done) path.forEach((p) => { if (!o.L.some((x) => same(x, p))) o.L.push({ s: p.side, v: +p.v.toFixed(2), t0: safeT0, hit: "" }); });
       o.L.forEach((x) => { if (x.hit) return; for (const q of pts) { if (q.t < x.t0) continue; if (x.s === "s" ? q.p >= x.v - 1e-9 : q.p <= x.v + 1e-9) { x.hit = q.t; break; } } });
       if (o.L.length > 30) o.L = o.L.slice(-30);
       try { localStorage.setItem("jl5d_seq_log_v1", JSON.stringify(all)); } catch (e) { }

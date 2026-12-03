@@ -1633,11 +1633,11 @@ var legLabJL = function (x, y, isH, p, ref, pcOn, pend) {   /* pcOn: 第二行�
   window.__LBLASTJL = LB.slice();   /* 11-20 02:37: 实时振幅标签防压用(上一帧标签框位置) */
   if (pend) {   /* 待确认: 小方块改成虚线空框, 整个标签半透明; 反向走够阈值后这一点进入确认列表, 自动换成实心那套 */
     gh.appendChild(el('rect', { x: x0c, y: by0 + 1, width: 10, height: 10, rx: 2.5, fill: 'none', stroke: isH ? '#ff5fb0' : '#4f9dff', 'stroke-width': .9, 'stroke-dasharray': '1.5 1.2' }));
-    if (!noPreJL) { var tq = tx(x0c + 5, by0 + 8.8, isH ? '高' : '低', isH ? '#ff9fd0' : '#a0ccff', 7.5, 'middle', 400); tq.removeAttribute('stroke'); tq.setAttribute('opacity', 0.95); gh.appendChild(tq); }
+    if (!noPreJL) { /* 12-03 用户「分时那一排（高）这个去掉」: 删高/低文字，只保留色块 */ }
   } else {
   /* 11-13 用户: 高=粉底白字, 低=蓝底白字, 细、清楚 (tx 自带3px深色描边会把小方块糊成黑底 → 这里去掉描边) */
   gh.appendChild(el('rect', { x: x0c, y: by0 + 1, width: 10, height: 10, rx: 2.5, fill: isH ? '#ff4fa8' : '#2f86ff' }));
-  if (!noPreJL) { var hq = tx(x0c + 5, by0 + 8.9, isH ? '高' : '低', '#fff', 7.8, 'middle', 400); hq.removeAttribute('stroke'); hq.removeAttribute('stroke-width'); gh.appendChild(hq); }
+  if (!noPreJL) { /* 12-03 用户「分时那一排（高）这个去掉」: 删高/低文字，只保留色块 */ }
   }
   /* 11-13 用户「压字了, 字细一些亮一些要清晰」: 去掉粗描边(字发糊), 改成字后面一块半透明深底(压着线/iv带也看得清), 字细、颜色提亮 */
   /* 11-13 用户「不要黑色背景重复多次」: 撤掉每个标签后面的深底; 改成很细的深色描边(0.9), 字细不糊 */
@@ -2826,9 +2826,14 @@ function jlSigPush(lbl, txt, id) {
     /* 11-20 13:31 用户定案: 「盘中出现的共振价不用非要盘后出」— 共振类提醒(同在高位/低位合成·共振紫·共振字样)触发那一刻, 把现价+时间记进今日共振卡新段「盘中共振」, 实时出现;
        静态档位(开盘前算好的 S/B 阶梯)一数不动, 这条只加显示、不进任何算法, 两套逻辑互不干扰 */
     if (/同在|共振/.test(lbl + ' ' + txt) && LIVE.last > 0) {
-      var DRL = window.__resoLiveJL || (window.__resoLiveJL = []), dk = ((STK && STK.code) || '') + '|' + (LIVE.sessDate || '');
-      if (DRL.k !== dk) { DRL.length = 0; DRL.k = dk; }
-      if (!DRL.some(function (q) { return q.id === id; })) DRL.push({ id: id, hm: clockHmJL(), p: LIVE.last, lbl: String(lbl).split(' ')[0], dir: /低位/.test(lbl + txt) ? -1 : 1 });
+      /* 12-03 用户「盘中共振出现后刷新就没了」: 改 localStorage 持久化，key=jl_reso_live_v1 */
+      var dk = ((STK && STK.code) || '') + '|' + (LIVE.sessDate || '');
+      var DRL_raw = []; try { var DRL_all = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL_raw = DRL_all[dk] || []; } catch (eRL) { }
+      window.__resoLiveJL = DRL_raw; window.__resoLiveJL.k = dk;
+      if (!DRL_raw.some(function (q) { return q.id === id; })) {
+        DRL_raw.push({ id: id, hm: clockHmJL(), p: LIVE.last, lbl: String(lbl).split(' ')[0], dir: /低位/.test(lbl + txt) ? -1 : 1 });
+        try { var DRL_all2 = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL_all2[dk] = DRL_raw.slice(-8); localStorage.setItem('jl_reso_live_v1', JSON.stringify(DRL_all2)); } catch (eRL2) { }
+      }
     }
   } catch (e) { }
 }
@@ -3604,7 +3609,7 @@ function resoMiniJL(P) {
   /* 11-23 用户「做T作战屏也没标记」: ✓ 原来拼在来源小字(.tg)后面，而窄卡(手机默认)把 .tg 整个藏了 → 永远看不到。
      改成到过的行: 涨跌%位置直接写「✓到过」、价划线、整行变淡；判定(hitT)口径不变 */
   var rw = function (x, i, side) { var hz = hitT(x, side); var r0 = duoRowJL((side ? 'S' : 'B') + (i + 1), x.p.toFixed(2), side ? '#f23645' : '#22ab94', '×' + x.n, hz ? '✓到过' : duoPcJL(x.p), x.srcs.map(function (s) { return AB[s] || s; }).join('·') + (hz ? ' ✓' : ''), x.n >= 3 && !hz).replace(/<\/div>$/, d1Tag(x.p) + '</div>'); return hz ? r0.replace('class="dr', 'class="dr hz') : r0; };
-  var RLJL = []; try { var DRL = window.__resoLiveJL || []; if (DRL.k === ((STK && STK.code) || '') + '|' + (LIVE.sessDate || '')) RLJL = DRL.slice(-4).reverse(); } catch (eR2) { }   /* 11-20 13:31 用户: 盘中共振价=今天盘中触发共振类提醒那一刻的现价, 实时出现在卡上, 只取最近4条 */
+  var RLJL = []; try { var dk2 = ((STK && STK.code) || '') + '|' + (LIVE.sessDate || ''); var DRL2 = window.__resoLiveJL && window.__resoLiveJL.k === dk2 ? window.__resoLiveJL : null; if (!DRL2) { var DRL2_all = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL2 = DRL2_all[dk2] || []; } RLJL = DRL2.slice(-4).reverse(); } catch (eR2) { }   /* 12-03 改 localStorage: 刷新不丢失; 原 11-20 13:31 用户: 盘中共振价=今天盘中触发共振类提醒那一刻的现价, 实时出现在卡上, 只取最近4条 */
   var rlHtml = RLJL.length ? '<div class="df"><b style="color:#ffd21f;font-weight:400">盘中共振</b> ' + RLJL.map(function (q) { return '<span style="color:' + (q.dir < 0 ? '#6fe6ff' : '#ff9a4e') + '">' + q.hm + ' ' + q.p.toFixed(2) + ' ' + q.lbl + '</span>'; }).join(' · ') + '</div>' : '';
   h.innerHTML = up.map(function (x, i) { return rw(x, up.length - 1 - i, 1); }).join('') + duoRowJL('现价', cur ? cur.toFixed(2) : '—', '#fff', '', '', '', 0).replace('class="dr', 'class="dr now') + dn.map(function (x, i) { return rw(x, i, 0); }).join('') +
     '<div class="df">ATR5 ' + (+e.atr).toFixed(2) + ' · 昨收 ' + (+e.pc).toFixed(2) + '</div>' + rlHtml;
