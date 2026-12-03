@@ -835,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=5"></script>
+<script src="jl_tri.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=6"></script>
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -2803,6 +2803,7 @@ function jlSigPush(lbl, txt, id) {
     if (/(^|[^\d])1分/.test(String(lbl))) return;   /* 11-23i 用户「把一分的提醒停掉吧」: 标签里带 1分 的一律不弹不记(原 /^控盘 1分/ 在改名「价格控盘 1分」后失效) */   /* 11-20 用户「一分关掉的关掉吧」: 控盘 1分 两天47条、不分买卖(台账全「没分」)→ 不弹、不进台账; 5/15分/日线控盘照旧 */
     if (!RPL) { if (!LIVE.ts || !liveToday()) return; var p = phaseNow(); if (p !== 'am' && p !== 'pm') return; }   /* 回放中放行(演练), 文字自动带【回放】前缀 */
     (window.__jlSigKeys = window.__jlSigKeys || []).push({ id: id, lbl: lbl, txt: txt, sub: lbl + '信号' });
+    try { if (window.JLAlertCore) JLAlertCore.adapter(id, lbl, txt); } catch (eAc) { }   /* 提醒中枢0B */
     /* 11-20 13:31 用户定案: 「盘中出现的共振价不用非要盘后出」— 共振类提醒(同在高位/低位合成·共振紫·共振字样)触发那一刻, 把现价+时间记进今日共振卡新段「盘中共振」, 实时出现;
        静态档位(开盘前算好的 S/B 阶梯)一数不动, 这条只加显示、不进任何算法, 两套逻辑互不干扰 */
     if (/同在|共振/.test(lbl + ' ' + txt) && LIVE.last > 0) {
@@ -7601,13 +7602,255 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
    ↕ 测量: 按住从A拖到B = 涨跌额/涨跌%/分钟数/区间成交量, 松手保留; 只在主图。
    👁 隐藏/显示全部画线; 🗑 删选中的那条, 没选中=删本票当天全部(先确认); ‹ 收起成一个小笔。
    存储: 主图按 横坐标(固定时间轴)+价格, 副图按图内坐标; 按 股票+交易日 存 localStorage zp_draw_v1, 只留当天。 */
+</script>
+<script>/*! jl_alert_core.js — 提醒中枢 阶段 0B（契约 v1.2 §3/§6/§8.3）
+   做: 备份 zp_alert_bak_v1 → 迁移计划 zp_alert_mig_v1 → 规则骨架 zp_alert_v1 → lid 写回(仅 zp_hline_v1 + zp_draw_v1)
+       → 事件总线 window.__jlBus（signal / alert 分层）→ 运行态 zp_alert_rt_v1 + 判定者租约(fencing token)
+   不做: 不判定、不弹、不写台账。旧提醒（jlSigPush / jlSigLines / zpDrawTrendAlert）一行逻辑不改，照常运行。
+   1A 新引擎只读本模块：JLAlertCore.cfg() 规则、JLAlertCore.geom 由画线模块提供、__jlBus.on('signal'/'alert')、JLAlertCore.shadow() 旧引擎事件对照。
+   关闭: localStorage zp_alert_v1 里 disabled=true（停用新键即回滚，lid 留着无害，zp_alert_bak_v1 永久保留只作审计）。 */
+(function (root) {
+  'use strict';
+  if (root.JLAlertCore) return;
+  var K = { cfg: 'zp_alert_v1', rt: 'zp_alert_rt_v1', bak: 'zp_alert_bak_v1', mig: 'zp_alert_mig_v1', hline: 'zp_hline_v1', draw: 'zp_draw_v1' };
+  var SKIP = { fib: 1, long: 1, meas: 1 }, DAY = 864e5, LEASE_MS = 15000, HB_MS = 5000, KEEP_GONE = 7 * DAY;
+  function now() { return Date.now(); }
+  function fin(v) { return typeof v === 'number' && isFinite(v); }
+  function fnv1a(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h * 0x01000193) >>> 0; } return h >>> 0; }
+  function sha(s) { s = String(s); var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16); }
+  function strip(o, a, b, c) { var r = {}; for (var k in o) if (k !== a && k !== b && k !== c && o[k] !== undefined) r[k] = o[k]; return r; }
+  /* lid 确定性派生：来源 + 下标 + 线内容(不含 lid)；重跑必得同一 id */
+  function lidOf(code, key, idx, ln) { return 'r_' + fnv1a(code + '|' + key + '|' + idx + '|' + JSON.stringify(strip(ln, 'lid', '_h'))).toString(36); }
+  /* lineSha = 整条线（迁移间隙用户改了任何字段都要能发现）；geoSha = 只看几何（拖线才算改版） */
+  function lineSha(ln) { return sha(JSON.stringify(strip(ln, 'lid', '_h'))); }
+  function geoSha(ln) { return sha(JSON.stringify(strip(ln, 'lid', '_h', 'al'))); }
+  function eligible(store, ln) { if (!ln || typeof ln !== 'object') return false; if (store === K.draw) return ln.pn === 'pane' && !SKIP[ln.k]; return true; }
+  function code() { return (root.STK && root.STK.code) || ''; }
+  function sessDate() { return (root.LIVE && root.LIVE.sessDate) || ''; }
+
+  /* ---------- 事件总线：on/off/emit，同轮按 类型+id 去重，订阅者异常隔离 ---------- */
+  var Bus = root.__jlBus;
+  if (!Bus) {
+    var subs = {}, q = [], bt = 0;
+    function flush() { bt = 0; var n = q; q = []; var seen = {}; n.forEach(function (e) { var k = e.type + '|' + ((e.payload && e.payload.id) || ''); if (seen[k]) return; seen[k] = 1; (subs[e.type] || []).slice().forEach(function (f) { try { f(e.payload); } catch (err) { } }); }); }
+    Bus = root.__jlBus = {
+      on: function (t, f) { (subs[t] = subs[t] || []).push(f); return function () { Bus.off(t, f); }; },
+      off: function (t, f) { var a = subs[t] || [], i = a.indexOf(f); if (i >= 0) a.splice(i, 1); },
+      emit: function (t, p) { q.push({ type: t, payload: p }); if (!bt) { bt = setTimeout(flush, 0); } },
+      _flush: flush
+    };
+  }
+
+  /* ---------- 状态 ---------- */
+  var S = { ls: null, page: 'p_' + fnv1a(String(Math.random()) + now()).toString(36), tok: 0, seenTok: 0, judge: false, cfg: null, migDone: false,
+    rt: { r: {} }, rtT: 0, lastRt: 0, syncT: 0, shadow: [], rtSaveFail: false, err: '', booted: false, remoteAt: 0 };
+  function ls() { return S.ls || root.localStorage; }
+  function readJ(k) { var raw = null; try { raw = ls().getItem(k); } catch (e) { return { ok: false, raw: '', val: null, sha: '' }; } if (raw == null) return { ok: true, raw: '', val: null, sha: '' }; var o = null; try { o = JSON.parse(raw); } catch (e) { } return { ok: !!o, raw: raw, val: o, sha: sha(raw) }; }
+  function writeJ(k, v) { try { ls().setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+  /* ---------- 规则草稿（契约 §2.2） ---------- */
+  function mutedOf(store, ln) {
+    if (store === K.hline) { if (!ln.pn || ln.pn === 'ch' || ln.pn === 'wk') return ln.al === false; return !(ln.al === true); }   /* 主图/周线价格线默认提醒；副图上的线要用户开铃铛 */
+    return !(ln.al === true);
+  }
+  function legacyOf(store, ln) {
+    if (store === K.draw) return fin(ln.av) && fin(ln.bv) ? null : 'pixel';
+    if (!ln.pn || ln.pn === 'ch' || ln.pn === 'wk') return fin(ln.p) && ln.p > 0 ? null : 'pixel';
+    if (ln.pn === 'rso') return fin(ln.v) ? null : 'pixel';
+    return 'pixel';   /* 成交量/主力/副图上的旧横线只有屏幕 y，没有指标值 */
+  }
+  function ruleOf(store, code_, key, idx, ln, lid, src) {
+    var price = store === K.hline && (!ln.pn || ln.pn === 'ch' || ln.pn === 'wk');
+    var r = { id: lid, code: code_, type: price ? 'price' : 'pane-line', drawingId: lid, geometryRev: 1, per: null, pane: null, sub: null, price: null, sig: null,
+      dir: 'both', confirm: 'touch', repeat: 'rearm', level: 'act', muted: mutedOf(store, ln), expire: price ? 'keep' : 'day', src: src, module: 'draw', created: now(),
+      store: store, srcKey: key, srcIdx: idx, geoSha: geoSha(ln) };
+    var lg = legacyOf(store, ln); if (lg) r.legacy = lg;
+    if (price) { r.price = ln.p; r.pane = ln.pn === 'wk' ? 'wk' : null; }
+    else if (store === K.hline) { r.pane = ln.pn; r.per = ln.rp != null ? ln.rp : null; r.sub = ln.sm || null; }
+    else { r.pane = 'pane'; r.per = ln.pm != null ? ln.pm : null; r.sub = ln.sm || null; }
+    return r;
+  }
+
+  /* ---------- 配置 / 运行态 ---------- */
+  function cfgLoad() { var d = readJ(K.cfg); return d.val && d.val.v === 1 && Array.isArray(d.val.rules) ? d.val : null; }
+  function cfgSave() {
+    var cur = cfgLoad(), base = S.cfg._baseRev || 0;
+    if (cur && (cur.rev || 0) > base) {   /* 另一页面改过配置：按 id 合并，本页内存里的镜像字段为准 */
+      var mine = {}; S.cfg.rules.forEach(function (r) { mine[r.id] = 1; });
+      cur.rules.forEach(function (r) { if (!mine[r.id]) S.cfg.rules.push(r); });
+      S.remoteAt = now();
+    }
+    S.cfg.rev = Math.max((cur && cur.rev) || 0, base) + 1; S.cfg._baseRev = S.cfg.rev; S.cfg.at = now();
+    if (!writeJ(K.cfg, S.cfg)) S.rtSaveFail = true;
+  }
+  function rtRead() { var d = readJ(K.rt); return d.val && d.val.v === 1 ? d.val : { v: 1, lease: null, rules: {} }; }
+  function rtWrite(live) {
+    var cur = rtRead(); cur.v = 1; cur.rules = cur.rules || {};
+    var mine = (live || S.rt).r; for (var k in mine) cur.rules[k] = mine[k];
+    cur.at = now();
+    S.rtSaveFail = !writeJ(K.rt, cur);
+  }
+  function rtDirty(live) { if (S.rtT) return; S.rtT = setTimeout(function () { S.rtT = 0; S.lastRt = now(); try { rtWrite(live); } catch (e) { S.rtSaveFail = true; } }, 1000); }
+  /* 运行态只在变化时写，同页 ≥1s 合并一次 */
+  function touch(id, patch) {
+    var o = S.rt.r[id] || (S.rt.r[id] = { state: 'armed', lastSide: 0, lastBar: '', lastEvalAt: 0, rebasedAt: 0, fired: [] }), ch = false, k, live = S.rt;
+    for (k in patch) if (o[k] !== patch[k]) { o[k] = patch[k]; ch = true; }
+    if (ch) { o.at = now(); rtDirty(live); }
+    return ch;
+  }
+
+  /* ---------- 迁移（§8.3 五步，每步有完成判定；中断后重跑） ---------- */
+  function writeLid(store, key, idx, lid, expectSha) {
+    var d = readJ(store); if (!d.ok || !d.val || !Array.isArray(d.val[key])) return 'gone';
+    var arr = d.val[key]; if (!arr[idx]) return 'gone';
+    if (arr[idx].lid) return arr[idx].lid === lid ? 'ok' : 'other';
+    if (expectSha != null && lineSha(arr[idx]) !== expectSha) return 'skipped';   /* 用户在间隙拖了线：不覆盖 */
+    var before = JSON.stringify(d.val); arr[idx].lid = lid;
+    if (!writeJ(store, d.val)) return 'fail';
+    var back = readJ(store); if (!back.ok) return 'fail';
+    var chk = back.val[key] && back.val[key][idx]; if (!chk || chk.lid !== lid) return 'fail';
+    delete arr[idx].lid; var same = JSON.stringify(d.val) === before; arr[idx].lid = lid;   /* 逐条校验：除这一处 lid 外没有别的变化 */
+    if (!same) { ls().setItem(store, d.raw); return 'fail'; }
+    return 'ok';
+  }
+  function planEntry(store, key, idx, ln) {
+    var lid = ln.lid || lidOf(key.split('|')[0], key, idx, ln);
+    return { store: store, key: key, idx: idx, lineSha: lineSha(ln), lid: lid, rule: ruleOf(store, key.split('|')[0], key, idx, ln, lid, 'migrate') };
+  }
+  function planValid(M) {
+    return M.plan.every(function (p) { var d = readJ(p.store), arr = d.ok && d.val && d.val[p.key]; if (!arr || !arr[p.idx]) return false; return lineSha(arr[p.idx]) === p.lineSha; });
+  }
+  function migrate() {
+    if (S.migDone) return true;
+    var M = readJ(K.mig).val; if (!M || M.v !== 1) M = { v: 1, at: now(), step: 1, plan: [], done: { plan: false, rules: false, lidWriteback: false } };
+    M.done = M.done || {};
+    /* 1 备份：step<2 时备份的 sha 必须等于当前；之后永不改写 */
+    var bak = readJ(K.bak).val, cur = {}; [K.hline, K.draw].forEach(function (k) { cur[k] = readJ(k); });
+    if (!bak || bak.v !== 1 || (M.step < 2 && (!bak.keys || [K.hline, K.draw].some(function (k) { return !bak.keys[k] || bak.keys[k].sha !== cur[k].sha; })))) {
+      var keys = {}; [K.hline, K.draw].forEach(function (k) { keys[k] = { raw: cur[k].raw || '', sha: cur[k].sha }; });
+      if (!writeJ(K.bak, { v: 1, at: now(), keys: keys })) throw new Error('备份失败');
+    }
+    M.step = Math.max(M.step, 2); writeJ(K.mig, M);
+    /* 2 迁移计划先落盘 */
+    if (!M.done.plan || !planValid(M)) {
+      M.plan = [];
+      [[K.hline, K.hline], [K.draw, K.draw]].forEach(function (x) { var d = readJ(x[0]); if (!(d.ok && d.val)) return; Object.keys(d.val).forEach(function (key) { var arr = d.val[key]; if (!Array.isArray(arr)) return; arr.forEach(function (ln, i) { if (eligible(x[0], ln)) M.plan.push(planEntry(x[0], key, i, ln)); }); }); });
+      M.done = { plan: true, rules: false, lidWriteback: false }; M.at = now();
+      if (!writeJ(K.mig, M)) throw new Error('迁移计划写入失败');
+    }
+    /* 3 写规则 */
+    if (!S.cfg) { S.cfg = cfgLoad() || { v: 1, rev: 0, rules: [], mig: { step: 0, at: 0 }, disabled: false }; S.cfg._baseRev = S.cfg.rev || 0; }
+    if (S.cfg.disabled) { S.migDone = true; return false; }
+    if (!M.done.rules) {
+      var have = {}; S.cfg.rules.forEach(function (r) { have[r.id] = 1; });
+      M.plan.forEach(function (p) { if (!have[p.lid]) { S.cfg.rules.push(p.rule); have[p.lid] = 1; touch(p.lid, { state: 'armed', lastSide: 0, rebasedAt: now() }); } });   /* 迁入的规则从「只建基线」开始 */
+      M.done.rules = S.cfg.rules.length >= M.plan.length && M.plan.every(function (p) { return S.cfg.rules.some(function (r) { return r.id === p.lid; }); });
+      if (M.done.rules) { M.step = 3; cfgSave(); writeJ(K.mig, M); }
+      else return false;
+    }
+    M.step = Math.max(M.step, 3);
+    /* 4 lid 写回：逐条校验，线被改过就跳过 */
+    if (!M.done.lidWriteback) {
+      M.plan.forEach(function (p) { p.wb = writeLid(p.store, p.key, p.idx, p.lid, p.lineSha); });
+      M.step = 4;
+      if (M.plan.every(function (p) { return p.wb === 'ok' || p.wb === 'skipped' || p.wb === 'gone'; })) { M.done.lidWriteback = true; M.step = 5; M.at = now(); }
+      writeJ(K.mig, M);
+      if (!M.done.lidWriteback) return false;
+    }
+    S.migDone = true; S.cfg.mig = { step: 5, at: M.at }; cfgSave();
+    return true;
+  }
+
+  /* ---------- 同步：新画的线补规则、拖线改版、静音镜像、删线/过期 → done ---------- */
+  function touchDraw() { if (S.syncT) return; S.syncT = setTimeout(function () { S.syncT = 0; try { sync(); } catch (e) { S.err = String(e); } }, 800); }
+  function sync() {
+    if (!S.migDone) { if (!migrate()) return; }
+    if (S.cfg.disabled) return;
+    var c = code(), sd = sessDate(), t = now(), dirty = false, seen = {};
+    function scan(store, key, arr) {
+      arr.forEach(function (ln, i) {
+        if (!eligible(store, ln)) return;
+        var lid = ln.lid || lidOf(key.split('|')[0], key, i, ln); seen[lid] = 1;
+        if (!ln.lid) writeLid(store, key, i, lid, lineSha(ln));
+        var r = null; for (var j = 0; j < S.cfg.rules.length; j++) if (S.cfg.rules[j].id === lid) { r = S.cfg.rules[j]; break; }
+        if (!r) { r = ruleOf(store, key.split('|')[0], key, i, ln, lid, 'draw'); S.cfg.rules.push(r); dirty = true; touch(lid, { state: 'armed', lastSide: 0, rebasedAt: t }); return; }
+        var m = mutedOf(store, ln); if (r.muted !== m) { r.muted = m; dirty = true; }
+        var g = geoSha(ln); if (r.geoSha !== g) { if (r.geoSha != null) { r.geometryRev = (r.geometryRev || 1) + 1; touch(lid, { lastSide: 0, rebasedAt: t }); } r.geoSha = g; dirty = true; }
+        if (r.goneAt) { delete r.goneAt; dirty = true; }
+      });
+    }
+    var h = readJ(K.hline); if (c && h.ok && h.val && Array.isArray(h.val[c])) scan(K.hline, c, h.val[c]);
+    var d = readJ(K.draw), dk = c + '|' + sd; if (d.ok && d.val && Array.isArray(d.val[dk])) scan(K.draw, dk, d.val[dk]);
+    S.cfg.rules = S.cfg.rules.filter(function (r) {
+      if (!seen[r.id]) {
+        if (r.store === K.hline && r.code === c) { r.goneAt = r.goneAt || t; touch(r.id, { state: 'done' }); dirty = true; }
+        else if (r.store === K.draw && r.srcKey !== dk && sd) { touch(r.id, { state: 'done' }); }
+      }
+      if (r.goneAt && t - r.goneAt > KEEP_GONE) { delete S.rt.r[r.id]; dirty = true; return false; }
+      return true;
+    });
+    if (dirty) cfgSave();
+  }
+  /* 每日 save() 删旧日趋势线前调用：对应 expire=day 的规则转 done（进「已过期」） */
+  function onDrawPrune(keys) { if (!S.migDone || !S.cfg || S.cfg.disabled || !keys || !keys.length) return; keys.forEach(function (k) { S.cfg.rules.forEach(function (r) { if (r.store === K.draw && r.srcKey === k) touch(r.id, { state: 'done' }); }); }); }
+  /* 画线模块 load()/loadH() 调用：给没有 lid 的线按同一算法补 id（内存里先有，落盘由 sync 校验后写） */
+  function lids(store, key, arr) {
+    if (!key || !arr || !arr.length) return arr;
+    var miss = false; for (var i = 0; i < arr.length; i++) if (eligible(store, arr[i]) && !arr[i].lid) { miss = true; break; }
+    if (!miss) return arr;
+    arr.forEach(function (ln, i) { if (eligible(store, ln) && !ln.lid) ln.lid = lidOf(key.split('|')[0], key, i, ln); });
+    touchDraw();
+    return arr;
+  }
+
+  /* ---------- 租约 + fencing token（§6） ---------- */
+  function needLease() { return !!(S.cfg && !S.cfg.disabled && S.cfg.rules.some(function (r) { return r.code === code() && !r.goneAt && !(S.rt.r[r.id] && S.rt.r[r.id].state !== 'armed'); })); }
+  function hidden() { return !!(root.document && root.document.hidden); }
+  function hb() {
+    if (!S.booted || !needLease()) { if (S.judge) { S.judge = false; var r0 = rtRead(); if (r0.lease && r0.lease.page === S.page) { delete r0.lease; writeJ(K.rt, r0); } } return; }
+    if (hidden()) { S.judge = false; return; }   /* 后台不宣称在监控：不续租，15 秒后别的页面可接管 */
+    var rt = rtRead(), l = rt.lease, t = now();
+    if (l && l.page !== S.page && t - l.ts < LEASE_MS) { S.judge = false; if (l.token > S.seenTok) S.seenTok = l.token; return; }
+    if (!S.judge || !l || l.page !== S.page) {
+      S.tok = ((l && l.token) || 0) + 1; if (S.tok > S.seenTok) S.seenTok = S.tok;   /* 接管后，旧判定者(token 更小)发出的事件一律丢弃 */
+      rt.lease = { page: S.page, ts: t, token: S.tok };
+      if (!writeJ(K.rt, rt)) { S.rtSaveFail = true; S.judge = false; return; }   /* 持久化不了就不能当判定者 */
+      var r2 = rtRead(); S.judge = !!(r2.lease && r2.lease.page === S.page && r2.lease.token === S.tok); return;
+    }
+    rt.lease.ts = t; rt.lease.token = S.tok; if (!writeJ(K.rt, rt)) S.rtSaveFail = true;
+  }
+  /* 消费端：事件带的 token 低于本页见过的最大值 → 丢弃（过期判定者） */
+  function accept(p) { if (!p || p.tok == null) return true; if (p.tok < S.seenTok) return false; S.seenTok = p.tok; return true; }
+  function ev(type, p) { var e = {}; for (var k in p) e[k] = p[k]; e.type = type; e.ts = e.ts || now(); if (e.tok == null) e.tok = S.judge ? S.tok : 0; Bus.emit(type, e); return e; }
+
+  /* ---------- 适配器：旧模块调用 jlSigPush 时，同时发 signal / alert（1A 影子对照用） ---------- */
+  Bus.on('signal', function (p) { if (!accept(p)) return; S.shadow.push({ t: 'signal', at: p.ts, id: p.id, code: p.code, label: p.label, tok: p.tok, adapter: !!p.adapter }); if (S.shadow.length > 200) S.shadow.splice(0, S.shadow.length - 200); });
+  Bus.on('alert', function (p) { if (!accept(p)) return; S.shadow.push({ t: 'alert', at: p.ts, id: p.id, label: p.label, tok: p.tok, adapter: !!p.adapter }); if (S.shadow.length > 200) S.shadow.splice(0, S.shadow.length - 200); });
+  function adapter(id, label, text) { if (S.cfg && S.cfg.disabled) return; var base = { id: 'legacy|' + id, ruleId: null, code: code(), label: label, text: text, adapter: true, phase: 'post-policy' }; ev('signal', base); ev('alert', base); }
+
+  /* ---------- 启动 ---------- */
+  function boot() { S.booted = true; S.err = ''; try { migrate(); } catch (e) { S.err = String(e); } try { sync(); } catch (e) { S.err = S.err || String(e); } try { hb(); } catch (e) { } }
+  function status() { var l = rtRead().lease; return { page: S.page, judge: S.judge, tok: S.tok, lease: l ? { page: l.page, age: now() - l.ts, token: l.token } : null, rtSaveFail: S.rtSaveFail, err: S.err, disabled: !!(S.cfg && S.cfg.disabled), migrated: S.migDone, rules: S.cfg ? S.cfg.rules.length : 0, shadow: S.shadow.length, lastEvalAt: 0 }; }
+  root.JLAlertCore = { version: '0B-1', keys: K, migrate: migrate, sync: sync, touchDraw: touchDraw, onDrawPrune: onDrawPrune, lids: lids, hb: hb, adapter: adapter, touch: touch, accept: accept, status: status, shadow: function () { return S.shadow.slice(); }, cfg: function () { return S.cfg; }, rt: function () { return S.rt.r; }, lidOf: lidOf,
+    _S: S, _init: function (o) { o = o || {}; if (o.ls) S.ls = o.ls; } };
+  /* 手机自检: 网址后加 ?jl0b=1, 启动后弹出 0B 状态（只读） */
+  try { if (root.location && /[?&]jl0b=1/.test(root.location.search)) root.setTimeout(function () { try { var st = status(); root.alert('提醒中枢 0B 自检\n规则 ' + st.rules + ' 条 · 迁移' + (st.migrated ? '完成' : '未完成') + '\n判定者: ' + (st.judge ? '本页' : '无（没有需要盯的线时不占）') + '\n运行态保存: ' + (st.rtSaveFail ? '失败' : '正常') + (st.err ? '\n错误: ' + st.err : '') + '\n' + (st.disabled ? '已停用(回滚状态)' : '旧提醒照常运行，本阶段不弹新提醒')); } catch (e) { } }, 3000); } catch (e0) { }
+  var rawSI = root.__zpSIraw || root.setInterval;
+  root.setTimeout(boot, 1500);
+  rawSI.call(root, function () { try { hb(); } catch (e) { } }, HB_MS);
+  if (root.document && root.document.addEventListener) {
+    root.document.addEventListener('visibilitychange', function () { if (!hidden()) { try { boot(); } catch (e) { } } });
+    root.addEventListener && root.addEventListener('storage', function (e) { if (e.key === K.rt || e.key === K.cfg) { S.remoteAt = now(); try { var l = rtRead().lease; if (l && l.token > S.seenTok) S.seenTok = l.token; } catch (x) { } } });
+  }
+})(typeof window !== 'undefined' ? window : globalThis);</script>
+<script>
 (function () {
   var NS = 'http://www.w3.org/2000/svg', KEY = 'zp_draw_v1', UK = 'zp_draw_ui_v1';
   var tool = '', sel = -1, drag = null, meas = null, bar = null, hid = false, mini = false, lock = false, selH = -1, pendF = -1, pnlEl = null;   /* 11-08 pendF: 斐波点了起点、等点终点; 11-18 pnlEl: 多头仓位参数面板 */
   /* jl-zphl (11-04): 水平线标记——按股票存(不分日, 第二天还在) zp_hline_v1 {代码:[{p:价, lk:锁}]}; 点线左侧价签 = 单条锁/解锁, 锁住的线拖不动、也不挡十字线 */
   var HK = 'zp_hline_v1', HLX = PX0 + 34;
-  function loadH() { try { var m = JSON.parse(localStorage.getItem(HK) || '{}'), c = (window.STK && STK.code) || ''; return Array.isArray(m[c]) ? m[c] : []; } catch (e) { return []; } }
-  function saveH(H) { try { var m = JSON.parse(localStorage.getItem(HK) || '{}'), c = (window.STK && STK.code) || ''; if (H.length) m[c] = H.slice(-12); else delete m[c]; localStorage.setItem(HK, JSON.stringify(m)); } catch (e) { } }
+  function loadH() { try { var m = JSON.parse(localStorage.getItem(HK) || '{}'), c = (window.STK && STK.code) || '', a = Array.isArray(m[c]) ? m[c] : []; try { if (window.JLAlertCore) JLAlertCore.lids(HK, c, a); } catch (eL) { }   /* 提醒中枢0B */ return a; } catch (e) { return []; } }
+  function saveH(H) { try { var m = JSON.parse(localStorage.getItem(HK) || '{}'), c = (window.STK && STK.code) || ''; if (H.length) m[c] = H.slice(-12); else delete m[c]; localStorage.setItem(HK, JSON.stringify(m)); } catch (e) { } try { if (window.JLAlertCore) JLAlertCore.touchDraw(); } catch (eT) { }   /* 提醒中枢0B */ }
   /* 11-18 十字线右侧「+」→ 直接在这个价画一条主图水平线(同工具条 hl 的存储格式), 画完选中它 */
   window.zpAddHL = function (p) { try { if (lock || !(p > 0)) return; var HN = loadH(); HN.push({ p: +(+p).toFixed(3), lk: false }); saveH(HN); selH = HN.length - 1; sel = -1; paint(); } catch (eA) { } };
   function rsoHid(h) { return h.pn === 'rso' && h.rp != null && h.rp !== (window.zpPerOf ? zpPerOf() : 0); }   /* RSO 数值随周期不同, 水平线只在画它的那个周期显示/提醒 */
@@ -7625,7 +7868,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
   function xEnc(K, x) { var b = null, d = 1e9; K.A.forEach(function (k) { var e = Math.abs(k.cx - x); if (e < d) { d = e; b = k; } }); return b ? [b.key, +((x - b.cx) / K.s).toFixed(3)] : null; }
   function xDec(K, k, o) { for (var i = K.A.length - 1; i >= 0; i--) if (K.A[i].key === k) return K.A[i].cx + o * K.s; return null; }
   function load() {
-    var L = []; try { var m = JSON.parse(localStorage.getItem(KEY) || '{}'); L = Array.isArray(m[key()]) ? m[key()] : []; } catch (e) { L = []; }
+    var L = []; try { var m = JSON.parse(localStorage.getItem(KEY) || '{}'); L = Array.isArray(m[key()]) ? m[key()] : []; try { if (window.JLAlertCore) JLAlertCore.lids(KEY, key(), L); } catch (eL) { }   /* 提醒中枢0B */ } catch (e) { L = []; }
     var K = kA();
     L.forEach(function (ln) {
       if (ln.pn === 'wk') return;
@@ -7639,7 +7882,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
   function save(L) {
     var K = kA();
     L = L.map(function (ln) { var o = {}; for (var k in ln) if (k !== '_h') o[k] = ln[k]; if (ln.pn === 'wk') return o; if (!ln._h) { o.pm = K.p; if (K.p) { var a = xEnc(K, ln.ax), b = xEnc(K, ln.bx); if (a && b) { o.ak = a[0]; o.ao = a[1]; o.bk = b[0]; o.bo = b[1]; } } else { delete o.ak; delete o.bk; } } return o; });
-    try { var m = JSON.parse(localStorage.getItem(KEY) || '{}'), d = day(); Object.keys(m).forEach(function (k) { if (k.split('|')[1] !== d) delete m[k]; }); if (L.length) m[key()] = L.slice(-30); else delete m[key()]; localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { } }
+    try { var m = JSON.parse(localStorage.getItem(KEY) || '{}'), d = day(); var prK = []; Object.keys(m).forEach(function (k) { if (k.split('|')[1] !== d) { prK.push(k); delete m[k]; } }); try { if (window.JLAlertCore) JLAlertCore.onDrawPrune(prK); } catch (eP) { }   /* 提醒中枢0B */ if (L.length) m[key()] = L.slice(-30); else delete m[key()]; localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) { } try { if (window.JLAlertCore) JLAlertCore.touchDraw(); } catch (eT) { }   /* 提醒中枢0B */ }
   /* 11-18 用户选甲「副图(RSO/主力资金这些指标上)也能画横线、趋势线」: RSO/共振·控盘·主力资金副图本来就能画; 顶上「主力」线那格(zpYyB)漏了 → 补进来 */
   function svgs() { return [['ch', $('ch')], ['vol', $('zpVol')], ['yyb', $('zpYyB')], ['pane', $('zpPane')], ['rso', $('zpRso')], ['wk', $('wkSvg')]].filter(function (x) { return x[1] && x[1].style.display !== 'none'; }); }
   function pnOf(t) { var s = t && t.closest ? t.closest('svg') : null; if (!s) return null; if (s.id === 'ch') return ['ch', s]; if (s.id === 'zpVol') return ['vol', s]; if (s.id === 'zpPane') return ['pane', s]; if (s.id === 'zpYyB') return ['yyb', s]; if (s.id === 'zpRso') return ['rso', s]; if (s.id === 'wkSvg') return ['wk', s]; return null; }
@@ -9852,7 +10095,7 @@ function zpGaugeJL(A) {
 </script>
 <script>
 /* 12-04 副图画线增强 v1：指标值锚定 + 趋势线穿越提醒 + 按帧拖动 */
-try { var vb = document.createElement('div'); vb.textContent = 'v12-04\u00b7\u8d8b\u52bf\u7ebf\u63d0\u9192+\u5171\u632f\u8bbe\u8ba12'; vb.style.cssText = 'position:fixed;left:4px;bottom:3px;font:9px/1 monospace;color:#7f93a8;opacity:.85;pointer-events:none;z-index:99999;letter-spacing:.5px'; (document.body || document.documentElement).appendChild(vb); } catch (eVs) { }
+try { var vb = document.createElement('div'); vb.textContent = 'v12-04\u00b7\u8d8b\u52bf\u7ebf\u63d0\u9192+\u5171\u632f\u8bbe\u8ba12\u00b7\u4e56\u79bb\u4e0d\u906e\u5b57'; vb.style.cssText = 'position:fixed;left:4px;bottom:3px;font:9px/1 monospace;color:#7f93a8;opacity:.85;pointer-events:none;z-index:99999;letter-spacing:.5px'; (document.body || document.documentElement).appendChild(vb); } catch (eVs) { }
 </script>
 <!-- 11-23 用户「分时资金这个副图删掉」: 分单资金图(zpMainFlowJL, 11-21c 加的四条线分时/日线) 整段删; 资金数据 zpFFDJL/__FFCUMJL 照旧 -->
 <script>

@@ -269,7 +269,7 @@
   var CSS = '#zpHuoJL{margin:0 0 3px;padding:4px 6px 2px;color:#fff;font:400 11px/1.35 -apple-system,"PingFang SC",ui-rounded,sans-serif;font-variant-numeric:tabular-nums}' +
     '#zpHuoJL .hh{display:flex;align-items:center;gap:7px;height:19px;white-space:nowrap;overflow:hidden}#zpHuoJL .ht{font-weight:500}' +
     '#zpHuoJL .hs{margin-left:auto;font-size:10.5px}#zpHuoJL .hf{flex:none;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);color:#fff;font-size:9px;line-height:14px;padding:0;text-align:center}' +
-    '#zpHuoJL .hl{display:flex;gap:8px;font-size:10px;white-space:nowrap;overflow:hidden}#zpHuoJL svg{display:block;width:100%;height:auto;touch-action:pan-y}' +
+    '#zpHuoJL .hl{display:flex;gap:8px;font-size:10px;white-space:nowrap;overflow:hidden}@media(max-width:520px){#zpHuoJL .hl{flex-wrap:wrap;row-gap:1px;overflow:visible}}#zpHuoJL svg{display:block;width:100%;height:auto;touch-action:pan-y}'   /* 12-04 窄屏数值行允许换行，末尾二撑不再被 overflow:hidden 裁掉 */ +
     '#zpHuoJL.fold .hb,#zpHuoJL.fold .hl{display:none}body.injlin .chartbox>#zpHuoJL{order:1}' +
     '#zpHuoJL .hps{display:inline-flex;gap:3px;flex:none}' +
     /* 11-24: 指标钮放进可左右滑的格子, 不再把右边挤出去; 下沿拖条; 时间刻度 */
