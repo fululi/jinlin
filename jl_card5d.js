@@ -851,7 +851,10 @@ function card5DdxAmounts(raw) {
         c = String(c || "").replace(/\D/g, "");
         if (!api || c !== code || !S || !S.days.length) return null;
         const q = seqLevels(true);
-        return q && { code: c, P: q.P, done: q.done, atr: q.atr, cl: q.cl.map(z => ({ v: z.v, sc: z.sc, lab: z.lab })) };
+        const path = q ? seqPath(q, seqMode) : [];
+        return q && { code: c, P: q.P, done: q.done, atr: q.atr,
+          cl: q.cl.map(z => ({ v: z.v, sc: z.sc, lab: z.lab })),
+          path: path.map(z => ({ v: z.v, sc: z.sc, lab: z.lab, side: z.side })) };
       } catch (e) { return null; }
     }
   };

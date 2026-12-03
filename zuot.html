@@ -1484,7 +1484,12 @@ function card5OwnJL(){
   if(!P||!P.JLCard5D||typeof P.JLCard5D.own!=='function') return [];
   let q=null; try{ q=P.JLCard5D.own(st.code); }catch(e){ return []; }
   if(!q||!Array.isArray(q.cl)) return [];
-  return q.cl.filter(z=>z&&+z.v>0).map((z,i)=>({c:'五日重合',k:z.lab||'重合'+(i+1),p:+z.v,w:Math.max(1,+z.sc||1),done:false,src:'五日图 '+(z.lab||'重合'+(i+1))}));
+  /* 12-04 做T浮球只要五日图屏上那条路线价：原价保留、不被0.3%并档；明日价不被“今天到过”沉底。无路线时仍退回完整簇。 */
+  const path=Array.isArray(q.path)&&q.path.length?q.path:null, src=path||q.cl;
+  return src.filter(z=>z&&+z.v>0).map((z,i)=>{
+    const side=z.side==='s'?'卖':(z.side==='b'?'接':''), when=q.done?'明日':'今日';
+    return {c:'五日重合',k:(side?when+side+' ':'')+(z.lab||'重合'+(i+1)),p:+z.v,w:Math.max(1,+z.sc||1),done:false,force:!!path,exact:!!path,src:'五日图 '+(side?when+side+' ':'')+(z.lab||'重合'+(i+1))};
+  });
 }
 window.__ztConfluenceSources=function(code){ return String(code)===String(st.code)?(BAND.unique||[]).map(x=>Object.assign({},x)):[]; };
 window.__ztBandRefresh=function(){ if(!window.__ztSnap) try{ drawBand(); }catch(e){ console.warn('[做T面板] 五日共享重画',e&&e.message); } };
@@ -1511,8 +1516,10 @@ function drawBand(){
      .concat(tsb.buys.map((p,i)=>({c:'五日图',k:'接'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'})))
     :[];
   /* 11-24mrg 口径表 Q4 用户「0.3% 可以」: 差 ≤0.3% 的价并成一个(用先进来那个价)，来源数相加 */
-  const addTo=(map,x)=>{ if(!(x.p>0)) return; const key=Object.keys(map).find(k=>Math.abs(+k/x.p-1)<=0.003)||(+x.p).toFixed(2);
-    const m=map[key]||(map[key]={p:+key,cards:{},ks:{},srcs:{},t:0,done:false,force:false});
+  const addTo=(map,x)=>{ if(!(x.p>0)) return;
+    /* 五日路线价只挡“近似价被吞”；同价仍合并，避免 meta 按价格键互相盖状态。 */
+    const key=x.exact?(Object.keys(map).find(k=>Math.abs(map[k].p-x.p)<1e-9)||('W5@'+(+x.p).toFixed(2))):(Object.keys(map).find(k=>Math.abs(+k/x.p-1)<=0.003)||(+x.p).toFixed(2));
+    const m=map[key]||(map[key]={p:x.exact?+x.p:+key,cards:{},ks:{},srcs:{},t:0,done:false,force:false});
     m.cards[x.c]=1; m.t+=(x.w||1); if(x.done) m.done=true; if(x.force) m.force=true; if(x.t) m.tt=x.t;
     (m.ks[x.c]=m.ks[x.c]||[]); if(m.ks[x.c].indexOf(x.k)<0) m.ks[x.c].push(x.k);
     if(x.src) m.srcs[x.c]=x.src; };
