@@ -2298,9 +2298,9 @@ function resoMountJL() {
   try {
     var P = window.parent, h = $('jlResoMountJL');
     /* 11-20 用户「切到欢瑞世纪, 卡里还是永鼎的数」: 没持仓(没rc)时原来在这里直接return, 迷你卡resoMiniJL根本没被调用 → 残留上一只; 先让迷你卡自己出「没在持仓」再return */
-    if (INJL && (!STK.rc || !P.JLReso)) { try { resoMiniJL(P); } catch (eRm0) { } }
-    if (!INJL || !P.JLReso || !h || !STK.rc) return;
-    P.JLReso.render(h, STK.rc);
+    if (INJL && (!STK.code || !P.JLReso)) { try { resoMiniJL(P); } catch (eRm0) { } }
+    if (!INJL || !P.JLReso || !h || !STK.code) return;
+    P.JLReso.render(h, STK.code);   /* 12-04 用户: 大卡同样不要求持仓 */
     try { resoMiniJL(P); } catch (eRm) { }
     var cs = P.document.getElementById('jlResoCss');
     if (cs && !document.getElementById('jlResoCss')) { var y = document.createElement('style'); y.id = 'jlResoCss'; y.textContent = cs.textContent; document.head.appendChild(y); }
@@ -2811,8 +2811,8 @@ function jlSigPush(lbl, txt, id) {
       var DRL_raw = []; try { var DRL_all = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL_raw = DRL_all[dk] || []; } catch (eRL) { }
       window.__resoLiveJL = DRL_raw; window.__resoLiveJL.k = dk;
       if (!DRL_raw.some(function (q) { return q.id === id; })) {
-        DRL_raw.push({ id: id, hm: clockHmJL(), p: LIVE.last, lbl: String(lbl).split(' ')[0], dir: /低位/.test(lbl + txt) ? -1 : 1 });
-        try { var DRL_all2 = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL_all2[dk] = DRL_raw.slice(-8); localStorage.setItem('jl_reso_live_v1', JSON.stringify(DRL_all2)); } catch (eRL2) { }
+        DRL_raw.push({ id: id, hm: clockHmJL(), p: LIVE.last, lbl: String(lbl).split(' ')[0], src: String(txt).split(' ')[0], dir: /低位/.test(lbl + txt) ? -1 : 1 });   /* 12-04: 记下是哪几项共振 */
+        try { var DRL_all2 = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL_all2[dk] = DRL_raw.slice(-24); localStorage.setItem('jl_reso_live_v1', JSON.stringify(DRL_all2)); } catch (eRL2) { }
       }
     }
   } catch (e) { }
@@ -2829,10 +2829,10 @@ function comboJL(pk, dir, src) {
     o.s[src] = now;
     var win = /日线/.test(pk) ? 6 * 3600e3 : /周|15分|30分/.test(pk) ? 45 * 60e3 : 20 * 60e3;
     var on = Object.keys(o.s).filter(function (q) { return now - o.s[q] <= win; }).sort(); if (on.length < 2) return;
-    var sig = on.join('+'); if (o.last === sig) return; o.last = sig;
+    var sig = on.join('+'); if (o.last === sig && now - (o.lastAt || 0) <= win) return; o.last = sig; o.lastAt = now;   /* 12-04 用户「24.45 同在高位然后就没了吗」: 原来同组合同方向一天只记一次; 改成窗口内不重复, 过了窗口再出现就再记一条 */
     var cv = (window.__ctrlNowJL || {})[pk.replace(/^周/, '').replace('·波段', '')], ct = cv > 0 ? ' · 价格控盘（非资金控盘）' + Math.round(cv) : '';
     var w = dir === 'hi' ? '同在高位' : '同在低位';
-    jlSigPush(w + ' ' + pk, sig + ' ' + w + ct, 'combo|' + k + '|' + sig);
+    jlSigPush(w + ' ' + pk, sig + ' ' + w + ct, 'combo|' + k + '|' + sig + '|' + String(clockHmJL()).replace(':', ''));   /* 12-04: id 带分钟, 同分钟不重复, 之后再现可再记 */
   } catch (e) { }
 }
 /* 11-17 用户截图: 「资金验证 日 真跌」注释写每天只报一次, 实际一天进台账9次 —— 原来的防重标记只在页面内存里, 重开作战屏/两个页面各开一份就清零重报.
@@ -3572,9 +3572,9 @@ function resoMiniJL(P) {
   duoBindJL();
   var h = $('resoMiniJL'), tt = $('resoTJL'); if (!h) return;
   /* 11-19 用户截图「共振 慢半拍」: 切到没持仓的票(没 rc)直接 return, 卡上还留着上一只(永鼎20.65)的档 → 清掉说一声 */
-  if (!P || !P.JLReso || !STK.rc) { h.innerHTML = '<div class="dr"><span class="t">' + (STK && STK.name ? STK.name + ' ' : '') + '没在持仓 · 不算共振</span></div>'; if (tt) tt.textContent = ''; return; }
-  var e = null; try { e = P.JLReso.ensure(STK.rc); if (e && P.JLReso.settle) e = P.JLReso.settle(STK.rc) || e; } catch (e0) { }
-  var nxR = null; try { nxR = P.JLReso.next ? P.JLReso.next(STK.rc) : null; } catch (eN) { } if (nxR) e = nxR;   /* 11-16: 收盘后 = 明日共振 */
+  if (!P || !P.JLReso || !(STK && STK.code)) { h.innerHTML = '<div class="dr"><span class="t">' + (STK && STK.name ? STK.name + ' ' : '') + '共振位暂缺</span></div>'; if (tt) tt.textContent = ''; return; }
+  var e = null; try { e = P.JLReso.ensure(STK.code); if (e && P.JLReso.settle) e = P.JLReso.settle(STK.code) || e; } catch (e0) { }   /* 12-04 用户: 今日共振是辅助参考, 查哪只票都能看, 不再要求在持仓 */
+  var nxR = null; try { nxR = P.JLReso.next ? P.JLReso.next(STK.code) : null; } catch (eN) { } if (nxR) e = nxR;   /* 11-16: 收盘后 = 明日共振 */
   try { var hb = h.closest && h.closest('.duo'), hT = hb && hb.querySelector('.duoH b'); if (hT) hT.textContent = nxR ? '明日共振' : '今日共振'; } catch (eT) { }
   if (!e || !e.levels || !e.levels.length) { h.innerHTML = '<div class="dr"><span class="t">—</span></div>'; if (tt) tt.textContent = ''; return; }
   var cur = LIVE.last || 0, AB = { atr: 'ATR', prevHL: '昨', hl5: '五日', gap: 'iv', fib: '斐' };
@@ -3590,8 +3590,8 @@ function resoMiniJL(P) {
   /* 11-23 用户「做T作战屏也没标记」: ✓ 原来拼在来源小字(.tg)后面，而窄卡(手机默认)把 .tg 整个藏了 → 永远看不到。
      改成到过的行: 涨跌%位置直接写「✓到过」、价划线、整行变淡；判定(hitT)口径不变 */
   var rw = function (x, i, side) { var hz = hitT(x, side); var r0 = duoRowJL((side ? 'S' : 'B') + (i + 1), x.p.toFixed(2), side ? '#f23645' : '#22ab94', '×' + x.n, hz ? '✓到过' : duoPcJL(x.p), x.srcs.map(function (s) { return AB[s] || s; }).join('·') + (hz ? ' ✓' : ''), x.n >= 3 && !hz).replace(/<\/div>$/, d1Tag(x.p) + '</div>'); return hz ? r0.replace('class="dr', 'class="dr hz') : r0; };
-  var RLJL = []; try { var dk2 = ((STK && STK.code) || '') + '|' + (LIVE.sessDate || ''); var DRL2 = window.__resoLiveJL && window.__resoLiveJL.k === dk2 ? window.__resoLiveJL : null; if (!DRL2) { var DRL2_all = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL2 = DRL2_all[dk2] || []; } RLJL = DRL2.slice(-4).reverse(); } catch (eR2) { }   /* 12-03 改 localStorage: 刷新不丢失; 原 11-20 13:31 用户: 盘中共振价=今天盘中触发共振类提醒那一刻的现价, 实时出现在卡上, 只取最近4条 */
-  var rlHtml = RLJL.length ? '<div class="df"><b style="color:#ffd21f;font-weight:400">盘中共振</b> ' + RLJL.map(function (q) { return '<span style="color:' + (q.dir < 0 ? '#6fe6ff' : '#ff9a4e') + '">' + q.hm + ' ' + q.p.toFixed(2) + ' ' + q.lbl + '</span>'; }).join(' · ') + '</div>' : '';
+  var RLJL = []; try { var dk2 = ((STK && STK.code) || '') + '|' + (LIVE.sessDate || ''); var DRL2 = window.__resoLiveJL && window.__resoLiveJL.k === dk2 ? window.__resoLiveJL : null; if (!DRL2) { var DRL2_all = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL2 = DRL2_all[dk2] || []; } RLJL = DRL2.slice(-4).reverse(); var RLn = Math.max(0, DRL2.length - 4); } catch (eR2) { }   /* 12-03 改 localStorage: 刷新不丢失; 原 11-20 13:31 用户: 盘中共振价=今天盘中触发共振类提醒那一刻的现价, 实时出现在卡上, 只取最近4条 */
+  var rlHtml = RLJL.length ? '<div class="df" style="white-space:normal"><b style="color:#ffd21f;font-weight:400">盘中共振</b> ' + RLJL.map(function (q) { return '<span style="color:' + (q.dir < 0 ? '#6fe6ff' : '#ff9a4e') + '">' + q.hm + ' ' + q.p.toFixed(2) + ' ' + q.lbl + (q.src ? ' ' + q.src : '') + '</span>'; }).join(' · ') + (RLn > 0 ? ' <span style="color:rgba(255,255,255,.8)">另有' + RLn + '条</span>' : '') + '</div>' : '';   /* 12-04: 允许换行, 带上共振的几项 */
   h.innerHTML = up.map(function (x, i) { return rw(x, up.length - 1 - i, 1); }).join('') + duoRowJL('现价', cur ? cur.toFixed(2) : '—', '#fff', '', '', '', 0).replace('class="dr', 'class="dr now') + dn.map(function (x, i) { return rw(x, i, 0); }).join('') +
     '<div class="df">ATR5 ' + (+e.atr).toFixed(2) + ' · 昨收 ' + (+e.pc).toFixed(2) + '</div>' + rlHtml;
   if (tt) tt.textContent = (nxR ? '按' + String(e.pd || '').slice(5) + '收盘 ' : '') + (e.at || '') + (e.stale ? ' ⚠过时' : '');
