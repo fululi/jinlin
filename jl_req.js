@@ -184,6 +184,10 @@
     } catch (e) { }
   }
   setInterval(function () {
+    try {
+      var now = Date.now();
+      Object.keys(cache || {}).forEach(function (k) { var c = cache[k]; if (!c || now - c.t > Math.max(15 * 60e3, c.ttl || 0)) delete cache[k]; }); /* 12-04: 缓存只留有效期内/最长15分钟 */
+    } catch (eC) {}
     if (!dirty) return; dirty = false;
     try { var ks = Object.keys(day).sort(); while (ks.length > 30) delete day[ks.shift()]; localStorage.setItem(DAYK, JSON.stringify(day)); } catch (e) { }
   }, 30000);
@@ -198,13 +202,13 @@
     if (inflight[key]) return inflight[key];
     var p = new Promise(function (res, rej) {
       var cb = 'jlq' + Date.now().toString(36) + (++seq), el = document.createElement('script'), t;
-      function clean() { clearTimeout(t); try { delete window[cb]; } catch (e) { window[cb] = undefined; } if (el.parentNode) el.parentNode.removeChild(el); }
-      window[cb] = function (d) { clean(); res(d); };
-      el.onerror = function () { clean(); rej(new Error('neterr')); };
-      t = setTimeout(function () { clean(); rej(new Error('timeout')); }, o.timeout || 9000);
+      function clean(keepLate) { clearTimeout(t); try { if (keepLate) { window[cb] = function () {}; setTimeout(function () { try { delete window[cb]; } catch (eLate) { window[cb] = undefined; } }, 6e4); } else delete window[cb]; } catch (e) { window[cb] = undefined; } if (el.parentNode) el.parentNode.removeChild(el); }
+      window[cb] = function (d) { clean(false); res(d); };
+      el.onerror = function () { clean(true); rej(new Error('neterr')); };
+      t = setTimeout(function () { clean(true); rej(new Error('timeout')); }, o.timeout || 9000);
       el.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + (o.cbKey || 'cb') + '=' + cb;
       document.head.appendChild(el);
-    }).then(function (v) { delete inflight[key]; if (ttl) cache[key] = { t: Date.now(), v: v }; return v; }, function (e) { delete inflight[key]; throw e; });
+    }).then(function (v) { delete inflight[key]; if (ttl) cache[key] = { t: Date.now(), v: v, ttl: ttl }; return v; }, function (e) { delete inflight[key]; throw e; });
     return (inflight[key] = p);
   }
   function json(url, o) {
@@ -213,7 +217,7 @@
     if (hit !== undefined) return Promise.resolve(hit);
     if (inflight[url]) return inflight[url];
     var p = window.fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (v) { delete inflight[url]; if (ttl) cache[url] = { t: Date.now(), v: v }; return v; }, function (e) { delete inflight[url]; throw e; });
+      .then(function (v) { delete inflight[url]; if (ttl) cache[url] = { t: Date.now(), v: v, ttl: ttl }; return v; }, function (e) { delete inflight[url]; throw e; });
     return (inflight[url] = p);
   }
   function stats() { /* 按主机汇总; open=该主机下正在熔断的接口数, opened=[接口路径] */

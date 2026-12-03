@@ -14,7 +14,7 @@
      ③涨停数 = jinlin_yd_v1.zt.pool × 口径链归属计数(候选数据: c/n/lbc/fund, 不评分)
      ④事件扩散 = T3 IDB(jinlin_evlog/ev)当日记录聚合【定义: 成分股并集codeN为主口径, recN记录条数+memPeak峰值同时保存; bk记录按r.mc归属, sp记录无mc按mcDist主导概念归属】——只消费T3已确认结果, 零重算jlv2聚簇
    硬状态: 成交额变化=数据不足(禁止市场级/涨停股额替代) · 龙头强度=待定义(仅候选, 定义留T4b)
-   快照: 独立IDB jinlin_secstr/snap, 主键 k=day|atBucket(30分钟桶)|sector——重复时间点不重复写; 保留策略=90天对齐温度史+12000条上限保护(boot时按day前缀清理, 失败静默)
+   快照: 独立IDB jinlin_secstr/snap, 主键 k=day|atBucket(30分钟桶)|sector——重复时间点不重复写; 保留策略=90天目标+60000条原始快照上限(先保9日热力图, boot按day前缀清理, 失败静默)
    挂载: body尾部独立卡(jlv2页板块卡同区域); 调试钩 window.__JLSEC__={CORE,S,compute,exportJSON,diag} (金粲惯例) */
 (function (global) {
   "use strict";
@@ -199,7 +199,7 @@
     fundSig: function (q, ourAvg, th) {
       th = th || CORE.FUND;
       if (!q || !isFinite(q.p) || !isFinite(q.f)) return null;
-      var fr = isFinite(q.fr) ? q.fr : 0, up = Math.max(q.p, ourAvg != null && isFinite(ourAvg) ? ourAvg : -99); /* 11-12: isFinite(null)为真, 显式排除 */
+      var fr = isFinite(q.fr) ? q.fr : 0, up = q.p; /* 12-04: 档位统一用东财实时涨幅; ourAvg可能15分钟旧, 不再把已回落板块抬成拉高在出 */
       if (fr >= th.IN_FR && q.f >= th.IN_F && q.p <= th.IN_PMAX && q.p >= th.IN_PMIN) return { k: "in", txt: "资金先进" };
       if (up >= th.OUT_P && q.f <= -(th.OUT_F || 0) && fr <= th.OUT_FR) /* 11-13 用户: 主力净流出≥5000万才报(早盘成交额小, 几百万就凑出-3%) */ return { k: "out", txt: "拉高在出", tier: 1 }; /* 11-13 白话三档: 1拉高在出/2不涨在出/3跌着在出 (只改文案, 条件不动) */
       /* 11-11 用户: 原来只有"涨着钱在出"才报, 板块跌着钱也在走这种正常退潮形态全漏——补一条纯流出
@@ -272,7 +272,7 @@
     },
     /* ===== jl-surge(1104): 盘中急拉——板块平均涨幅在最近30个交易分钟里抬了多少(午休不算时间) ===== */
     SURGE: { WIN: 30, MIN_AGE: 12, D: 1.5, AVG: 1.0, UPR: 0.6, MIN_N: 8 }, /* 初值, 未回测: 30分钟内+1.5个点·现平均≥+1%·上涨率≥60%·样本≥8只 */
-    tradeMin: function (at) { var d = new Date(+at), m = d.getHours() * 60 + d.getMinutes(); return m <= 690 ? m - 570 : Math.max(120, m - 660); }, /* 9:30=0, 11:30=120, 13:00=120 */
+    tradeMin: function (at) { var d = new Date(+at), m = d.getHours() * 60 + d.getMinutes(); return m < 570 ? 0 : (m <= 690 ? m - 570 : Math.max(120, m - 660)); }, /* 9:30=0, 11:30=120, 13:00=120; 12-04: 盘前钳0, 竞价样本不得当30分钟前基准 */
     /* hist: [{t, m:{sec:{a,u,n,z}}}] 时间升序(不含当前); cur: {t, m}; 返回 [{sec, d, base, a, u, n, z, age}] 按d降序 */
     surgeScan: function (hist, cur, th) {
       th = th || CORE.SURGE;
@@ -350,7 +350,7 @@
     try {
       if (!S.db || !S.keys) return;
       var cut = localDay(Date.now() - 90 * 864e5); /* jl-B1-S4 */
-      var del = [], cap = 12000;
+      var del = [], cap = 60000; /* 12-04: 457板块×理论11桶≈5027/日, 12000只够约2.4天; 先保9日热力图 */
       S.keys.forEach(function (k) { if (String(k).slice(0, 10) < cut) del.push(k); });
       var overflow = S.keys.size - del.length - cap;
       if (overflow > 0) {
@@ -364,40 +364,48 @@
     } catch (e) {}
   }
 
-  /* 只读T3 IDB(jinlin_evlog): 零改T3, 仅当日记录 */
+  /* 只读T3 IDB(jinlin_evlog): 优先复用日志器常驻连接+day索引; 接口未就绪/老库再回退独立打开 */
   function readT3(day, cb) {
-    var fin = function (recs) { try { cb(recs || []); } catch (e) { cb([]); } };
+    var done = false, fin = function (recs) { if (done) return; done = true; try { cb(recs || []); } catch (e) { cb([]); } };
+    var direct = function () {
+      try {
+        var rq = indexedDB.open("jinlin_evlog");
+        rq.onsuccess = function () {
+          var db = rq.result;
+          try {
+            var st = db.transaction("ev", "readonly").objectStore("ev"), g = st.indexNames && st.indexNames.contains("day") ? st.index("day").getAll(day) : st.getAll();
+            g.onsuccess = function () {
+              var recs = (g.result || []).filter(function (r) { return r && String(r.day) === String(day); });
+              try { db.close(); } catch (e) {}
+              fin(recs);
+            };
+            g.onerror = function () { try { db.close(); } catch (e) {} fin([]); };
+          } catch (e) { try { db.close(); } catch (e2) {} fin([]); }
+        };
+        rq.onerror = function () { fin([]); };
+      } catch (e) { fin([]); }
+    };
     try {
-      var rq = indexedDB.open("jinlin_evlog");
-      rq.onsuccess = function () {
-        var db = rq.result;
-        try {
-          var g = db.transaction("ev", "readonly").objectStore("ev").getAll();
-          g.onsuccess = function () {
-            var recs = (g.result || []).filter(function (r) { return r && String(r.day) === String(day); });
-            try { db.close(); } catch (e) {}
-            fin(recs);
-          };
-          g.onerror = function () { try { db.close(); } catch (e) {} fin([]); };
-        } catch (e) { try { db.close(); } catch (e2) {} fin([]); }
-      };
-      rq.onerror = function () { fin([]); };
-    } catch (e) { fin([]); }
+      if (typeof window.__JLEVLOG_READ_DAY__ === "function") {
+        window.__JLEVLOG_READ_DAY__(day, function (recs) { if (Array.isArray(recs)) fin(recs); else direct(); });
+        return;
+      }
+    } catch (eApi) {}
+    direct();
   }
 
   function persistAsync(recs) {
     if (!S.db || !S.keys) return;
-    CORE.persist(recs, {
-      has: function (k) { return S.keys.has(k); },
-      add: function (r) {
-        S.keys.add(r.k);
-        try {
-          var tx = S.db.transaction("snap", "readwrite");
-          var rq = tx.objectStore("snap").add(r);
-          rq.onerror = function () { try { S.keys.delete(r.k); } catch (e) {} }; /* 写失败回滚键集, 下轮重试 */
-        } catch (e) { try { S.keys.delete(r.k); } catch (e2) {} }
-      }
-    });
+    var fresh = (recs || []).filter(function (r) { return r && r.k && !S.keys.has(r.k); });
+    if (!fresh.length) return;
+    fresh.forEach(function (r) { S.keys.add(r.k); });
+    var rollback = function () { fresh.forEach(function (r) { try { S.keys.delete(r.k); } catch (e) {} }); };
+    try {
+      var tx = S.db.transaction("snap", "readwrite"), st = tx.objectStore("snap");
+      fresh.forEach(function (r) { try { st.add(r); } catch (e) {} });
+      tx.onabort = rollback;
+      tx.onerror = function () {}; /* abort时统一回滚键集, 下轮重试; 12-04: 每桶一个事务替代数百个 */
+    } catch (e) { rollback(); }
   }
 
   /* ============ 计算 ============ */
@@ -441,10 +449,10 @@
         var out = CORE.buildSnap({ day: day, at: at, rows: rows, ztPool: ztPool, t3recs: t3recs, ctx: ctx, ydDate: yd && yd.date, rowsStale: rowsStale, ztStale: ztStale });
         S.day = day; S.at = at; S.last = out; S.stat = out.tierStat; S.stale = { rows: rowsStale, zt: ztStale }; S.ztSrc = ztSrc;
         if (dayFromData && !rowsStale && !ztStale && (rows || ztPool.length || t3recs.length)) persistAsync(out.recs); /* S5: 混日不落库; 交易日来自兜底(无快照td)也不落库——夜间墙钟日≠数据交易日 */
-        S.live = !!(dayFromData && !rowsStale && at); /* jl-secpop: 本轮是当日有效数据才进时间线/弹提醒 */
+        S.live = !!(dayFromData && !rowsStale && at); S.err = null; /* jl-secpop: 本轮是当日有效数据才进时间线/弹提醒 */
         tlUpdate(function () { histUpdate(function () { surgeCheck(); ensureBkq(); paint(); popCheck(); decayCheck(); }); });
       });
-    } catch (e) { S.last = null; paint(); }
+    } catch (e) { S.err = String(e && e.message || e || '刷新异常'); paint(); } /* 12-04: 瞬时异常保留上一轮好数据, 不装暂无 */
   }
 
   /* ============ 渲染: 底部玻璃抽屉(jl-C: body尾卡→挂.phone, bottom对齐底部tab54px; CSS自注入) ============ */
@@ -771,7 +779,7 @@
   /* ---- jl-fund: 全部概念板块的今日涨幅+主力净额+净占比(6页×100, 交易时段3分钟一次, 走jlReq限速) ---- */
   function hmNow() { var d = new Date(); return d.getHours() * 100 + d.getMinutes(); }
   function bkqDue() {
-    var q = S.bkq, wd = new Date().getDay(), hm = hmNow(), trading = wd >= 1 && wd <= 5 && hm >= 915 && hm <= 1505;
+    var q = S.bkq, wd = new Date().getDay(), hm = hmNow(), trading = wd >= 1 && wd <= 5 && hm >= 915 && hm <= 1505 && !(hm > 1130 && hm < 1300); /* 12-04: 午休数据不动, 不再3分钟白拉 */
     if (S.bkqP) return false;
     if (!q) return true;
     return trading ? Date.now() - q.t > 170e3 : localDay(q.t) !== localDay(Date.now()) || (hmNow() > 1505 && new Date(q.t).getHours() * 100 + new Date(q.t).getMinutes() < 1500);
@@ -804,7 +812,7 @@
   function fundDaySave() {
     try {
       var hm = hmNow(), wd = new Date().getDay();
-      if (wd < 1 || wd > 5 || hm < 915 || hm > 1505) return;
+      if (wd < 1 || wd > 5 || hm < 915 || hm > 1505 || (hm > 1130 && hm < 1300)) return;
       var day = localDay(Date.now()), H = lsGet("jl_secfund_day_v1") || {}, cur = H[day] || {};
       var q = S.bkq && S.bkq.m; if (!q) return;
       Object.keys(q).forEach(function (n) { if (isFinite(q[n].f)) cur[n] = Math.round(q[n].f / 1e4); }); /* 万元 */
@@ -835,7 +843,7 @@
   }
   function fundSnapSave() {
     try {
-      var hm = hmNow(), wd = new Date().getDay(); if (wd < 1 || wd > 5 || hm < 915 || hm > 1505) return;
+      var hm = hmNow(), wd = new Date().getDay(); if (wd < 1 || wd > 5 || hm < 915 || hm > 1505 || (hm > 1130 && hm < 1300)) return;
       var day = localDay(Date.now()), t = new Date(), k = day + "|" + String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
       var b = {}, q = S.bkq.m; Object.keys(q).forEach(function (n) { var v = q[n]; if (isFinite(v.f)) b[n] = [Math.round(v.p * 100) / 100, Math.round(v.f / 1e4), Math.round(v.fr * 100) / 100]; });
       var o = {}; (S.last && S.last.recs || []).forEach(function (r) { var a = r.factors && r.factors.avgPct, u = r.factors && r.factors.upR; if (a && a.state === "ok") o[CORE.alias(r.sector)] = [a.raw, u && u.state === "ok" ? u.raw : null, a.note.indexOf("n=") === 0 ? +a.note.slice(2) : 0]; });
@@ -919,7 +927,7 @@
       names.forEach(function (k) {
         var b = q[k], n = (b.nu || 0) + (b.nd || 0), ur = n ? b.nu / n : null, sec = CORE.alias(k);
         if (n < BKS.MIN_N) return;
-        var why = scopeOf(sec) || (pRank[k] <= BKS.PTOP ? "今天涨幅前" + BKS.PTOP : null); if (!why) return;
+        var why = scopeOf(sec) || (pRank[k] <= BKS.PTOP ? "资金关注板块涨幅前" + BKS.PTOP : null); if (!why) return;
         var has = function (kd) { return st.list.some(function (x) { return x.sec === sec && (x.kind || "") === kd; }); };
         /* ① 板块强势: 涨≥2% 且 七成以上在涨, 一天一次 */
         if (b.p >= BKS.P && ur >= BKS.UR && !has("strong")) {
@@ -948,6 +956,7 @@
   function fundCheck(force) { /* force=调试钩(预览验收用), 跳过交易时段判断 */
     try {
       if (!S.bkq || !S.ana) return;
+      if (!force && (S.review || !S.live)) return; /* 12-04: 复盘态/非活体不拿昨日强度配今日资金 */
       var hm = hmNow(), wd = new Date().getDay();
       if (!force && (wd < 1 || wd > 5 || hm < 930 || hm > 1500 || localDay(Date.now()) !== S.day)) return; /* 11-11 用户: 原来卡在1430, 尾盘出货整段不报; 放宽到收盘 */
       var st = sgStore(), fresh = [];
@@ -1025,6 +1034,8 @@
   }
   function ensureFlows() {
     try {
+      var sheetOn = !!(POPS && POPS.classList && POPS.classList.contains("on"));
+      if (!S.open && !sheetOn) return; /* 12-04: 收起且提醒复盘页未开时不预拉; 打开/点提醒立即补 */
       var want = curPicks().slice(); if (S.lead && want.indexOf(S.lead) < 0) want.push(S.lead);
       if (S.sgOpen && S.sgOpen !== "-" && S.surges && S.surges.length) memOf(S.sgOpen).then(function () { if (!S.flowT) S.flowT = setTimeout(function () { S.flowT = 0; paint(); }, 400); });
       want.forEach(function (sec) { memOf(sec).then(function () { if (!S.flowT) S.flowT = setTimeout(function () { S.flowT = 0; paint(); }, 400); }); flowOf(sec).then(function () { if (S.flowT) return; S.flowT = setTimeout(function () { S.flowT = 0; paint(); }, 400); }); });
@@ -1268,7 +1279,7 @@
     try {
       if (!S.live || !S.days || !S.days.length || document.hidden) return;
       var wd = new Date().getDay(), hm = hmNow();
-      if (wd < 1 || wd > 5 || hm < 935 || hm > 1455 || localDay(Date.now()) !== S.day) return;
+      if (wd < 1 || wd > 5 || hm < 935 || hm > 1500 || localDay(Date.now()) !== S.day) return; /* 12-04: 与资金提醒统一到收盘 */
       var st = sgStore(), i = S.days.length - 1, seen = lsGet("jl_decay_seen_v1") || {};
       if (seen.d !== S.day) seen = { d: S.day, k: {} };
       var put = [], ch = false;
@@ -1446,7 +1457,7 @@
       if (pin) { var k = pin.getAttribute("data-jlpin"), pp = curPicks(); if (pp.indexOf(k) < 0) { pp.push(k); if (pp.length > 2) pp.shift(); pickSet(pp); ensureFlows(); paint(); } sheetRefresh(); return; }
       var dd = t && t.closest && t.closest(".jlsgD");
       if (dd) { var d = dd.getAttribute("data-d"); if (d) { clearTimeout(POPS_T); SH.day = d; SH.items = sheetItems(d); SH.i = 0; sheetRender(); } return; }
-      if (t && t.closest && t.closest(".jlsgGo")) { POPS.classList.remove("on"); S.open = true; if (ROOT) { ROOT.style.display = ""; ROOT.classList.add("open"); } paint(); }
+      if (t && t.closest && t.closest(".jlsgGo")) { POPS.classList.remove("on"); S.open = true; if (ROOT) { ROOT.style.display = ""; ROOT.classList.add("open"); } ensureFlows(); paint(); }
     });
   }
   function sheetPlace() { try { var ph = document.querySelector(".phone"), rc = ph ? ph.getBoundingClientRect() : null; if (rc && rc.width) { POPS.style.left = (rc.left + 10) + "px"; POPS.style.right = "auto"; POPS.style.width = (rc.width - 20) + "px"; POPS.style.bottom = Math.max(0, window.innerHeight - rc.bottom) + 84 + "px"; } } catch (e) {} }
@@ -1494,7 +1505,7 @@
     return { list: out, day: S.dispDay || S.day, review: !!S.review };
   }
   function openRecJL(sec) { /* 打开抽屉并滑到这个板块的埋伏候选卡; 没有卡就打开板块详情 */
-    S.open = true; if (ROOT) { ROOT.style.display = ""; ROOT.classList.add("open"); } paint();
+    S.open = true; if (ROOT) { ROOT.style.display = ""; ROOT.classList.add("open"); } ensureFlows(); paint();
     setTimeout(function () {
       var pg = document.getElementById("jlrecPg"), el = null;
       if (pg) Array.prototype.forEach.call(pg.querySelectorAll("[data-jlrec]"), function (x) { if (!el && x.getAttribute("data-jlrec") === sec) el = x; });
@@ -1932,7 +1943,7 @@
     if (cur.zt > 0) bits.push("涨停 " + cur.zt + "只");
     POP.innerHTML = '<div class="jlspT">板块提醒 · ' + seg + '<span class="jlspX">✕</span></div><div class="jlspH">' + head + '</div><div class="jlspB">' + bits.join(" · ") + '</div><div class="jlspF">点这里看今天全部时间段 ›</div>';
     POP.classList.add("on");
-    POP.onclick = function (ev) { POP.classList.remove("on"); if (ev.target && ev.target.className === "jlspX") return; S.open = true; if (ROOT) { ROOT.style.display = ""; ROOT.classList.add("open"); } paint(); };
+    POP.onclick = function (ev) { POP.classList.remove("on"); if (ev.target && ev.target.className === "jlspX") return; S.open = true; if (ROOT) { ROOT.style.display = ""; ROOT.classList.add("open"); } ensureFlows(); paint(); };
     clearTimeout(POP_T); POP_T = setTimeout(function () { if (POP) POP.classList.remove("on"); }, 12e3);
   }
   /* 11-12 用户: 6-7张卡一屏放不下 → 合并成 3 张, 每张内部用 .jlsh 分区; 配色不动只改排版 */
@@ -1941,7 +1952,7 @@
     if (DRAG.on) return; /* jl-C: 拖拽中不重建DOM(手柄监听会丢), 60s下一轮补刷 */
     var R = ensureRoot();
     var has = !!(S.last && S.day);
-    var sub = has ? (S.day + " · 强度样本 · " + (S.at ? "数据时点 " + new Date(+S.at).toTimeString().slice(0, 5) : "暂无数据")) : "暂无强度数据"; /* jl-1166c: 明确这是强度样本，不是板块资金状态 */
+    var sub = has ? (S.day + " · 强度样本 · " + (S.at ? "数据时点 " + new Date(+S.at).toTimeString().slice(0, 5) : "暂无数据")) : "暂无强度数据"; if (S.err) sub += " · 本轮刷新失败·保留上轮"; /* jl-1166c: 明确这是强度样本，不是板块资金状态 */
     if (has && S.last.ranked && S.last.ranked.length) { /* jl-1208: 有排名时手柄直接报最强两个板块——抽屉不打开也看得到有没有内容、谁最强 */
       var _rr = S.last.ranked, _r0 = _rr[0], _r1 = _rr[1], _a0 = _r0.factors && _r0.factors.avgPct, _tt = S.at;
       sub = "最强" + (_a0 && _a0.state === "ok" && _a0.raw < 0 ? "（全线跌·最抗跌）" : "") + " " + _r0.sector + (_a0 && _a0.state === "ok" ? " " + fmtPct(_a0.raw) : "") + (_r1 ? " · " + _r1.sector : "") + (_tt ? " · " + new Date(+_tt).toTimeString().slice(0, 5) : ""); /* 11-12: 榜一是负数时标注这是最抗跌, 不然像显示错了 */
@@ -2065,11 +2076,11 @@
       R.style.maxHeight = "";
       S.open = want;
       R.classList.toggle("open", !!S.open);
-      if (S.open) paint();
+      if (S.open) { ensureFlows(); paint(); }
     }
     h.addEventListener("pointerup", up);
     h.addEventListener("pointercancel", up);
-    if (!window.PointerEvent) h.addEventListener("click", function () { S.open = !S.open; R.classList.toggle("open", !!S.open); if (S.open) paint(); });
+    if (!window.PointerEvent) h.addEventListener("click", function () { S.open = !S.open; R.classList.toggle("open", !!S.open); if (S.open) { ensureFlows(); paint(); } });
   }
 
   function exportJSON() {

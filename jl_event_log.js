@@ -18,7 +18,7 @@
   if (window.__JLEVLOG_INSTALLED__) return;
   window.__JLEVLOG_INSTALLED__ = 1;
 
-  var DB_NAME = "jinlin_evlog", STORE = "ev", DB_VER = 1, SCHEMA = 1, RULE = "v0.84.33";
+  var DB_NAME = "jinlin_evlog", STORE = "ev", DB_VER = 2, SCHEMA = 1, RULE = "v0.84.33"; /* 12-04: v2仅加day索引+90天清理, 事件语义不变 */
   var BUF_CAP = 300;
   var CON = (window.__JL_CONCEPTS__ && window.__JL_CONCEPTS__.map) || {}; /* A1 概念映射: 主概念分布用, 纯静态 */
   var db = null, ready = false, dead = false, buf = [], state = {}, stateDay = "";
@@ -35,7 +35,7 @@
   function openDB() {
     try {
       var rq = indexedDB.open(DB_NAME, DB_VER);
-      rq.onupgradeneeded = function (ev) { try { var d = ev.target.result; if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: "id", autoIncrement: true }); } catch (eU) {} };
+      rq.onupgradeneeded = function (ev) { try { var d = ev.target.result, st = d.objectStoreNames.contains(STORE) ? ev.target.transaction.objectStore(STORE) : d.createObjectStore(STORE, { keyPath: "id", autoIncrement: true }); if (!st.indexNames.contains("day")) st.createIndex("day", "day", { unique: false }); } catch (eU) {} };
       rq.onsuccess = function () { db = rq.result; try { db.onversionchange = function () { try { db.close(); } catch (eV) {} db = null; dead = true; }; } catch (eW) {} init(); };
       rq.onerror = function () { dead = true; }; /* 静默 */
       rq.onblocked = function () { dead = true; };
@@ -53,7 +53,12 @@
     readAll(function (recs) {
       var d = today();
       if (recs == null) recs = []; /* 读失败降级: 本会话内去重(写大概率同败→无落库, 静默) */
-      stat.total = recs.length;
+      var cut = new Date(Date.now() - 90 * 864e5).toLocaleDateString("sv-SE"), old = recs.filter(function (r) { return r && r.day && String(r.day) < cut; });
+      if (old.length) {
+        recs = recs.filter(function (r) { return !(r && r.day && String(r.day) < cut); });
+        try { var tx = db.transaction(STORE, "readwrite"), st = tx.objectStore(STORE); old.forEach(function (r) { try { st.delete(r.id); } catch (eD) {} }); } catch (eP) {}
+      }
+      stat.total = recs.length; /* 12-04: 只留90天, 防止每分钟读取越来越重 */
       state = {}; stat.today = 0;
       recs.forEach(function (r) { if (r && r.day === d && r.key) { state[r.key] = { cur: r.cur, n: r.n || 0 }; stat.today++; } });
       stateDay = d;
@@ -63,6 +68,16 @@
       refreshUI();
     });
   }
+
+  function readDay(day, cb) {
+    if (!db || dead) { cb(null); return; }
+    try {
+      var st = db.transaction(STORE, "readonly").objectStore(STORE), g = st.indexNames && st.indexNames.contains("day") ? st.index("day").getAll(day) : st.getAll();
+      g.onsuccess = function () { cb((g.result || []).filter(function (r) { return r && String(r.day) === String(day); })); };
+      g.onerror = function () { cb(null); };
+    } catch (eR) { cb(null); }
+  }
+  window.__JLEVLOG_READ_DAY__ = readDay; /* 12-04: 板块强度复用本连接按日读, 每分钟不再整库反序列化 */
 
   /* ---------- 观察者主流程 ---------- */
   window.__JLEVLOG__ = function (payload) {
