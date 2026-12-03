@@ -619,7 +619,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   <button class="cta" id="cta">▶ 看盘中引擎怎么做上周五</button>
 </div>
 
-<div id="duoJL"><div class="card duo" id="resoCard"><div class="duoH"><b>今日共振</b><span class="duoT" id="resoTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="resoMiniJL"></div><div class="duoW" id="jlResoMountJL"></div></div><div class="card duo" id="waveCardJL"><div class="duoH"><b>日线波段</b><span class="duoT" id="waveTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="waveMiniJL"></div></div></div>
+<div id="duoJL"><div class="card duo" id="resoCard"><div class="duoH"><b>今日共振</b><span class="duoT" id="resoTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="resoMiniJL"></div><div class="duoW" id="jlResoMountJL"></div></div><div class="card duo" id="waveCardJL"><div class="duoH"><b>日线波段</b><span class="duoT" id="waveTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="waveMiniJL"></div></div><div class="card duo" id="mptCardJL"><div class="duoH"><b>多周期共振</b><span class="duoT" id="mptTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="mptMiniJL"></div></div></div>
 <div class="card" id="truleCard"><div id="jlTRuleMountJL"></div></div>
 <!-- 11-21 用户「先把计算买卖(做T算账)做好」: 旧「仓位测算·周五跑测」卡(价格和1900股写死)换成 jl_tbook.js 做T算账 -->
 <div class="card sizecard">
@@ -3245,6 +3245,7 @@ function ampChipsJL() {
   ampCardJL();
   try { zpTopLayJL(); } catch (eTl) { }   /* 11-23c 用户「振幅卡上移」(效果图v3): */
   try { waveMiniJL(); } catch (eWm) { }
+  try { mptMiniJL(); } catch (eMpt) { }   /* 12-03 E类: 多周期共振状态矩阵 */
 }
 /* 11-09夜 用户: 日线波段提示(只提示, 不改买卖): 收盘价比持有以来最高收盘跌够12% → 次日开盘清仓; 空仓后比最低收盘涨够12% → 次日开盘买回.
    回测 4/1~11/6 15只: 平均 +14.9%(一直拿 +2.1%), 永鼎躲过 7月/10月. 盘中用现价预估, 以收盘为准; 阈值跟复盘"日线波段"(jlamp_sw, 没开=12%) */
@@ -3642,6 +3643,105 @@ function waveMiniJL() {
     if (tt) tt.textContent = W.trig === 'cl' ? '今收触发 · 明开清仓' : '空仓';
   }
   h.innerHTML = R;
+}
+/* 12-03 E类 多周期状态矩阵（mptMiniJL）
+   方法论: Elder Triple Screen + Weinstein周期分层 + 现有所有指标
+   周期分工: 日线=趋势方向(护城河) / 15分=波段节奏 / 5分=入场确认 / 1分=精确时机
+   每个周期评分三维: MACD方向(柱增=+1/柱减=-1/零轴上=+0.5) + 均线多空(5>10>20=+1) + 波段位置(>60%=偏高/-0.5，<40%=偏低/+0.5)
+   综合共振度: 0-100%，>75%=强共振绿，50-75%=中性黄，<50%=分歧红 */
+function mptMiniJL() {
+  var h = $('mptMiniJL'), tt = $('mptTJL'); if (!h) return;
+  try {
+    var cur = LIVE.last || 0;
+    if (!cur || !LIVE.hist) { h.innerHTML = '<div class="dr"><span class="t">数据暂缺</span></div>'; return; }
+    /* ema计算 */
+    function ema(arr, n) { var k = 2/(n+1), v, o=[]; arr.forEach(function(x,i){ v = i ? x*k+v*(1-k) : x; o.push(v); }); return o; }
+    /* MACD计算 */
+    function macdOf(cs) {
+      if (!cs || cs.length < 30) return null;
+      var a = ema(cs, 12), b = ema(cs, 26), dif = a.map(function(x,i){return x-b[i];}), dea = ema(dif, 9), n = cs.length-1;
+      return { dif: dif[n], dea: dea[n], hist: (dif[n]-dea[n])*2, histPrev: n>0?(dif[n-1]-dea[n-1])*2:0 };
+    }
+    /* 均线多空 */
+    function maOf(cs, n) { if (!cs||cs.length<n) return 0; var s=0; for(var i=cs.length-n;i<cs.length;i++) s+=cs[i]; return s/n; }
+    /* 波段位置(近20根高低范围内%) */
+    function bwPos(cs, cur) {
+      if (!cs||cs.length<5) return -1;
+      var sl = cs.slice(-20), hi = Math.max.apply(null,sl), lo = Math.min.apply(null,sl);
+      return hi===lo ? 0.5 : (cur-lo)/(hi-lo);
+    }
+    /* 获取各周期收盘价数组 */
+    var sd = LIVE.sessDate || '';
+    function closes(arr, today) {
+      if (!arr||!arr.length) return [];
+      var a = today ? arr.filter(function(b){return b&&b.c>0;}) : arr.filter(function(b){return b&&b.c>0&&String(b.t||'').replace(/\D/g,'').slice(0,8)<sd;});
+      return a.map(function(b){return +b.c;});
+    }
+    var perKs = {
+      '日': closes(LIVE.hist.day, false),
+      '15分': closes(LIVE.hist.m15, true),
+      '5分': closes(LIVE.hist.m5, true),
+      '1分': closes(LIVE.hist.m1, true)
+    };
+    /* 加入实时价到日内周期 */
+    ['1分','5分','15分'].forEach(function(k){ if(perKs[k].length && cur>0) perKs[k] = perKs[k].concat([cur]); });
+    /* 斐波波段位置（来自__JLWV） */
+    var fibPos = null;
+    try { var W = window.__JLWV; if(W&&W.h1>0&&W.lo>0&&cur>0) fibPos = (cur-W.lo)/(W.h1-W.lo); } catch(eF){}
+    /* 各周期评估 */
+    var rows = [
+      {k:'日线', cs:perKs['日'], role:'趋势方向'},
+      {k:'15分', cs:perKs['15分'], role:'波段节奏'},
+      {k:'5分', cs:perKs['5分'], role:'入场确认'},
+      {k:'1分', cs:perKs['1分'], role:'精确时机'}
+    ];
+    var totalScore = 0, maxScore = 0, R = '';
+    rows.forEach(function(row) {
+      var cs = row.cs, m = macdOf(cs);
+      if (!m || !cs.length) {
+        R += '<div class="dr"><span class="t" style="color:#cfd8e6">' + row.k + '</span><span class="ln"></span><span style="font-size:8.5px;color:#8fa0b4">暂无数据</span></div>';
+        return;
+      }
+      /* MACD评分: 柱增且零轴上=2 / 柱增零轴下=1 / 柱减且零轴上=-1 / 柱减零轴下=-2 */
+      var histUp = m.hist > m.histPrev, aboveZero = m.dif > 0;
+      var macdScore = histUp ? (aboveZero ? 2 : 1) : (aboveZero ? -1 : -2);
+      /* 均线评分 */
+      var ma5 = maOf(cs,5), ma10 = maOf(cs,10), ma20 = maOf(cs,20);
+      var maScore = (cur>ma5?1:0) + (ma5>ma10?1:0) + (ma10>ma20?1:0); /* 0-3 */
+      /* 波段位置 */
+      var bp = bwPos(cs, cur);
+      var bpScore = bp < 0 ? 0 : (bp > 0.75 ? -1 : bp < 0.35 ? 1 : 0); /* 高位-1/低位+1/中性0 */
+      /* 综合: MACD权重50%，均线30%，位置20% */
+      var raw = (macdScore/2)*5 + (maScore/3)*3 + bpScore*2; /* -10 ~ +10 */
+      var bullish = raw > 2;
+      var bearish = raw < -2;
+      totalScore += (bullish ? 1 : bearish ? 0 : 0.5);
+      maxScore += 1;
+      /* 颜色 */
+      var col = bullish ? '#22ab94' : bearish ? '#f23645' : '#ffd21f';
+      /* MACD图标 */
+      var macdIcon = histUp ? (aboveZero ? '▲' : '△') : (aboveZero ? '▽' : '▼');
+      var macdCol = histUp ? '#22ab94' : '#f23645';
+      /* 均线状态 */
+      var maStr = cur>ma5 ? (ma5>ma10 ? '多↑' : '偏多') : (ma5<ma10 ? '空↓' : '偏空');
+      var maCol = cur>ma5 ? '#22ab94' : '#f23645';
+      /* 波段位置文字 */
+      var bpStr = bp<0 ? '' : (bp>0.75?'高位':bp<0.35?'低位':Math.round(bp*100)+'%');
+      R += '<div class="dr"><span class="t" style="color:' + col + ';font-size:9px;flex:0 0 26px">' + row.k + '</span>'
+        + '<span class="ln" style="border-color:' + col + '"></span>'
+        + '<span style="font-size:9px;color:' + macdCol + ';flex:none;width:14px;text-align:center">' + macdIcon + '</span>'
+        + '<span style="font-size:8.5px;color:' + maCol + ';flex:none;padding:0 4px">' + maStr + '</span>'
+        + (bpStr ? '<span style="font-size:8px;color:#cfd8e6;flex:none">' + bpStr + '</span>' : '')
+        + (row.k==='日线'&&fibPos!=null?'<span style="font-size:8px;color:#ffd21f;flex:none;padding-left:3px">斐'+(fibPos*100).toFixed(0)+'%</span>':'')
+        + '</div>';
+    });
+    /* 共振度 */
+    var pct = maxScore > 0 ? Math.round(totalScore/maxScore*100) : 0;
+    var pctCol = pct>=75?'#22ab94':pct>=50?'#ffd21f':'#f23645';
+    var pctTxt = pct>=75?'顺势':pct>=50?'分歧':'逆势';
+    if (tt) tt.innerHTML = '<b style="color:' + pctCol + '">' + pct + '%</b>';
+    h.innerHTML = R + '<div class="df" style="margin-top:3px">共振度 <b style="color:' + pctCol + '">' + pct + '%</b> · ' + pctTxt + (fibPos!=null?' · 斐波'+Math.round(fibPos*100)+'%':'') + '</div>';
+  } catch(eM) { h.innerHTML = '<div class="dr"><span class="t">—</span></div>'; }
 }
 /* 11-12 用户(设计稿v5): 今日一眼 —— 开/竞价/iv/高/低 画进一根价格条(虚框=▼最低~▼最高), 左边定档圆标(强涨/震荡/弱跌/冲高回落 = 10:00档 + 两市/本票主力), 振幅格原样在旁边(提醒/闪照旧) */
 function priceBarJL(A) {

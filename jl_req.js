@@ -1,4 +1,4 @@
-/* jl_req.js v2 — 统一请求层 (jl-req1c)
+/* jl_req.js v4(文件内容; 引用 ?v=4) — 统一请求层 (jl-req1c)
  * 必须是页面第一个脚本: 在入口处拦截所有发往 东财/腾讯 的 JSONP(<script src>) 与 fetch, 现有调用点一行不改:
  *   ① 按主机限速排队(最小间隔+并发上限)
  *   ② 熔断: 同主机连续失败 FAILN 次 → 打开 COOL 毫秒, 期间有备口就改走备口(池轮转, 见 altOf), 没备口就立刻判失败(调用方马上走自己的兜底, 不再干等超时/不再狂打)
@@ -11,8 +11,40 @@
  *   实测 1.push2 / 2.push2 / 1.push2his / 2.push2his 与主站同服务同数据(数字前缀口), 故备口改为按池轮转(每次取下一个, 备口自身熔断照记)。
  *   上线: index.html 引用本文件 ?v=2→3 (v1 备口逻辑还原 = 本文件 altOf 还原成 v1 的 push2↔push2delay 互换)。
  * 回滚: 删 index.html <head> 里引用本文件的一行即可(拦截全部失效, 行为回到原样)
+ * v4 12-03 用户「板块强度链接更准时不被封 / 不能拖累作战屏」: 作战屏/K线表/做T面板是首页里的 iframe, 原来不走这里,
+ *   东财按整台手机限流, 首页这边看不到它们在报错还照打 → 一起被封. 现在子页面在 <head> 第一行引本文件并带 data-src:
+ *   子页面的请求「只登记不排队」: 立刻原样发出(不等队、不快速判失败、不换备口——push2delay 是延时口, 作战屏不能用),
+ *   只把 在途数/成败 记进首页这一份 → 首页/板块强度排队时给它们让名额, 它们连错就让首页这边熔断停打.
+ *   子页面单独打开(没有首页)或首页还是旧版 v3 → 什么都不拦, 和原来一样. 统计 jl_req_day_v1 每主机多记 hi / n_zp·n_ks·n_zt.
  */
 (function () {
+  /* v4 子页面模式(见文件头) */
+  var ME = document.currentScript, SRC = ME && ME.getAttribute ? ME.getAttribute('data-src') : '';
+  if (SRC) {
+    var P = null;
+    try { var w = window; while (w.parent && w.parent !== w) { w = w.parent; if (w.jlReq && w.jlReq._hi) { P = w.jlReq; break; } } } catch (e) { }
+    if (!P || window.__jlReqChild) return;
+    window.__jlReqChild = SRC;
+    var cA = Node.prototype.appendChild, cI = Node.prototype.insertBefore, cF = window.fetch && window.fetch.bind(window);
+    var tag = function (el) {
+      if (!el || el.tagName !== 'SCRIPT' || el._jlq || !el.src || !P._want(el.src)) return;
+      el._jlq = 1;
+      var t = P._hi(el.src, SRC), fin = function (ok, why) { el.removeEventListener('load', onL); el.removeEventListener('error', onE); P._done(t, ok, why); };
+      var onL = function () { fin(true); }, onE = function () { fin(false, 'script error'); };
+      el.addEventListener('load', onL); el.addEventListener('error', onE);
+    };
+    Node.prototype.appendChild = function (el) { try { tag(el); } catch (e) { } return cA.call(this, el); };
+    Node.prototype.insertBefore = function (el, ref) { try { tag(el); } catch (e) { } return cI.call(this, el, ref); };
+    if (cF) window.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : input && input.url, t = null, t0 = Date.now();
+      try { if (url && P._want(url)) t = P._hi(url, SRC); } catch (e) { }
+      var p = cF(input, init);
+      if (t) p.then(function (r) { P._done(t, r.ok, r.ok ? '' : 'HTTP ' + r.status); },
+        function (e) { var ab = e && (e.name === 'AbortError' || e.name === 'TimeoutError'); P._done(t, ab && Date.now() - t0 < 6000 ? null : false, String(e && e.message || e)); });   /* 自己取消的不算主机失败(同 jl-req1b) */
+      return p;
+    };
+    return;
+  }
   if (window.jlReq) return;
   var FAILN = 4, COOL = 60000, STALL = 12000, DAYK = 'jl_req_day_v1';
   var RULES = [
@@ -127,6 +159,20 @@
     });
   };
 
+  /* ---------- v4 子页面请求: 只登记不排队 ---------- */
+  function hiStart(url, src) {
+    var s = S(hostOf(url)); if (!s) return null;
+    var t = { s: s, b: K(url), done: false };
+    s.act++; s.last = Date.now(); bump(s.h, 'hi'); if (src) bump(s.h, 'n_' + src);
+    t.tm = setTimeout(function () { hiDone(t, null); }, STALL);   /* 卡死保护: 只还名额, 不记成败 */
+    return t;
+  }
+  function hiDone(t, ok, why) {
+    if (!t || t.done) return; t.done = true; clearTimeout(t.tm); t.s.act--;
+    if (ok === true || ok === false) result(t.b, ok, why);
+    pump(t.s);
+  }
+
   /* ---------- 每日统计 ---------- */
   var day = null, dirty = false;
   function td() { return new Date().toLocaleDateString('sv-SE'); }
@@ -183,5 +229,5 @@
   }
   /* isOpen(主机) = 该主机下有任一接口在熔断; isOpen(完整URL) = 这个接口在熔断 */
   function anyOpen(q) { if (/^https?:/.test(q)) { var b = B[keyOf(q)]; return !!(b && isOpen(b)); } return Object.keys(B).some(function (k) { return B[k].h === q && isOpen(B[k]); }); }
-  window.jlReq = { jsonp: jsonp, json: json, stats: stats, isOpen: anyOpen, _cfg: { FAILN: FAILN, COOL: COOL } };
+  window.jlReq = { jsonp: jsonp, json: json, stats: stats, isOpen: anyOpen, _cfg: { FAILN: FAILN, COOL: COOL }, _hi: hiStart, _done: hiDone, _want: function (u) { return !!S(hostOf(u)); } };
 })();
