@@ -1154,7 +1154,7 @@ cv.addEventListener('webglcontextlost',function(e){try{e.preventDefault();cancel
 </script>
 
 <script src="lowopen-rebound.js?v=4"></script>
-<script src="jl_gapiv.js?v=13"></script><script src="jl_card5d.js?v=18"></script><script src="jl_thrball.js?v=2"></script><script src="jl_holdtabs.js?v=2"></script><script src="jl_tintra.js?v=7"></script><script src="jl_cardfold.js?v=1"></script><script src="jl_holdclean.js?v=2"></script><script src="jl_reso.js?v=5"></script><script src="jl_trule.js?v=6"></script><script src="jl_linkball.js?v=5"></script><script>(function(){var b=document.getElementById("homeGapTogJL"),g=document.getElementById("homeGapJL");if(!b||!g)return;var set=function(f){g.classList.toggle("gvFoldAllJL",f);b.querySelector("i").textContent=f?"▸":"▾";};try{set(localStorage.getItem("jl_homegap_fold_v1")==="1")}catch(e){}b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();var f=!g.classList.contains("gvFoldAllJL");set(f);try{localStorage.setItem("jl_homegap_fold_v1",f?"1":"0")}catch(er){}});})();</script><script src="jl_glance.js?v=7"></script><script src="jl_homelayout.js?v=1"></script><script src="jl_fundabn.js?v=1"></script><script src="jl_jitu.js?v=16"></script><script src="jl_zhanping.js?v=10"></script><script>if (![].at) {
+<script src="jl_gapiv.js?v=14"></script><script src="jl_card5d.js?v=18"></script><script src="jl_thrball.js?v=2"></script><script src="jl_holdtabs.js?v=2"></script><script src="jl_tintra.js?v=7"></script><script src="jl_cardfold.js?v=1"></script><script src="jl_holdclean.js?v=2"></script><script src="jl_reso.js?v=5"></script><script src="jl_trule.js?v=6"></script><script src="jl_linkball.js?v=5"></script><script>(function(){var b=document.getElementById("homeGapTogJL"),g=document.getElementById("homeGapJL");if(!b||!g)return;var set=function(f){g.classList.toggle("gvFoldAllJL",f);b.querySelector("i").textContent=f?"▸":"▾";};try{set(localStorage.getItem("jl_homegap_fold_v1")==="1")}catch(e){}b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();var f=!g.classList.contains("gvFoldAllJL");set(f);try{localStorage.setItem("jl_homegap_fold_v1",f?"1":"0")}catch(er){}});})();</script><script src="jl_glance.js?v=7"></script><script src="jl_homelayout.js?v=1"></script><script src="jl_fundabn.js?v=1"></script><script src="jl_jitu.js?v=16"></script><script src="jl_zhanping.js?v=10"></script><script>if (![].at) {
   Array.prototype.at = function(n) {
     n = Math.trunc(n) || 0;
     return this[n < 0 ? this.length + n : n];
@@ -12412,7 +12412,8 @@ function swingMidHTMLJL(st) {
       });
       items = mg;
       items.sort(function (a, c) { return (!!a.doneT - !!c.doneT) || Math.abs((a.lo + a.hi) / 2 - price) - Math.abs((c.lo + c.hi) / 2 - price); });
-      var show = open ? items : items.slice(0, 3);
+      /* 12-03 用户「最近6个+最远1个」: 折叠时取距现价最近6个，再补最远1个 */
+      var show = open ? items : (function(arr) { var near = arr.slice(0, 6); var far = arr.slice(6); if (!far.length) return near; var last = far[far.length - 1]; return near.some(function(x){return x===last;}) ? near : near.concat([last]); })(items);
       var html = (opn && opn.done ? chip(opn) : '') + (show.length ? show.map(chip).join('') : '<span>无未补缺口</span>') + (items.length > show.length ? '<span>+' + (items.length - show.length) + '</span>' : '');
       row.innerHTML = html;
     } catch (e) { }

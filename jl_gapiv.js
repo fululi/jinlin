@@ -78,7 +78,7 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
     + ".gvJL .wait{font-size:10.5px;padding:4px 2px}"
     + ".gvJL .stale{font:600 9.5px -apple-system,sans-serif;color:#ffb46a;padding:3px 2px 1px}"
     + ".gvJL i.tgT{font:700 9px/13px -apple-system,sans-serif;font-style:normal;background:#fff;color:#000;border-radius:3px;padding:0 4px;margin-left:4px}";
-  function ensureCss() { if (!document.getElementById("gvCssJL")) { const s = document.createElement("style"); s.id = "gvCssJL"; s.textContent = CSS + ".gvTogJL{display:flex;align-items:baseline;gap:5px;width:100%;text-align:left;border:0;background:none;color:#fff;font:700 11.5px -apple-system,sans-serif;padding:4px 2px;min-height:0}.gvTogJL .gvPxJL{margin-left:auto;font:700 10.5px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.85)}.gvFoldAllJL>.gvJL{display:none!important}"; document.head.appendChild(s); } }
+  function ensureCss() { if (!document.getElementById("gvCssJL")) { const s = document.createElement("style"); s.id = "gvCssJL"; s.textContent = CSS + ".gvTogJL{display:flex;align-items:baseline;gap:5px;width:100%;text-align:left;border:0;background:none;color:#fff;font:700 11.5px -apple-system,sans-serif;padding:4px 2px;min-height:0}.gvTogJL .gvPxJL{margin-left:auto;font:700 10.5px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.85)}.gvFoldAllJL>.gvJL{display:none!important}.gvJL .fx.fxell{font:700 10px -apple-system,'PingFang SC',sans-serif;color:rgba(255,255,255,.5);padding:1px 0}.gvJL .farB{margin-left:auto;font:800 10px -apple-system,'PingFang SC',sans-serif;font-style:normal;background:rgba(255,150,60,.2);border:1px solid rgba(255,150,60,.7);border-radius:6px;padding:0 5px;color:#ffb46a;white-space:nowrap}"; document.head.appendChild(s); } }
 
   async function J(u) { const r = await fetch(u + (u.includes("?") ? "&" : "?") + "_t=" + Date.now(), { cache: "no-store", signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined }); if (!r.ok) throw Error("HTTP " + r.status); return r.json(); }
   async function mk(c, k, end, n) { const d = await J("https://proxy.finance.qq.com/ifzqgtimg/appstock/app/kline/mkline?param=" + c + ",m" + k + "," + (end || "") + "," + (n || 320)); return (d.data[c]["m" + k] || []).map((r) => ({ t: r[0], o: +r[1], c: +r[2], h: +r[3], l: +r[4], v: +r[5] })); }
@@ -296,16 +296,23 @@ dgp.forEach((g) => {
         + '<div class="b">' + born(g) + " · " + oz + " · 当时缺口 " + ((ohi - olo) / olo * 100).toFixed(1) + "% → " + (g.inG ? "回补中" : "现在还差 <b>" + dd(g).toFixed(1) + "%</b>") + "</div></div>";
     };
     const fold = (list) => (!list.length ? "" : '<div class="gfold">▸ 远的 ' + list.length + " 个：" + list.slice(0, 4).map(function (g) { return f2(fe(g)); }).join(" · ") + (list.length > 4 ? " …" : "") + "</div>");
-    const fx = (g) => {
+    const fx = (g, farB) => {
       const s = side(g);
       return '<div class="fx"><b class="px ' + s + '">' + (s === "u" ? "↑" : "↓") + f2(fe(g)) + "</b>"
         + '<span class="fxd">' + (g.inG ? "回补中" : "还差 " + dd(g).toFixed(1) + "%") + "</span>"
-        + '<span class="lvTxt">' + lvTxt(g) + "</span>" + tierTag(R.code, g.lo, g.hi) + pb(g) + "</div>";
+        + '<span class="lvTxt">' + lvTxt(g) + "</span>" + tierTag(R.code, g.lo, g.hi) + pb(g)
+        + (farB ? '<i class="farB">最远</i>' : "") + "</div>";
     };
     const sec = (title, sum, key) => '<div class="gsec">' + title + (sum ? '<span class="sum">' + sum + "</span>" : "")
       + '<button class="fb" type="button" data-fbs="' + key + '">' + (sf[key] ? "展开 ▸" : "收起 ▴") + "</button></div>";
 
-    let h = '<div class="fcs"><div class="ft">重点跟进</div>' + (ups.length || dns.length ? [ups[0], dns[0]].filter(Boolean).map(fx).join("") : '<div class="fx"><span class="lvTxt">无未补缺口</span></div>') + "</div>";
+    /* 11-27: 重点跟进从上下各1个扩到「最近6个+最远1个」——远距离缺口不再被忽略; 总数≤6全显, 7个显7个, 更多时中间行省略 */
+    const allByD = R.grp.slice().sort(function (a, b) { return dd(a) - dd(b); });
+    const near6 = allByD.slice(0, 6), rest7 = allByD.slice(6);
+    const farG = rest7.length ? rest7[rest7.length - 1] : null;
+    let h = '<div class="fcs"><div class="ft">重点跟进 ' + allByD.length + " 个</div>" + (allByD.length ? near6.map(function (g) { return fx(g); }).join("")
+      + (rest7.length > 1 ? '<div class="fx fxell">⋯ 中间隔 ' + (rest7.length - 1) + " 个（↑iv/↓iv 分组里有）</div>" : "")
+      + (farG ? fx(farG, 1) : "") : '<div class="fx"><span class="lvTxt">无未补缺口</span></div>') + "</div>";
 
     const evs = R.ev || [];
     const k = evs.filter(function (e) { return e.ft; }).length;
