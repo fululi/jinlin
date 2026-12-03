@@ -992,7 +992,7 @@ function aggKlJL(kl, keyOf) {
   });
   return out;
 }
-var PERIODS = [["TS", "分时"], ["1", "1"], ["5", "5"], ["15", "15"], ["30", "30"], ["60", "60分钟"], ["120", "120分钟"], ["101", "日"], ["102", "周"], ["103", "月"], ["Q", "季"], ["Y", "年"]];
+var PERIODS = [["TS", "分时"], ["1", "1"], ["5", "5"], ["15", "15"], ["30", "30"], ["60", "60分钟"], ["120", "120分钟"], ["101", "日"], ["5D", "五日"], ["102", "周"], ["103", "月"], ["Q", "季"], ["Y", "年"]];
 var TOOLS = [["trend", "趋势线", 2], ["hline", "水平线", 1], ["ray", "射线", 2], ["rect", "矩形", 2], ["fib", "斐波那契", 2], ["pct", "测幅%", 2], ["tri", "三角形", 3], ["hs", "头肩", 7], ["xabcd", "蝴蝶XABCD", 5], ["abcd", "ABCD三角", 4], ["freedraw", "画笔", 2], ["poly", "折线", 999], ["lrchan", "画回归", 2], ["buy", "买点线", 1], ["priceline", "价线", 0]];
 var TICON = { trend: "╱", hline: "─", ray: "↗", rect: "▭", fib: "φ", pct: "⇅", tri: "△", hs: "肩", xabcd: "✕", abcd: "ABCD", freedraw: "✎", poly: "⦚", lrchan: "∥", buy: "Ⓑ", priceline: "¥" };
 var DCOLORS = ["#ffd21f", "#ff5459", "#1fdc93", "#2f9dff", "#f2f5f3", "#b48ee8", "#ff9a5c", "#3ddc97"];
@@ -1957,23 +1957,47 @@ function renderOneDrawing(ctx, v, im, dg, sel) {
     ksHaloTextJL(ctx, rC.toFixed(3), pts[3].x + 5, pts[3].y + 10, RAT);
     ksHaloTextJL(ctx, rD1.toFixed(3) + " | XA:" + rD2.toFixed(3), pts[4].x + 5, pts[4].y + 10, RAT);
   }
-  /* 12-03 用户: ABCD三角 — 4点，连线A→B→C→D，辅助虚线A→C和B→D，字母标注在各点 */
+  /* 12-04 用户: 仅把「ABCD三角」换成 ZP 作战屏 jl-zppat 的三角形态(ABCD)；XABCD蝴蝶、图标、其它工具不动。
+     下方 drawTri 计算逐式搬自 ZP drawTri：A-C / B-D 延伸，交点在最右则收束，否则延伸到最右；红色填充+灰色A/B/C/D标签。 */
   else if (t === "abcd") {
-    var abcCol = OC || "#b2b5be";
-    ctx.strokeStyle = abcCol; ctx.lineWidth = sel ? 1.6 : 1.3; ctx.setLineDash([]);
+    var abcCol = sel ? "#ffd66e" : (OC || "#b2b5be"), A = pts[0], B = pts[1], C = pts[2], D = pts[3];
+    if (pts.length >= 4) {
+      var ux = C.x - A.x, uy = C.y - A.y, vx = D.x - B.x, vy = D.y - B.y, det = ux * vy - uy * vx;
+      var xm = Math.max(A.x, B.x, C.x, D.x), ap = null, e1, e2, Lp = null;
+      if (Math.abs(det) > 1e-6) { var tj = ((B.x - A.x) * vy - (B.y - A.y) * vx) / det; ap = { x: A.x + tj * ux, y: A.y + tj * uy }; }
+      if (ap && ap.x > xm + 1) { e1 = e2 = ap; }
+      else {
+        e1 = Math.abs(ux) > 1e-6 ? { x: xm, y: A.y + uy / ux * (xm - A.x) } : null;
+        e2 = Math.abs(vx) > 1e-6 ? { x: xm, y: B.y + vy / vx * (xm - B.x) } : null;
+      }
+      if (Math.abs(vx) > 1e-6) Lp = { x: A.x, y: B.y + vy / vx * (A.x - B.x) };
+      if (e1 && e2 && Lp) {
+        var abcFill = e1 === e2 ? [A, e1, Lp] : [A, e1, e2, Lp];
+        ctx.beginPath(); ctx.moveTo(abcFill[0].x, abcFill[0].y); for (var af = 1; af < abcFill.length; af++) ctx.lineTo(abcFill[af].x, abcFill[af].y); ctx.closePath();
+        ctx.fillStyle = "rgba(242,54,69,.14)"; ctx.fill();
+        ctx.save(); ctx.strokeStyle = abcCol; ctx.lineWidth = 1.4; ctx.setLineDash([1, 3.2]); ctx.globalAlpha = .9;
+        drawSeg(ctx, A, e1); drawSeg(ctx, Lp, e2); drawSeg(ctx, A, Lp); ctx.restore();
+      }
+    }
+    ctx.strokeStyle = abcCol; ctx.lineWidth = sel ? 1.8 : 1.5; ctx.setLineDash([]);
     for (var ai = 0; ai < pts.length - 1; ai++) drawSeg(ctx, pts[ai], pts[ai + 1]);
-    if (pts.length >= 3) { ctx.setLineDash([3, 4]); ctx.lineWidth = 1; drawSeg(ctx, pts[0], pts[2]); }
-    if (pts.length >= 4) { drawSeg(ctx, pts[1], pts[3]); }
-    ctx.setLineDash([]); ctx.lineWidth = 1;
-    var ABCD = ["A", "B", "C", "D"], abcP = dg.pts;
+    var ABCD = ["A", "B", "C", "D"];
+    ctx.font = "500 7px -apple-system, 'PingFang SC', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (var ai2 = 0; ai2 < pts.length; ai2++) {
-      ctx.fillStyle = sel ? "#ffd66e" : "#ffffff";
-      ctx.beginPath(); ctx.arc(pts[ai2].x, pts[ai2].y, 3, 0, 7); ctx.fill();
-      ksHaloTextJL(ctx, ABCD[ai2] + (abcP[ai2] && abcP[ai2].p != null ? " " + fwp(abcP[ai2].p) : ""), pts[ai2].x + 5, pts[ai2].y - 7, sel ? "#ffd66e" : "#ffffff");
+      var prev = ai2 > 0 ? pts[ai2 - 1].y : null, next = ai2 < pts.length - 1 ? pts[ai2 + 1].y : null, up = prev != null && next != null ? pts[ai2].y <= Math.min(prev, next) : prev != null ? pts[ai2].y < prev : next != null ? pts[ai2].y < next : true;
+      var tx = pts[ai2].x, ty = pts[ai2].y + (up ? -11 : 11), tw = Math.max(12, ctx.measureText(ABCD[ai2]).width + 6), th = 11;
+      tx = Math.max(v.padL + tw / 2, Math.min(v.w - v.padR - tw / 2, tx)); ty = Math.max(v.pTop + th / 2, Math.min(v.pTop + v.priceH - th / 2, ty));
+      ctx.fillStyle = "rgba(120,123,134,.85)"; ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(tx - tw / 2, ty - th / 2, tw, th, 2.5); else ctx.rect(tx - tw / 2, ty - th / 2, tw, th); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(ABCD[ai2], tx, ty + .2);
+    }
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    if (sel) for (var ah2 = 0; ah2 < pts.length; ah2++) {
+      ctx.fillStyle = "#0a0e13"; ctx.strokeStyle = abcCol; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(pts[ah2].x, pts[ah2].y, 3.6, 0, 7); ctx.fill(); ctx.stroke();
     }
   }
   // 选中态：画锚点手柄（可拖拽微调）
-  if (sel && pts.length) {
+  if (sel && pts.length && t !== "abcd") {
     for (var hd = 0; hd < pts.length; hd++) {
       ctx.fillStyle = "#ffffff";
       ctx.beginPath(); ctx.arc(pts[hd].x, pts[hd].y, 4, 0, 7); ctx.fill();
@@ -3313,11 +3337,9 @@ function hitTest(pt, soft) { // soft=true 时锁定对象也可命中(点选弹�
         distSeg(pt.x, pt.y, pts[2], pts[3]), distSeg(pt.x, pt.y, pts[3], pts[4]),
         distSeg(pt.x, pt.y, pts[0], pts[2]), distSeg(pt.x, pt.y, pts[1], pts[3]), distSeg(pt.x, pt.y, pts[2], pts[4]));
     }
-    /* 12-03 ABCD三角 hit检测: A→B→C→D连线 + A→C和B→D辅助虚线 */
+    /* 12-04 与 ZP 三角一致：只命中 A→B→C→D 主线；延伸虚线只作形态辅助 */
     else if (t === "abcd") {
       for (var ah = 0; ah < pts.length - 1; ah++) d = Math.min(d, distSeg(pt.x, pt.y, pts[ah], pts[ah + 1]));
-      if (pts.length >= 3) d = Math.min(d, distSeg(pt.x, pt.y, pts[0], pts[2]));
-      if (pts.length >= 4) d = Math.min(d, distSeg(pt.x, pt.y, pts[1], pts[3]));
     }
     if (d < bestD) { bestD = d; best = idx; }
   }
