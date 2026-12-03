@@ -8505,7 +8505,7 @@ setRange = function (lo, hi) {
     box.addEventListener('click', function (ev) {
       ev.stopPropagation();
       var b = ev.target.closest ? ev.target.closest('button') : null; if (!b) return;
-      if (b.classList.contains('zp-hl2')) { try { localStorage.setItem('zp_hl2_v1', localStorage.getItem('zp_hl2_v1') === '0' ? '1' : '0'); } catch (e) { } }   /* 11-25c 新高低点开关 */
+      if (b.classList.contains('zp-hl2')) { try { localStorage.setItem('zp_ob_v1', localStorage.getItem('zp_ob_v1') === '0' ? '1' : '0'); } catch (e) { } }   /* 12-03 用户: OB按钮切 zp_ob_v1，不再切高低点开关 */
       else if (b.classList.contains('zp-hl')) { try { localStorage.setItem('zp_hl_v1', localStorage.getItem('zp_hl_v1') === '0' ? '1' : '0'); } catch (e) { } }
       else if (b.classList.contains('zp-fib')) { try { localStorage.setItem('zp_fib_v1', localStorage.getItem('zp_fib_v1') === '0' ? '1' : '0'); } catch (e) { } }   /* 11-23d FIB 开关 */
       else if (b.classList.contains('zp-pat')) { try { localStorage.setItem('zp_pat_hist_v1', localStorage.getItem('zp_pat_hist_v1') === '0' ? '1' : '0'); } catch (e) { } }
