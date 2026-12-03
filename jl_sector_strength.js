@@ -787,10 +787,12 @@
       arr.forEach(function (r) { if (!r || !r.f14) return; codes[String(r.f14)] = String(r.f12); m[String(r.f14)] = { p: +r.f3, f: +r.f62, fr: +r.f184, a: +r.f6, c: String(r.f12), hi: +r.f15, lo: +r.f16, pc0: +r.f18, nu: +r.f104 || 0, nd: +r.f105 || 0, nf: +r.f106 || 0, ld: r.f128 && r.f128 !== "-" ? String(r.f128) : "" }; });
       return arr;
     };
+    var again = function (ms) { clearTimeout(S.bkqTm); S.bkqTm = setTimeout(function () { S.bkqTm = 0; if (!document.hidden) ensureBkq(); }, ms); };   /* 12-03 准3分钟: 成功181秒后准点再取, 失败30秒再试 */
     S.bkqP = share("allIn").then(function (d) { eat(d); return share("allOut"); }).then(function (d) { eat(d); }).then(function () {
       S.bkqP = null;
+      again(Object.keys(m).length > 50 ? 181e3 : 30e3);
       if (Object.keys(m).length > 50) { S.bkq = { t: Date.now(), m: m }; fundTopRec(); fundSnapSave(); fundDaySave(); bkStrongCheck(); outTrack(); fundCheck(); paint(); } /* 11-12: 先判强势/急拉, 再判资金——出逃提醒最后弹、在最上面 */
-    }, function () { S.bkqP = null; });
+    }, function () { S.bkqP = null; again(30e3); });
   }
   /* jl-fsnap(1104): 用户: 别让电脑每天跑数据——App开着时把每3分钟的板块资金顺手存手机里(零新增请求), 复盘台账⑨里一键导出, 以后拿来回测
      IDB jinlin_secfund/s, 主键 k=日期|HH:MM; 东财板块 b:{名:[涨幅,主力净额(万元),净占比]} + 我们自己的板块强度 o:{名:[平均涨幅,上涨率,只数]}; 只存交易时段, 保留40个交易日 */
@@ -1949,6 +1951,13 @@
     var sgL = (S.surges || []).slice().sort(function (x, y) { return (y.t2 || y.t) - (x.t2 || x.t); }), sg0 = sgL[0];
     var sgHot = !!(sg0 && S.live && Date.now() - (sg0.t2 || sg0.t) < 40 * 60e3);
     if (sg0 && S.live) sub = (sg0.kind === "strong" ? "🔥" + sg0.sec + " 强势 " : sg0.kind === "fund" ? "💰" + sg0.sec + " 资金先进 " : sg0.kind === "out" ? "⚠" + sg0.sec + " " + OUTN[outTierOf(sg0)] + " " : "⚡" + sg0.sec + " 急拉 ") + hhmm(sg0.t2 || sg0.t) + (sgL.length > 1 ? " 等" + sgL.length + "个" : ""); /* 11-12: 有提醒时手柄只显示提醒(不再拼"最强"尾巴, 两条拼一起必截断成省略号) */
+    try {   /* 12-03 断流说一声: 交易时段板块资金超过400秒没更新 */
+      var _d = new Date(), _wd = _d.getDay(), _hm = _d.getHours() * 100 + _d.getMinutes(), _qt = S.bkq && S.bkq.t;
+      if (_wd >= 1 && _wd <= 5 && _hm >= 920 && _hm <= 1505 && !(_hm > 1130 && _hm < 1300) && (!_qt || Date.now() - _qt > 400e3)) {
+        var _lim = window.jlReq && window.jlReq.isOpen && (window.jlReq.isOpen("push2.eastmoney.com") || window.jlReq.isOpen("push2his.eastmoney.com"));
+        sub += " · ⚠ 资金" + (_qt ? "停在 " + new Date(_qt).toTimeString().slice(0, 5) : "还没取到") + (_lim ? "(东财限流)" : "");
+      }
+    } catch (eLim) { }
     var oldHandle = document.getElementById("jlsectHandle");
     if (!S.open && oldHandle) {
       var oldSummary = oldHandle.querySelector("small");

@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<!doctype html><html><head><meta charset="utf-8"><!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=4" data-src="zt"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>做T面板</title>
 <script>
 /* 11-23 桥模式引导: ?emb=1 或已在iframe → html加ztEmb类(整页透明+点击只留给球/窗; 主机页其余区域零遮挡) */
@@ -1504,7 +1504,6 @@ function drawBand(){
   LIST.concat(TRIR).concat(W5P).concat(MRP).concat(TSBP).concat(SWL).forEach(x=>addTo(map,x));
   /* 11-23p 用户「五日卡的实时要在他的页面显示」: 盘中另合一份实时的，给五日卡清单/共振线用；价位带/成绩仍用开盘前 */
   const mapL={}; if(SESS) BAND.list.concat(BAND.triRows||[]).concat(W5P).concat(MRP).concat(TSBP).concat(BAND.sw||[]).forEach(x=>addTo(mapL,x));
-  const roleOf=k=>/卖|压力|反弹|上沿|清仓|S\d|①减|②减|最高|起点|高点/.test(k)?'卖':(/接|低点|终点|下沿|买回|B\d|再接|接回|最低|0点/.test(k)?'接':'');   /* 11-23s 目标/量幅 有涨有跌，不在这里定，按现价上下分 */
   const all0=Object.values(map); const all=all0.filter(m=>m.t>=2||m.force);   // 来源合计≥2；波段价强制上榜
   const A=all.filter(m=>!m.done).sort((a,b)=>b.t-a.t||a.p-b.p);   // 没发生：×N多的在前，同×N价低的在前（11-23 口径）
   const Bn=all.filter(m=>m.done).sort((a,b)=>b.t-a.t||a.p-b.p);                            // 已发生：沉底
@@ -1771,7 +1770,7 @@ all();
 /* 1撤灰线(已发生不挂图,标签保留) 2右缘只留结构标 3复盘自动记录(价×来源×时间,持久) 4共振各归各卡(W5视图画线+全卡行价命中高亮) 5BOLL三轨(15分BOLL20±2σ实算) 6窗宽三档 7日共振实时(jl_reso_near_v1) 8日波段实时钩子(jl_wave_near_v1) */
 (function(){
 'use strict';
-var $w=function(s){return document.querySelector(s)}, $$w=function(s){return [].slice.call(document.querySelectorAll(s))};
+var $w=function(s){return document.querySelector(s)};
 var f2=function(x){return (Math.round(parseFloat(x)*100)/100).toFixed(2)};
 
 /* 1 撤灰线 */
@@ -1812,7 +1811,7 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 /* ================= 11-23 v4: 真行情+搜索+苹果式缩放+配色 ================= */
 (function(){
 'use strict';
-var $w=function(s){return document.querySelector(s)}, $$w=function(s){return [].slice.call(document.querySelectorAll(s))};
+var $w=function(s){return document.querySelector(s)};
 var f2=function(x){return (Math.round(parseFloat(x)*100)/100).toFixed(2)};
 function curCode(){ try{ var el=document.getElementById('code'); if(el&&el.value&&el.value!=='__add') return el.value; }catch(e){}
   try{ if(typeof st!=='undefined'&&st&&st.code) return st.code }catch(e){} return null; }

@@ -1,4 +1,4 @@
-/* jl_ledger.js v5 (2026-11-13; 11-19 顺带存每分钟价(时间线复盘用, ff库里 id=px|代码|日期, 不升库版本); 11-17 成绩去重/方向纠错/导出每分钟资金; 11-18 导出提醒CSV) —— 信号台账: 作战屏每弹一次提醒自动记 时间·价格·信号, 之后按当天1分钟价补「30分内先走0.8%算对 / 30分后 / 收盘」.
+/* jl_ledger.js v6 (12-03 成绩页导出东财请求统计; 2026-11-13; 11-19 顺带存每分钟价(时间线复盘用, ff库里 id=px|代码|日期, 不升库版本); 11-17 成绩去重/方向纠错/导出每分钟资金; 11-18 导出提醒CSV) —— 信号台账: 作战屏每弹一次提醒自动记 时间·价格·信号, 之后按当天1分钟价补「30分内先走0.8%算对 / 30分后 / 收盘」.
    另存每天1分钟主力净额(东财 f52 当日累计), 攒样本测资金掉头.
    存 IndexedDB(库 jl_ledger_v1, 和 localStorage 分开, 不会挤爆首页缓存); 台账留 400 天、资金留 160 天, 超了自动删最旧.
    只记录, 不碰买卖算法和提醒本身. 作战屏(jl_zp_war.html)写, 复盘页(jl_amp_review.html)「台账」页签读. */
@@ -150,7 +150,9 @@
       if (tab === "s") h += '<button type="button" data-ldff style="margin-top:8px;width:100%;min-height:36px;border:1px solid #ffffff26;border-radius:9px;background:transparent;color:#fff;font-size:11.5px">导出每分钟主力资金（CSV）</button>';
       /* 11-18 用户「汇总的提醒没有导出」→ 加「导出提醒(CSV)」: 台账全部天(时间/票/信号/价/30分后/收盘) + 浮球「今日提醒」全部类别(含振幅/共振/资金等不进台账的) */
       if (tab === "s") h += '<button type="button" data-ldsg style="margin-top:6px;width:100%;min-height:36px;border:1px solid #ffffff26;border-radius:9px;background:transparent;color:#fff;font-size:11.5px">导出提醒（CSV）</button>';
+      if (tab === "s") h += '<button type="button" data-ldrq style="margin-top:6px;width:100%;min-height:36px;border:1px solid #ffffff26;border-radius:9px;background:transparent;color:#fff;font-size:11.5px">导出东财请求统计（CSV）</button>';   /* 12-03 */
       el.innerHTML = h + "</div>";
+      var bq = el.querySelector("[data-ldrq]"); if (bq) bq.onclick = exportReq;
       var bf = el.querySelector("[data-ldff]"); if (bf) bf.onclick = exportFF;
       var bs = el.querySelector("[data-ldsg]"); if (bs) bs.onclick = exportSig;
       Array.prototype.forEach.call(el.querySelectorAll("[data-ldt]"), function (b) { b.onclick = function () { render(el, code, b.getAttribute("data-ldt")); }; });
@@ -167,6 +169,15 @@
       a.download = "金粼_每分钟主力资金_" + A.length + "票日_" + new Date().toLocaleDateString("sv-SE").replace(/-/g, "") + ".csv";
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     }).catch(function () { alert("读不到本机台账(IndexedDB)"); });
+  }
+  function exportReq() {   /* 12-03: jl_req_day_v1 → CSV. ok成功 err失败 fast熔断时本机直接判失败(没发出去) alt换备用口 drop排队时调用方已放弃 hi子页面发的 n_zp作战屏 n_ks K线表 n_zt做T面板 */
+    var D = {}; try { D = JSON.parse(localStorage.getItem("jl_req_day_v1") || "{}") || {}; } catch (e) { }
+    var C = ["ok", "err", "fast", "alt", "drop", "hi", "n_zp", "n_ks", "n_zt"], L = ["\ufeffdate,host," + C.join(",")];
+    Object.keys(D).sort().forEach(function (d) { Object.keys(D[d] || {}).sort().forEach(function (h) { var x = D[d][h] || {}; L.push([d, h].concat(C.map(function (k) { return x[k] || 0; })).join(",")); }); });
+    if (L.length < 2) { alert("还没有请求统计(要从首页打开、开着一会才有)"); return; }
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([L.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = "金粼_东财请求统计_" + new Date().toLocaleDateString("sv-SE").replace(/-/g, "") + ".csv";
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
   function exportSig() {   /* 11-18 */
     var q = function (v) { v = v == null ? "" : String(v); return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
