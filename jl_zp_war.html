@@ -3,6 +3,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=4" data-src="zp"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>做T作战屏</title>
 <style>
@@ -833,7 +834,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=5"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '多空', 'DK', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=5"></script>
+<script src="jl_tri.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '多空', 'DK', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=5"></script>
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -1313,8 +1314,7 @@ function staticsLiveJL() {
       if (g.hi < cur && (!zd || g.hi > zd.hi)) zd = g;
     });
   }
-  if (window.zpPerOf && zpPerOf() > 0 && localStorage.getItem('zp_vi_local') === '1') { zu = null; zd = null; }   /* jl-zpliq: K线模式 IV 改用本地蜡烛现算(jl-zpper 模块画黄/蓝), 不画线上五级扫描的红绿带 */
-  /* 11-13晚 用户「iv 说过多次」: 同持仓卡(index.html jl-1206) —— 方向按缺口类型不按现价: 向上跳空(要跌回补)=青↓, 向下跳空(要涨回补)=黄↑; 已补的不画 */
+   /* jl-zpliq: K线模式 IV 改用本地蜡烛现算(jl-zpper 模块画黄/蓝), 不画线上五级扫描的红绿带 */  /* 11-13晚 用户「iv 说过多次」: 同持仓卡(index.html jl-1206) —— 方向按缺口类型不按现价: 向上跳空(要跌回补)=青↓, 向下跳空(要涨回补)=黄↑; 已补的不画 */
   var ivC = function (dn) { if (document.documentElement.classList.contains('zpLight')) return dn ? '#0097a7' : '#b07d00'; return dn ? '#00f0ff' : '#ffe600'; };   /* 11-26w2 白底: 亮青/亮黄缺口带在白底几乎看不见 → 深青/深金 */
   if (zu) band(zu.lo, zu.hi, ivC(!!zu.bull), .05, zu.bull ? zu.lo : zu.hi, ivT(zu, !zu.bull), zu.t0);
   if (zd) band(zd.lo, zd.hi, ivC(!!zd.bull), .05, zd.bull ? zd.lo : zd.hi, ivT(zd, !zd.bull), zd.t0);
@@ -1399,19 +1399,7 @@ function setRange(lo, hi) {
 }
 function renderMarkers() {
   var g = $('mk'); while (g.firstChild) g.removeChild(g.firstChild);
-  MK.forEach(function (m) {
-        if (localStorage.getItem('jl_zp_arrow_v1') !== '1') return;   /* 11-05 用户: 金色买卖三角+卖/买小字去掉(默认关, 设 '1' 恢复) */   /* 11-04 用户: 引擎真实 B/S 三角默认显示(设 '0' 才关) */
-
-    if (MODE === 'replay' && m.i > I) return;
-    var x = MODE === 'live' && m.hm && xOfHmJL(m.hm === '0925' ? '0930' : m.hm) != null ? xOfHmJL(m.hm === '0925' ? '0930' : m.hm) : X(m.i), y = Y(m.px);
-    if (m.t === 'dot') { g.appendChild(el('circle', { cx: x, cy: y, r: 2.8, fill: 'var(--amber)' })); g.appendChild(tx(x - 4, y - 6, m.lb, 'var(--amber)', 10, 'end', 600)); return; }
-    /* 11-04 用户: 引擎真实成交标记太大、绿三角和绿蜡烛分不清、别压线、不要数字、底透明 → 小金色三角(卖▼在价上 买▲在价下) + 旁边一个小"卖/买"字, 无底色 */
-    var sell = m.t === 'sell', early = m.i < 8, GD = '#ffc93c';
-    var ty = sell ? y - 4 : y + 4;
-    g.appendChild(el('path', { d: sell ? 'M' + (x - 3) + ' ' + (ty - 4) + ' l6 0 l-3 4 z' : 'M' + (x - 3) + ' ' + (ty + 4) + ' l6 0 l-3 -4 z', fill: GD, stroke: 'rgba(5,10,16,.9)', 'stroke-width': .6 }));
-    var lx0 = early ? x + 4 : x - 4, ly0 = Math.max(PY0 + 7, Math.min(PY0 + PH - 1, sell ? ty - 5 : ty + 10));
-    g.appendChild(tx(lx0, ly0, sell ? '卖' : '买', GD, 7.5, early ? 'start' : 'end', 600));
-  });
+  /* 12-03 删死代码: 引擎金色买卖三角(11-05 用户去掉, 开关没人写过 → 永远不画) */
   /* jl-zp4: 引擎当前要盯的价画在图上——已卖: 卖出价+反弹线(跟着卖出后低点下移); 没卖: 卖目标 */
   var labs9 = (INJL ? SLAB.slice() : []);
   if (labs9.length) labColJL(g, labs9);   /* 11-17 旧引擎删: 右侧价签一列(缺口/IV/昨收/日高低/日级) */
@@ -1502,7 +1490,7 @@ function renderLine() {
     if (!pts.length) { $('pline').setAttribute('points', ''); if (!LIVE.auc) return; }
     $('pline').setAttribute('points', pts.join(' '));
     try { /* jl-hl2: 走势线高低点——高=峰顶红圈, 低=谷底红短横, 旁标价格+相对昨收% */
-      var SW = [], FL = [], dirH = 0, ext = null, thr = thrOfJL(), pcv = LIVE.pc || 0, perJL = perNowJL(), SP = LIVE.pts;
+      var SW = [], dirH = 0, ext = null, thr = thrOfJL(), pcv = LIVE.pc || 0, perJL = perNowJL(), SP = LIVE.pts;
       /* jl-perthr (11-04): 1/5/15分页按本周期今天的蜡烛算: 高=影线顶/低=影线底, 收盘跌破 高×(1-阈值) 才确认卖点, 收盘站上 低×(1+阈值) 才确认买点; 分时页照旧用分时收盘价 */
       var KJL = perJL && window.zpPerAll ? window.zpPerAll() : null;
       if (KJL) {
@@ -1529,8 +1517,8 @@ function renderLine() {
       LIVE.pts.forEach(function (q, ix) {
         if (!(q.p > 0)) return;
         if (!ext) { ext = { ix: ix, p: q.p }; return; }
-       if (dirH >= 0 && q.p > ext.p) { if (dirH === 1 && ix - ext.ix >= 3) FL.push({ ix: ext.ix, p: ext.p, h: 1 }); ext = { ix: ix, p: q.p }; dirH = 1; }
-else if (dirH <= 0 && q.p < ext.p) { if (dirH === -1 && ix - ext.ix >= 3) FL.push({ ix: ext.ix, p: ext.p, h: 0 }); ext = { ix: ix, p: q.p }; dirH = -1; }
+       if (dirH >= 0 && q.p > ext.p) { ext = { ix: ix, p: q.p }; dirH = 1; }
+else if (dirH <= 0 && q.p < ext.p) { ext = { ix: ix, p: q.p }; dirH = -1; }
 
         else if (dirH === 1 && q.p < ext.p * (1 - thr)) { SW.push({ ix: ext.ix, p: ext.p, h: 1 }); ext = { ix: ix, p: q.p }; dirH = -1; }
         else if (dirH === -1 && q.p > ext.p * (1 + thr)) { SW.push({ ix: ext.ix, p: ext.p, h: 0 }); ext = { ix: ix, p: q.p }; dirH = 1; }
@@ -1581,16 +1569,7 @@ else if (dirH <= 0 && q.p < ext.p) { if (dirH === -1 && ix - ext.ix >= 3) FL.pus
         }
       } catch (eLt) { }
       /* jl-hl3: 实时候选极值，独立于正式确认标记 */
-FL.forEach(function (f) {  if (localStorage.getItem('jl_zp_x_v1') !== '1') return;
-
-  var fq = SP[f.ix], fx = fq ? xSPJL(fq) : null;
-  if (fx == null || f.p < YLO || f.p > YHI) return;
-  var fy = Y(f.p) + (f.h ? -5 : 4);
-  gh.appendChild(el('circle', { cx: fx, cy: fy, r: f.h ? 5 : 4, fill: 'none', stroke: '#ff8585', 'stroke-width': 1, 'stroke-dasharray': '2 2', opacity: 0.25 }));
-  var xt = tx(fx, fy + 3, '×', '#ff8585', 9, 'middle', 700);
-  xt.setAttribute('opacity', 0.5);
-  gh.appendChild(xt);
-});
+/* 12-03 删死代码: 假高低点×虚圈(开关没人写过 → 永远不画) + 只给它用的假点收集数组 */
 
 /* 11-06c 用户定案: 分时页 + 1分蜡烛页; iv/形态/浪/画线一概不动
    ①高低点标签 = 一个两行字(上「▲3.2%/879」橙=涨 / 「▼2.1%/549」青=跌, 不写+号; 下=价), 细体。这段幅度 = 从上一个同类点以来的反向极值量起(第一个从昨收量起);
@@ -4549,36 +4528,8 @@ function engCardJL() {
     '';
 }
 /* 价位尺: 从高到低一条竖轨, 现价一行高亮; 同价合并; 区间(IV区/台账缺口)写成 下沿–上沿 */
-function ladderCardJL(cur) { /* jl-hl8: 价位尺=三轮(分时已确认高点卖→后面低点买), 时间亮白小字, 差价/金额按填的每轮股数算(含费), 末尾合计+做T对比 */
-  /* 11-09 用户: 价位尺·事后参考(R1/R2/R3) 下线, 整块不显示 */
-  if (window.ZP_LAD_OFF !== false) { var l0 = $('lad'); if (l0) { l0.innerHTML = ''; l0.style.display = 'none'; } return; }
-  if (!liveToday() && !RPL) { $('lad').innerHTML = ''; return; }   /* 11-06 用户: 休市字样删 */
-  var SW = window.__SWJL || [], h = '', n = 0, tot = 0, fl = null, sh = LIVE.sh || 0, sg = function (v) { return (v >= 0 ? '+' : '') + v.toFixed(0); };
-  var tm = function (hm) { hm = String(hm).padStart(4, '0'); return '<i class="tm">' + hm.slice(0, 2) + ':' + hm.slice(2) + '</i>'; };
-  for (var i = 0; i < SW.length && n < 3; i++) {
-    if (!SW[i].h) continue;
-    var S = SW[i], B = SW[i + 1] && !SW[i + 1].h ? SW[i + 1] : null; n++;
-    if (B) {
-      var net = (S.p - B.p) * sh - fee(S.p * sh, true) - fee(B.p * sh, false); tot += net;
-      h += '<div class="pr3"><span class="tg">' + '①②③④⑤'.charAt(n - 1) + '</span><span class="s">卖 ' + S.p.toFixed(2) + tm(S.hm) + '</span><span class="ar">→</span><span class="b">买 ' + B.p.toFixed(2) + tm(B.hm) + '</span><span class="df">差 ' + (S.p - B.p).toFixed(2) + ' ' + ((S.p - B.p) / S.p * 100).toFixed(1) + '%</span><em class="' + (net < 0 ? 'dn' : '') + '">' + sg(net) + '</em></div>';
-    } else {
-      fl = cur > 0 ? (S.p - cur) * sh - fee(S.p * sh, true) - fee(cur * sh, false) : 0;
-      h += '<div class="pr3"><span class="tg">' + '①②③④⑤'.charAt(n - 1) + '</span><span class="s">卖 ' + S.p.toFixed(2) + tm(S.hm) + '</span><span class="ar">→</span><span class="w">等低点 · 现价 ' + (cur > 0 ? cur.toFixed(2) : '—') + '</span><em class="' + (fl < 0 ? 'dn' : '') + '">浮' + sg(fl) + '</em></div>';
-    }
-  }
-  for (var k = n; k < 3; k++) h += '<div class="pr3"><span class="tg">' + '①②③④⑤'.charAt(k) + '</span><span class="w">还没出现确认的高点</span></div>';
-  var tt = tot + (fl || 0), q0 = STK.qty || 0, hold = LIVE.pc > 0 && cur > 0 ? (cur - LIVE.pc) * q0 : 0;
-  h += '<div class="pr3 sum"><span class="tg">合计</span><span>每轮 ' + sh + ' 股 · 含手续费</span><em class="' + (tt < 0 ? 'dn' : '') + '">' + sg(tt) + '</em></div>';
-  h += '<div class="pr3 sum cmp"><span class="tg">对比</span><span>不做T <b class="' + (hold < 0 ? 'dn' : 'up') + '">' + sg(hold) + '</b> · 做T <b class="' + (hold + tt < 0 ? 'dn' : 'up') + '">' + sg(hold + tt) + '</b></span><em class="' + (tt < 0 ? 'dn' : '') + '">' + sg(tt) + '</em></div>';
-  try {
-    var Z = zonesForLive(null, null), best = null;
-    if (Z && Z.grp && cur > 0) Z.grp.forEach(function (g) { var d = g.lo > cur ? g.lo - cur : g.hi < cur ? cur - g.hi : 0; if (d > 0 && (!best || d < best.d)) best = { g: g, d: d }; });
-    if (best) { var g = best.g, up = g.lo > cur; h += '<div class="pr3 iv"><span class="tg">IV</span><span>' + '<b style="color:' + (up ? '#ffe600' : '#00f0ff') + '">' + (up ? '↑' : '↓') + ' iv</b> ' + g.lo.toFixed(2) + '–' + g.hi.toFixed(2) + '</span><em>' + pf(up ? g.lo : g.hi, cur) + '</em></div>'; }
-  } catch (er) { }
-  $('lad').innerHTML = '<div class="pr-h">价位尺 · 事后参考<span>' + n + '轮 ' + sg(tt) + ' ' + (document.body.classList.contains('ladOpen') ? '▴' : '▾') + '</span></div>' + h;
-  var lb = $('lad'); if (!lb.__f) { lb.__f = 1; try { if (localStorage.getItem('zp_ladopen_v1') === '1') document.body.classList.add('ladOpen'); } catch (e) { }
-    lb.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.pr-h')) return; var o = document.body.classList.toggle('ladOpen'); try { localStorage.setItem('zp_ladopen_v1', o ? '1' : '0'); } catch (_) { } var sp = lb.querySelector('.pr-h span'); if (sp) sp.textContent = sp.textContent.replace(/[▾▴]$/, o ? '▴' : '▾'); }); }
-  /* 右上角 轮次/今日T 只认引擎实际成交(renderHead), 价位尺不再覆盖 */
+function ladderCardJL(cur) {   /* 11-09 用户: 价位尺·事后参考(R1/R2/R3) 下线; 12-03 删死代码 */
+  var l0 = $('lad'); if (l0) { l0.innerHTML = ''; l0.style.display = 'none'; }
 }
 
 /* jl-zp3: 实盘"IV缺口区"读实时五级扫描(zonesForLive), 不再用写死的示例带 */
@@ -8283,21 +8234,6 @@ setRange = function (lo, hi) {
 };
 
   /* ── IV(VI) 实体缺口: K线表 ictCalc 同式。看涨=后开>前收且后低≤前高; 后续影线逐步吃掉, 碰到前收才消; 看跌对称; <现价0.05%不算 ── */
-  function viOf(K) {
-    var n = K.length, out = []; if (n < 2) return out;
-    var viMin = K[n - 1].c * 0.0005, i, j;
-    for (i = 1; i < n; i++) {
-      var pc = K[i - 1].c, no = K[i].o;
-      if (no - pc > viMin && K[i].l <= K[i - 1].h) {
-        var lo = Math.min(no, K[i].l); for (j = i + 1; j < n; j++) if (K[j].l < lo) lo = K[j].l;
-        if (lo > pc) out.push({ i: i, top: Math.min(no, lo), bot: pc });
-      } else if (pc - no > viMin && K[i].h >= K[i - 1].l) {
-        var hi = Math.max(no, K[i].h); for (j = i + 1; j < n; j++) if (K[j].h > hi) hi = K[j].h;
-        if (hi < pc) out.push({ i: i, top: pc, bot: Math.max(no, hi) });
-      }
-    }
-    return out.slice(-100);
-  }
   /* ── 流动性: TradingView ICT Concepts [LuxAlgo] 的 Liquidity 段逐行移植 ──
      zigzag(aZZ, 50点): ph=ta.pivothigh(high,5,1) / pl=ta.pivotlow(low,5,1), 方向相同只更极端才替换;
      新ph时往回扫 zigzag 高点: 比 ph+ATR/2.5 还高就停, 落在 ph±ATR/2.5 内的计数, ≥3个(count>2)=Buyside liquidity:
@@ -8343,20 +8279,6 @@ setRange = function (lo, hi) {
   }
   window.zpTvLiq = tvLiq;
 
-  function paintVI(svg, K, before) {
-    if (localStorage.getItem('zp_vi_local') !== '1') return;   /* 11-05 用户: 蜡烛页IV要和持仓卡/分时页同一套(IV区+台账缺口), 不再画本地蜡烛现算的一大堆; 设 '1' 恢复 */
-    var cur = LIVE.last > 0 ? LIVE.last : K[K.length - 1].c, g = E('g', { id: 'zpVI', 'pointer-events': 'none' }), x1 = LX - 6;
-    viOf(K).forEach(function (z) {
-      var k = K[z.i]; if (k.cx > x1) return;
-      var up = (z.top + z.bot) / 2 >= cur, col = up ? '#ffd21f' : '#4fa3ff';   /* 黄=上方待补 蓝=下方待补 */
-      var yT = Y(Math.min(z.top, YHI)), yB = Y(Math.max(z.bot, YLO)); if (!(yB - yT > 0)) return;
-      var x0 = Math.max(PX0, k.cx - k.w / 2);
-      var wideV = (yB - yT) > 6;   /* 11-05 用户: 区间大=线更细+里面阴影(淡); 区间小=线稍实 */
-      g.appendChild(E('rect', { x: x0, y: yT, width: Math.max(1, x1 - x0), height: Math.max(1, yB - yT), fill: col, opacity: wideV ? .12 : .16 }));
-      [z.top, z.bot].forEach(function (p) { if (p > YHI || p < YLO) return; g.appendChild(E('line', { x1: x0, x2: x1, y1: Y(p), y2: Y(p), stroke: col, 'stroke-width': wideV ? .45 : .9, 'stroke-dasharray': wideV ? '4 3' : 'none', opacity: wideV ? .75 : .8 })); });
-    });
-    svg.insertBefore(g, before);
-  }
   function paintLiq(svg, K, xOf) {
     var Q = tvLiq(K), g = E('g', { id: 'zpLiq', 'pointer-events': 'none' }), R = LX - 6, slot = K.length > 1 ? Math.abs(xOf(K.length - 1) - xOf(K.length - 2)) || 1 : 1;
     var xi = function (i) { return i < K.length ? xOf(i) : xOf(K.length - 1) + (i - K.length + 1) * slot; };
@@ -8472,7 +8394,6 @@ setRange = function (lo, hi) {
         g.appendChild(E('rect', { x: (k.cx - k.w / 2).toFixed(2), y: Math.min(yo, yc).toFixed(2), width: k.w.toFixed(2), height: Math.max(.8, Math.abs(yc - yo)).toFixed(2), fill: col, stroke: col, 'stroke-width': thin ? .6 : .9 }));
       });
       svg.insertBefore(g, pl);
-      paintVI(svg, A, g);
       axisK(svg, A, F);
       if (liqOn) paintLiq(svg, A, function (i) { return A[i].cx; });
       paintOB(svg, A);   /* 12-03 用户: OB指标加到作战屏 */
