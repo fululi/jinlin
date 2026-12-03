@@ -644,7 +644,7 @@ function card5DdxAmounts(raw) {
        把屏上已有几套价位(梯子 S/B、日S1/日B1、首页共振、自动尺斐波、15/30分 BOLL)放一起, 相邻 ≤0.2% 连成一簇, 重合分=各来源权重相加(共振按它自己的 ×n);
        先卖: 从现价起, 每步在上一价 ±0.75×ATR 内、离上一价 ≥1.5%(第一步 ≥0.3%) 挑分最高的(同分取近), 分≥2 才出, 卖价逐步抬高; 先接 = 反过来, 接价逐步降低。最多 5 步 */
     let seqMode = localStorage.getItem("jl5d_seq_mode") === "b" ? "b" : "s", seqOpen = localStorage.getItem("jl5d_seq_open") !== "0", seqSig = "";
-    function seqLevels() {
+    function seqLevels(skipZt) {
       if (!S || !S.days.length) return null;
       const L = S.days[S.days.length - 1], P = L.pts.length ? L.pts[L.pts.length - 1].p : 0; if (!(P > 0)) return null;
       const now = new Date(), td = now.getFullYear() + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0"), done = L.date < td || now.getHours() * 100 + now.getMinutes() >= 1500;   /* 收完了 → 算明天(中心=收盘) */
@@ -656,6 +656,15 @@ function card5DdxAmounts(raw) {
       try { const J5 = window.JLReso, R = J5 && ((done && J5.next && J5.next(code)) || J5.compute(code)); ((R && R.allLevels) || []).forEach((z) => add(+z.p, "共振" + (z.n >= 2 ? "×" + z.n : ""), "振", z.n || 1)); } catch (e) { }
       const r = L._auto; if (r) { AR.forEach((q) => add(r.A.at(q), "斐波" + q, "A")); if (r.B) AB.forEach((q) => add(r.B.at(q), "小" + q, "B")); if (r.D) AD.forEach((q) => add(r.D.at(q), "↓" + q, "D")); }
       const bc = BC[S.code] || {}; [["m15", "15分"], ["m30", "30分"]].forEach((z) => { const b = bc[z[0]]; if (b) { add(b.up, z[1] + "上沿", z[0]); add(b.dn, z[1] + "下沿", z[0]); } });
+      /* 12-04 做T/五日图漏源修：只收做T面板独有的本段/大腿/日线/三角/波段；
+         五日尺、明日共振、梯子仍用本函数原有来源，不从不完全总表回收，避免同源重复计次。 */
+      if (!skipZt) {
+        try {
+          const fr = document.getElementById("zuotJL"), zw = fr && fr.contentWindow;
+          const zl = zw && typeof zw.__ztConfluenceSources === "function" ? zw.__ztConfluenceSources(code) : [];
+          (zl || []).forEach((z, i) => add(+z.p, z.lab || ((z.c || "做T") + " " + (z.k || i + 1)), "zt:" + (z.c || "其他"), z.w || 1));
+        } catch (e) { }
+      }
       lv.sort((a, b) => a.v - b.v);
       const Z = []; lv.forEach((l) => { const z = Z[Z.length - 1]; if (z && l.v <= z.last * 1.002 && l.v <= z.v0 * 1.005) { z.m.push(l); z.last = l.v; } else Z.push({ v0: l.v, last: l.v, m: [l] }); });
       const cl = Z.map((z) => { const ws = {}; z.m.forEach((m) => { ws[m.src] = Math.max(ws[m.src] || 0, m.w); }); return { v: z.m.reduce((a, b) => a + b.v, 0) / z.m.length, sc: Object.keys(ws).reduce((a, k) => a + ws[k], 0), lab: z.m.map((m) => m.t).join("·") }; });
@@ -706,6 +715,8 @@ function card5DdxAmounts(raw) {
         h += '<details class="sqn"><summary>口径与到价记录</summary>✓ = 今天分时收盘价到过这个价(卖≥/接≤)的时刻; ×几 = 几种算法落在同一价(0.2%内), 不是概率, 没回测; 斐波按当天高低画, 出新高/新低会变</details>';
       }
       if (h !== seqSig) { seqSig = h; el.innerHTML = h; }
+      /* 五日分时/BOLL晚到时，主动让做T顶部重取一次自身簇；own()不回读做T，不会循环。 */
+      try { const fr = document.getElementById("zuotJL"), zw = fr && fr.contentWindow; if (zw && typeof zw.__ztBandRefresh === "function") zw.__ztBandRefresh(); } catch (e) { }
     }
     $("seq").addEventListener("click", (e) => {
       const b = e.target.closest && e.target.closest("[data-sq]"); if (!b) return; const k = b.getAttribute("data-sq");
@@ -816,7 +827,8 @@ function card5DdxAmounts(raw) {
           if (n && n !== NAME) { NAME = n; head._k = ""; head(); }
           resize();
           if (!S && !loading && Date.now() >= retryAt) load();
-          if (S && JSON.stringify(tierSB()) !== sbSig) { reqB(); seqRender(); }
+          if (S && JSON.stringify(tierSB()) !== sbSig) reqB();
+          if (S) seqRender();   /* 做T独有档也会变；seqSig 保证没变不重排DOM */
           return;
         }
         ++loadTicket; loading = false; retryAt = 0;
@@ -832,6 +844,15 @@ function card5DdxAmounts(raw) {
     };
   }
   window.JLCard5D = {
-    show(code, name, live) { try { code = String(code || "").replace(/\D/g, ""); if (!code || !mount()) return; api.set(code, name, live); } catch (e) { if (window.console) console.warn("[card5d]", e); } }
+    show(code, name, live) { try { code = String(code || "").replace(/\D/g, ""); if (!code || !mount()) return; api.set(code, name, live); } catch (e) { if (window.console) console.warn("[card5d]", e); } },
+    /* 给做T面板的只读自身簇：skipZt=1，绝不把做T回传档再算一遍。 */
+    own(c) {
+      try {
+        c = String(c || "").replace(/\D/g, "");
+        if (!api || c !== code || !S || !S.days.length) return null;
+        const q = seqLevels(true);
+        return q && { code: c, P: q.P, done: q.done, atr: q.atr, cl: q.cl.map(z => ({ v: z.v, sc: z.sc, lab: z.lab })) };
+      } catch (e) { return null; }
+    }
   };
 })();
