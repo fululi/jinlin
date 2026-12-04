@@ -93,7 +93,13 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
 .turnValues{font-size:14px;font-weight:600;line-height:1.65;margin:4px 0;font-variant-numeric:tabular-nums}
 .turnMeta{justify-content:space-between;color:#c9cad3;font-size:11px}.stage.t3d:fullscreen{height:100dvh}
 @media(max-width:600px){.stage.t3d{height:490px}.stage.t3d .turnHeading{gap:4px}.turnHeading strong{flex-basis:100%}.turnActions button{min-height:44px}.turnValues{font-size:13px}.turnMeta{gap:3px 9px}}
-</style><style>.divEvent{display:grid;gap:3px;border-top:1px solid var(--line);padding:7px 0}.divEvent small,.divEvent span{color:var(--muted);font-size:11px}.divEvent b{font-size:13px;color:var(--text)}#waveDialogChart .sessionWave{width:100%;height:auto;background:#20222b}#waveDialogChart .sessionWave text{font:10px system-ui;fill:#eee}#waveOverviewBody{grid-template-columns:repeat(4,minmax(0,1fr))}#waveOverview .readingChecks{border-top:1px solid var(--line)}#turnLayer{max-width:125px;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:4px}#waveDialog nav button[aria-pressed="true"]{color:var(--aqua);border-color:var(--aqua)}@media(max-width:760px){#waveOverviewBody{grid-template-columns:repeat(2,minmax(0,1fr))}}</style></head>
+</style><style>.divEvent{display:grid;gap:3px;border-top:1px solid var(--line);padding:7px 0}.divEvent small,.divEvent span{color:var(--muted);font-size:11px}.divEvent b{font-size:13px;color:var(--text)}#waveDialogChart .sessionWave{width:100%;height:auto;background:#20222b}#waveDialogChart .sessionWave text{font:10px system-ui;fill:#eee}#waveOverviewBody{grid-template-columns:repeat(4,minmax(0,1fr))}#waveOverview .readingChecks{border-top:1px solid var(--line)}#turnLayer{max-width:125px;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:4px}#waveDialog nav button[aria-pressed="true"]{color:var(--aqua);border-color:var(--aqua)}@media(max-width:760px){#waveOverviewBody{grid-template-columns:repeat(2,minmax(0,1fr))}}</style><style>
+.wavePane{margin:10px 0 14px;padding:10px 12px;background:#1d212d;border:1px solid #393f50;border-radius:9px;color:#f4f6fc}
+.wavePane header,.wavePane footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.wavePane header{margin:0 0 6px}.wavePane header strong{color:#f4f6fc;font-size:15px}.wavePane header button{margin-left:auto;background:#252c3b;color:#c3dcff;border:1px solid #4d627f;border-radius:5px;padding:5px 9px;cursor:pointer}
+.wavePane .wavePlot{background:#232733;border-radius:6px;padding:7px 4px 2px}.wavePane .waveValue{padding:0 7px;color:#9bc0ff;font-size:13px;font-variant-numeric:tabular-nums}.wavePane svg{width:100%;max-height:235px;display:block}.wavePane svg text{fill:#edf1f9;font:10px system-ui}.wavePane .guide{stroke:#566375;stroke-width:.7;stroke-dasharray:4 4;fill:none}.wavePane .trace{stroke:#8db4ff;stroke-width:1.35;fill:none;vector-effect:non-scaling-stroke}
+.wavePane footer{justify-content:space-between;font-size:11px;color:#c1c6d1;margin-top:6px}.wavePane footer i{font-style:normal}.wavePane .waveHigh{color:#ff777d}.wavePane .waveLow{color:#59d7a2}.wavePane .waveEmpty{font-size:13px;padding:14px 8px 18px}.poolMode .wavePane{display:none}
+@media(max-width:600px){.wavePane{padding:8px}.wavePane header button{min-height:40px}.wavePane svg{min-height:130px}}
+</style></head>
 <body><div class="ph">
 <header class="shellHead">
  <div class="brand"><svg class="brandMark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23 10 14l6 4 12-13M4 27h24M25 5h3v3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div><div class="brandName">流光 · 副图驾驶舱</div><div class="brandSub">SIGNAL COCKPIT / V3.3</div></div></div>
@@ -108,7 +114,7 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
 <section class="command" aria-label="行情联动驾驶舱">
  <div class="stageWrap">
   <div class="instrument"><div><div class="eyebrow" id="dataMode">DEMO / 演示数据</div><h1 id="tName">副图体检</h1><div class="rngText" id="tRng"></div></div><div class="quote"><div class="quotePrice" id="qPrice">—</div><div class="quoteChange" id="qChange">—<small>等待数据</small></div></div></div>
-  <div class="recentRead" id="recentRead"></div><section id="waveOverview" hidden aria-label="波段与资金">
+  <div class="recentRead" id="recentRead"></div><section class="wavePane" id="inlineWave" aria-label="分时波段位置副图" hidden><header><strong>波段位置 · 1分</strong><button type="button" data-expand-wave aria-label="放大分时波段位置">放大 ↗</button></header><div class="wavePlot"><div class="waveValue"></div><div class="waveGraph"></div></div><footer><span class="waveSource"></span><span><i class="waveHigh">● 高点</i>　<i class="waveLow">● 低点</i>　○ 候选</span></footer></section><section id="waveOverview" hidden aria-label="波段与资金">
   <div id="waveOverviewBody"></div>
   <details><summary id="waveRule"></summary><p id="waveRuleDetail"></p></details>
   <div class="readingChecks"><details><summary id="qualityTitle">数据体检</summary><p id="qualityBody"></p></details><details><summary id="divTitle">量价背离</summary><div id="divRows"></div><small>资金比较两个位置各自最近5根的净额合计。</small></details></div><nav aria-label="打开副图"><button data-inspect="主力资金">主力资金 ↗</button><button data-inspect="三线">三线 ↗</button><button data-inspect="趋势">趋势 ↗</button><button data-inspect="DK">DK ↗</button></nav>
@@ -2403,7 +2409,7 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
 
   function mkTabs() {
     var C = D && D.sets[UI.lv] ? compute(UI.lv) : null;
-    $('tabs').innerHTML = ['波段', '汇总'].concat(KS).concat(SPEC).map(function (k) {
+    $('tabs').innerHTML = ['波段', '汇总','波段位置'].concat(KS).concat(SPEC).map(function (k) {
       var dim = C && KS.indexOf(k) >= 0 && !C.sig[k];
       if (k === 'ATR') dim = !C || C.n < 15;
       if (k === '做T') dim = !TT.length;
@@ -2944,6 +2950,7 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     var C = compute(UI.lv); LY = C.B[C.n - 1].t.slice(0, 4);
     if (UI.tab === '波段') drawWave(C);
     else if (UI.tab === '汇总') drawSum(C);
+    else if (UI.tab === '波段位置') { $('main').innerHTML='<div id="waveTabMount"></div>'; if(W.FTJRenderWavePane)W.FTJRenderWavePane(); }
     else if (UI.tab === 'ATR') drawAtr(C);
     else if (UI.tab === '缺口') drawGap(C);
     else if (UI.tab === 'K线表') drawKb(C);
@@ -2996,5 +3003,5 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
 </script>
 <script src="jl_absorb.js?v=2"></script>
 <script src="jl_hlpiv.js?v=2"></script>
-<script src="cockpit.js?v=5"></script>
+<script src="cockpit.js?v=6"></script>
 </body></html>

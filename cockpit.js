@@ -42,14 +42,32 @@ function dailySnapshot(C) {
   dailyMemo.set(C,memo);
   return memo;
 }
+function demoSession(b) {
+  var anchors=[b.o,b.h,b.l+(b.h-b.l)*.14,b.l+(b.h-b.l)*.91,b.l,b.c];
+  var knots=[0,39,108,163,200,239],out=[],segment=0,previous=b.o;
+  for(var i=0;i<240;i++){
+    if(i>knots[segment+1])segment++;
+    var t=(i-knots[segment])/(knots[segment+1]-knots[segment]);
+    var price=anchors[segment]+t*(anchors[segment+1]-anchors[segment])+
+      Math.sin(Math.PI*t)*Math.sin(i*1.13)*(b.h-b.l)*.055;
+    price=Math.max(b.l,Math.min(b.h,price));
+    var minute=(i<120?571:661)+i;
+    var hhmm=String(Math.floor(minute/60)).padStart(2,'0')+String(minute%60).padStart(2,'0');
+    out.push({t:b.t+hhmm,o:previous,h:Math.max(previous,price),l:Math.min(previous,price),c:price});
+    previous=price;
+  }
+  return out;
+}
 function getMinuteData(D) {
   var code = String(D.code || '').replace(/^(sh|sz|bj)/i,'');
   var one = D.sets['1分'], five = D.sets['5分'], day = D.sets['日'];
-  var demo = (D.files || []).some(function(f){ return /演示/.test(f); });
+  var demo = (D.files || []).length>0 && D.files.every(function(f){return /演示/.test(f);});
   var offline = !!(window.FTJNet && FTJNet.offline) || navigator.onLine === false;
   if (!minuteMemo || minuteMemo.owner !== D || minuteMemo.one !== one || minuteMemo.five !== five ||
       minuteMemo.day !== day || minuteMemo.offline !== offline || minuteMemo.demo !== demo) {
     minuteMemo = {owner:D,one:one,five:five,day:day,offline:offline,demo:demo,res:null,note:'分钟样本暂缺',at:0};
+    var demoOnly=demo && !one && !five && day && day.length;
+    if(demoOnly)one=demoSession(day[day.length-1]);
     if ((one || five) && day && window.JLHL) {
       var minutes = one && five ? five.filter(function(b){return b.t < one[0].t;}).concat(one) : one || five;
       var toDay = function(t){return t.slice(0,4)+'-'+t.slice(4,6)+'-'+t.slice(6,8);};
@@ -60,7 +78,7 @@ function getMinuteData(D) {
       minuteMemo.res = {bars:mb,lv:{m1:localPos('m1'),m5:localPos('m5'),m15:localPos('m15')}};
       minuteMemo.m1From=one&&one.length?one[0].t:null;
       minuteMemo.local = true;
-      minuteMemo.note = '导入分钟行情';
+      minuteMemo.note = demoOnly?'演示 · 模拟分时':'导入分钟行情';
     } else if (offline) minuteMemo.note = '离线 · 需日线及1或5分K';
     else if (demo) minuteMemo.note = '演示仅含日线';
   }
@@ -197,7 +215,7 @@ function intradaySVG(d,period) {
   var candidate=d.level.cand;
   if(end===bars.length-1 && candidate)point(candidate.t||(bars[candidate.i]||{}).t,candidate.k==='H',true);
   var guides='',labels='';
-  [80,20].forEach(function(v){guides+='<path class="guide" d="M12 '+y(v)+'H462"/>';labels+='<text x="469" y="'+(y(v)+3)+'">'+v+'</text>';});
+  [80,20].forEach(function(v){guides+='<path class="guide" style="stroke:'+(v===80?'#ce626a':'#56ab88')+'" d="M12 '+y(v)+'H462"/>';labels+='<text x="469" y="'+(y(v)+3)+'">'+v+'</text>';});
   var code=String(FTJ.data().code||'').replace(/^(sh|sz|bj)/i,'');
   try{
     var saved=JSON.parse(localStorage.getItem('zp_huo_hl_v1')||'{}'),sym=window.JLHL?JLHL.pfx(code):code;
@@ -205,7 +223,7 @@ function intradaySVG(d,period) {
       var v=line.v,lv=period==='m1'?'1分':'15分';
       if(!String(line.id).startsWith('波段位置|') || String(line.lv)!==lv || !Number.isFinite(v) || v<0 || v>100)return;
       guides+='<path style="stroke:#8cbbff;stroke-dasharray:6 4" d="M12 '+y(v)+'H462"/>';
-      labels+='<text x="496" y="'+(y(v)+3)+'">'+v.toFixed(1)+'</text>';
+      labels+='<rect x="489" y="'+(y(v)-7)+'" width="36" height="14" rx="3" fill="#161c29" stroke="#97bbed" stroke-width=".7"/><text x="507" text-anchor="middle" y="'+(y(v)+3.5)+'">'+v.toFixed(1)+'</text>';
     });
   }catch(e){}
   var times=['09:30','10:30','11:30/13:00','14:00','15:00'].map(function(t,i){return '<text x="'+(left+i*(right-left)/4)+'" text-anchor="'+(i===0?'start':i===4?'end':'middle')+'" y="148">'+t+'</text>';}).join('');
@@ -259,11 +277,33 @@ function renderWaveOverview(C,i) {
   $('waveOverview').hidden=false;
   waveDetail={
     day:{title:'日线波段位置',values:snap?snap.pos:[],bars:daily?daily.B:[],end:di,note:'收盘在近20个交易日高低区间的位置'},
-    m1:{title:'分时波段位置 · 1分钟',values:cache.res?cache.res.lv.m1.pos:[],bars:cache.res?cache.res.bars:[],level:cache.res&&cache.res.lv.m1,from:cache.m1From,end:first,note:first<0?'该时点缺1分行情':cache.note},
+    m1:{title:'分时波段位置 · 1分钟',values:cache.res?cache.res.lv.m1.pos:[],bars:cache.res?cache.res.bars:[],level:cache.res&&cache.res.lv.m1,from:cache.m1From,end:first,note:first<0?(cache.res?'所选时点无1分行情':cache.note):cache.note},
     minute:{level:cache.res&&cache.res.lv.m15,title:'15分级别波段位置',values:cache.res?cache.res.lv.m15.pos:[],bars:cache.res?cache.res.bars:[],end:mi,note:cache.note}
   };
+  renderInlineWave();
   if ($('waveDialog').open) drawWaveDetail($('waveDialog').dataset.period);
 }
+function wavePaneHTML(d) {
+  var available=d && d.end>=0 && Number.isFinite(d.values[d.end]);
+  var status=d && d.note || '等待分钟行情';
+  var asof=d && d.end>=0?shortT(d.bars[d.end].t):'';
+  var chart=available?intradaySVG(d,'m1'):'<div class="waveEmpty">'+esc(status)+(d && d.end>=0?' · 指标预热中':' · 需要所选交易日的1分钟K线及日线ATR历史')+'</div>';
+  return {value:available?'波段位置 · 分时　'+d.values[d.end].toFixed(1):'波段位置 · 分时　—',chart:chart,source:[asof,status].filter(Boolean).join(' · ')};
+}
+function renderInlineWave() {
+  if(!waveDetail)return;
+  var data=wavePaneHTML(waveDetail.m1),panel=$('inlineWave'),work=$('waveTabMount');
+  panel.hidden=false;
+  panel.querySelector('.waveValue').textContent=data.value;
+  panel.querySelector('.waveGraph').innerHTML=data.chart;
+  panel.querySelector('.waveSource').textContent=data.source;
+  if(work)work.innerHTML='<section class="wavePane" aria-label="波段位置副图">'+panel.innerHTML+'</section>';
+}
+window.FTJRenderWavePane=renderInlineWave;
+document.addEventListener('click',function(e){
+  if(!e.target.closest('[data-expand-wave]')||!waveDetail)return;
+  drawWaveDetail('m1');$('waveDialog').showModal();
+});
 function drawWaveDetail(period) {
   var d=waveDetail && waveDetail[period];
   if (!d) return;
@@ -364,7 +404,7 @@ function paintWaveRing(C,i,point) {
   ctx.beginPath();ctx.arc(point.x,point.y,8,0,Math.PI*2);ctx.strokeStyle=waveColor(v);ctx.lineWidth=2;ctx.stroke();
 }
 function getC(){try{var D=FTJ.data();if(!D||!D.sets||!D.sets[FTJ.ui.lv])return null;return FTJ.compute(FTJ.ui.lv)}catch(e){return null}}
-function refresh(force){var C=getC(),D=FTJ.data();if(!C){if(FTJ.pool().length>=2)showPool();else{S.C=null;$('recentRead').replaceChildren();$('waveOverview').hidden=true;drawEmpty()}return}document.body.classList.remove('poolMode');$('stage').classList.toggle('t3d',S.view==='3d');S.playing=false;$('playBtn').disabled=false;$('cursorRange').disabled=false;var b=C.B[C.n-1],sig=[D.code,C.lv,C.n,b.c,C.R.res[C.n-1]].join('|');if(!force&&sig===S.sig&&S.C===C)return;S.sig=sig;S.C=C;if(S.cursor<0||S.cursor>=C.n||force)S.cursor=C.n-1;
+function refresh(force){var C=getC(),D=FTJ.data();if(!C){if(FTJ.pool().length>=2)showPool();else{S.C=null;$('recentRead').replaceChildren();$('waveOverview').hidden=true;drawEmpty()}return}document.body.classList.remove('poolMode');$('stage').classList.toggle('t3d',S.view==='3d');S.playing=false;$('playBtn').disabled=false;$('cursorRange').disabled=false;var b=C.B[C.n-1],sig=[D.code,C.lv,C.n,b.c,C.R.res[C.n-1]].join('|');if(!force&&sig===S.sig&&S.C===C)return;var goLatest=force||!S.C||S.C.lv!==C.lv||S.dataset!==D||S.cursor===S.C.n-1;S.sig=sig;S.C=C;S.dataset=D;if(goLatest||S.cursor<0||S.cursor>=C.n)S.cursor=C.n-1;
  $('cursorRange').max=C.n-1;$('cursorRange').value=S.cursor;$('dataMode').textContent=D.files&&D.files.length&&D.files.every(function(x){return/演示/.test(x)})?'DEMO / 演示数据':D.files&&D.files.some(function(x){return/金粼自动/.test(x)})?'JINLIN / 自动日线':'LOCAL / 本地数据';
  $('mRange').textContent=shortT(C.B[0].t).slice(5)+' → '+shortT(b.t).slice(5);$('mBars').textContent=C.n+' 根';$('mPeriod').textContent=C.lv==='日'?'日线':C.lv;
  var covered=C.R.ff?C.R.ff.filter(function(v){return v!=null}).length:0;$('mFlow').textContent=covered?Math.round(covered/C.n*100)+'%':'无数据';
@@ -401,7 +441,7 @@ function updatePanel(){var q=current();if(!q)return;var C=q.C,b=q.b,i=q.i,p=i?C.
  var names=function(a){return a.length?a.map(function(x){return x.k+x.lab}).join('、'):'无'};$('resText').textContent='本根K线（'+shortT(C.B[i].t).slice(C.lv==='日'?5:0)+'）'+(gap?'含缺口，':'')+'看多：'+names(allUp)+'；看空：'+names(allDn)+'。共振只数副图、不算缺口：多 '+cur.up.length+'／空 '+cur.dn.length+'。近'+near.win+unit+'的旧信号在下面单独标日期，不计入本根。';
  $('resBars').innerHTML=Array.from({length:Math.min(10,i+1)},function(_,z){return resAt(C,i-Math.min(10,i+1)+1+z).net}).map(function(v){return'<i class="'+(v>=3?'pos':v<=-3?'neg':'')+'" style="transform:scaleY('+Math.max(1,Math.min(3,Math.abs(v)/2))+')" title="实际多空差 '+v+'"></i>'}).join('');
  var keys=['穿越','三线','乖离','趋势','庄控','阴阳','DK','RSO','主力资金','缺口'];$('signalList').innerHTML=keys.map(function(k){var a=C.sig[k],v='',cl='',state='noSignal';if(a){for(var j=i;j>=Math.max(0,i-(C.lv==='日'?5:30));j--)if(a[j]){v=a[j]+' · '+markDate(C,j,i);cl=sigDir(a[j])<0?'neg':'pos';state=j===i?'currentSignal':'recentSignal';break}if(!v)v='近期无信号'}else{v=C.miss[k]||'未计算';state='missing'}return'<button class="signalItem '+state+'" data-signal="'+k+'"><span class="sName">'+k+'</span><span class="sVal '+cl+'">'+esc(v)+'</span></button>'}).join('')}
-function drawEmpty(){$('stage').classList.remove('t3d');drawnTurns=[];ctx.fillStyle=palette.bg;ctx.fillRect(0,0,W,H);ctx.fillStyle=palette.muted;ctx.font='14px monospace';ctx.textAlign='center';ctx.fillText('导入 CSV 后开始计算',W/2,H/2)}
+function drawEmpty(){$('inlineWave').hidden=true;$('stage').classList.remove('t3d');drawnTurns=[];ctx.fillStyle=palette.bg;ctx.fillRect(0,0,W,H);ctx.fillStyle=palette.muted;ctx.font='14px monospace';ctx.textAlign='center';ctx.fillText('导入 CSV 后开始计算',W/2,H/2)}
 function drawPool(){var pool=FTJ.pool();ctx.fillStyle=palette.bg;ctx.fillRect(0,0,W,H);if(pool.length<2)return drawEmpty();var rows=pool.map(function(s){return{s:s,sc:FTJ.calc.score(s)}}).filter(function(x){return x.sc}).sort(function(a,b){return b.sc.pts-a.sc.pts||b.sc.r20-a.sc.r20}).slice(0,6),max=Math.max.apply(null,rows.map(function(x){return Math.abs(x.sc.r20)}).concat([10])),rowH=Math.min(42,(H-54)/rows.length);ctx.textAlign='left';ctx.font='11px monospace';rows.forEach(function(x,i){var y=28+i*rowH,w=(W-230)*Math.abs(x.sc.r20)/max;ctx.fillStyle=palette.text;ctx.fillText((x.s.name||x.s.code)+' · '+x.s.code,16,y+10);ctx.fillStyle=x.sc.r20>=0?palette.up:palette.down;ctx.fillRect(190,y,Math.max(2,w),12);ctx.fillStyle=palette.text;ctx.textAlign='right';ctx.fillText((x.sc.r20>=0?'+':'')+fmt(x.sc.r20,1)+'%  ·  '+x.sc.pts+'/6',W-18,y+10);ctx.textAlign='left'});ctx.fillStyle=palette.muted;ctx.font='10px monospace';ctx.fillText('近20根涨跌 · 点击右侧股票进入单股驾驶舱',16,H-12)}
 function showPool(){$('stage').classList.remove('t3d');drawnTurns=[];var pool=FTJ.pool();document.body.classList.add('poolMode');S.C=null;S.sig='';S.playing=false;$('playBtn').disabled=true;$('cursorRange').disabled=true;$('playBtn').textContent='▶ 回放';$('dataMode').textContent='LOCAL / 多股排行';$('tName').textContent='多股龙池';$('tRng').textContent='已识别 '+pool.length+' 只股票';$('qPrice').textContent=pool.length+' 只';$('qPrice').className='quotePrice';$('qChange').innerHTML='排行已生成<small>点击股票名称进入单股</small>';$('resTitle').textContent='龙池已生成';$('resTitle').style.color=palette.aqua;$('resText').textContent='真实文件已替换演示数据。点下面任意一只股票的「打开 →」，直接进入单股指标。';$('resBars').innerHTML='';$('recentRead').innerHTML='';$('signalList').innerHTML=pool.map(function(s){return'<button class="signalItem" data-pool-code="'+s.code+'"><span class="sName">'+esc(s.name||s.code)+'</span><span class="sVal">'+s.bars.length+' 根 · 打开 →</span></button>'}).join('');$('mRange').textContent='多股数据';$('mBars').textContent=pool.reduce(function(n,s){return n+s.bars.length},0)+' 根';$('mFlow').textContent=pool.filter(function(s){return s.ffRaw&&s.ffRaw.length}).length+' / '+pool.length+' 有资金';$('mPeriod').textContent='龙池';$('filePill').textContent='上传成功 · 已生成 '+pool.length+' 只股票排行';$('stageBadge').innerHTML='<b>STOCK POOL</b> / RANKING';$('stageReadout').innerHTML='排行结果<b>见下方龙池</b>';$('timeLabel').textContent='多股排行';drawPool()}
 function revealPool(){if(!FTJ.data()&&FTJ.pool().length>=2){showPool();document.querySelector('.workbench').scrollIntoView({behavior:reduced?'auto':'smooth',block:'start'})}}
