@@ -1234,6 +1234,20 @@ function mrLive(){ let P=null; try{ P=window.parent&&window.parent!==window?wind
       if(afterClose && P.JLReso.compute){ let c2=null; try{ c2=P.JLReso.compute(st.code, td); }catch(e2){}
         try{ const bs=(P.jlResoInputJL&&P.jlResoInputJL(st.code)||{}).bars||[]; if(bs.length) lbDay=String(bs[bs.length-1].t).slice(0,10); }catch(e3){}
         if(c2 && String(c2.pd||'').slice(0,10)===ltd){ e=c2; kind='明日'; } }
+      /* 12-05 兜底(用户「做T面板为什么就是没有24.92」): 首页那份日K常常还差最后一天, 而 next() 里
+         「现价 vs 最后一根日K收盘 差>0.3%」会直接判空, compute 又要 pd=最近交易日 —— 两条都过不去就整行消失。
+         这里改用面板自己已经拉到的腾讯日K(LK.d 640根)喂同一个引擎算, 口径不变, 不依赖首页缓存 */
+      if(!e && afterClose && P.JLReso.compute && LK.d && LK.d.length>=20){
+        const rb=LK.d.map(r=>({t:String(r[0])+' 15:00', o:+r[1], h:+r[2], l:+r[3], c:+r[4]}));
+        lbDay=String(rb[rb.length-1].t).slice(0,10);
+        const curP=+T().p||0, prevC=rb.length>1?rb[rb.length-2].c:0, orig=P.jlResoInputJL;
+        let c3=null;
+        try{ P.jlResoInputJL=function(code){ if(code===st.code) return {bars:rb, cur:curP, prev:prevC}; return orig?orig(code):null; };
+             c3=P.JLReso.compute(st.code, td); }
+        catch(e4){}
+        finally{ try{ P.jlResoInputJL=orig; }catch(e5){} }
+        if(c3 && String(c3.pd||'').slice(0,10)===ltd){ e=c3; kind='明日'; }
+      }
       if(!e && afterClose) return {err:'待收盘数据 · 日K最后一根 '+(lbDay||'取不到')+'，还没刷到 '+(ltd||'')+' 收盘，稍后重开面板'};
       if(!e){ kind='今日'; e=P.JLReso.ensure(st.code); }
     } }catch(x){ return {err:'共振引擎出错：'+(x&&x.message)}; }
