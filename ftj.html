@@ -77,7 +77,8 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
 @media(max-width:760px){.waveMetrics{grid-template-columns:1fr 1fr}.waveMetric:nth-child(3){border-left:0}.waveMetric:nth-child(n+3){border-top:1px solid var(--line)}.waveMetric b{font-size:16px}.waveLatest{grid-template-columns:repeat(3,minmax(0,1fr))}.waveDays{margin-right:-14px;padding-right:14px}.autoStatus{font-size:12px}.waveDay{min-height:216px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}.localDot{box-shadow:none}}
 
-</style></head>
+#waveOverview{margin:10px 0;min-width:0}#waveOverviewBody{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.glanceMetric{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:4px;min-width:0;background:var(--panel);border:1px solid var(--line);padding:8px;color:var(--text)}.glanceMetric small,#waveOverview details{font-size:11px;line-height:1.5;color:var(--muted)}.glanceMetric strong{font-size:clamp(12px,1.2vw,17px);line-height:1.4}.glanceMetric svg{width:100%;height:36px}.glanceMetric .trace,.glanceMetric .guide{fill:none;stroke:#8ab4ff;stroke-width:1.3}.glanceMetric .guide{stroke:#ffffff48;stroke-width:.7;stroke-dasharray:3 2}#waveOverview summary{cursor:pointer;color:var(--text);padding:8px 0}#waveOverview nav{display:flex;gap:5px;flex-wrap:wrap}#waveOverview nav button,#recentRead button{background:transparent;color:var(--aqua);border:1px solid var(--line);font-size:11px;padding:5px 9px;cursor:pointer}#recentRead{margin:0 0 6px;padding:10px 0}#recentRead:empty{display:none}#recentRead:has(.risk){border-left:3px solid var(--amber);padding-left:12px;background:color-mix(in srgb,var(--amber) 5%,transparent)}#recentRead .recentState{font-size:19px}#recentRead .turnAlerts button{margin:2px}body.poolMode #waveOverview{display:none}body.jlAutoEntry .command{order:1}body.jlAutoEntry .workbench{order:2}#jlAutoStatus{order:0} @media(max-width:760px){#waveOverview nav button,#recentRead button{min-height:44px}#waveOverviewBody{gap:4px}.glanceMetric{padding:6px 4px}.glanceMetric strong{font-size:13px}#recentRead .recentState{font-size:16px}}
+</style><style>#waveDialog{width:min(640px,90vw);background:var(--panel);color:var(--text);padding:18px;border:1px solid var(--line)}#waveDialog form{display:flex;align-items:center;justify-content:space-between}#waveDialog button{padding:8px;background:transparent;color:inherit;border:1px solid var(--line)}#waveDialogChart{margin:14px 0}#waveDialogChart svg{width:100%;height:150px}#waveDialogChart path{vector-effect:non-scaling-stroke;fill:none}#waveDialogChart .guide{stroke:#ffffff70;stroke-dasharray:4 3}#waveDialogChart .trace{stroke:#8ab4ff;stroke-width:2}#waveDialog small,#waveDialogNote{font-size:12px}</style></head>
 <body><div class="ph">
 <header class="shellHead">
  <div class="brand"><svg class="brandMark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23 10 14l6 4 12-13M4 27h24M25 5h3v3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div><div class="brandName">流光 · 副图驾驶舱</div><div class="brandSub">SIGNAL COCKPIT / V3.3</div></div></div>
@@ -88,19 +89,25 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
   <button class="ghostBtn" id="helpBtn" title="数据格式说明"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.4 2.4 0 0 1 4.6 1c0 2-2.4 2-2.4 4m0 3h.01"/></svg><span>格式</span></button>
   <label class="up"><svg viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 20h14"/></svg><span>导入数据</span><input id="fIn" type="file" multiple accept=".csv,.txt,.json,.tsv,text/*,application/json" aria-label="导入行情或资金数据"></label>
  </div>
-</header>
+</header><div class="autoStatus" id="jlAutoStatus" role="status" aria-live="polite"></div>
 <section class="command" aria-label="行情联动驾驶舱">
  <div class="stageWrap">
   <div class="instrument"><div><div class="eyebrow" id="dataMode">DEMO / 演示数据</div><h1 id="tName">副图体检</h1><div class="rngText" id="tRng"></div></div><div class="quote"><div class="quotePrice" id="qPrice">—</div><div class="quoteChange" id="qChange">—<small>等待数据</small></div></div></div>
+  <div class="recentRead" id="recentRead"></div><section id="waveOverview" hidden aria-label="波段与资金">
+  <div id="waveOverviewBody"></div>
+  <details><summary id="waveRule"></summary><p id="waveRuleDetail"></p></details>
+  <nav aria-label="打开副图"><button data-inspect="主力资金">主力资金 ↗</button><button data-inspect="三线">三线 ↗</button><button data-inspect="趋势">趋势 ↗</button><button data-inspect="DK">DK ↗</button></nav>
+  </section>
   <div class="stageToolbar"><div class="seg" id="viewSeg"><button data-view="2d" class="on">K线 · 资金</button><button data-view="3d">3D 资金地形</button></div><div class="stageSpacer"></div><span class="hint" id="stageHint">移动指针查看 · 空格播放 / 暂停</span></div>
   <div class="stage" id="stage"><canvas id="stageCanvas" aria-label="价格与主力资金联动图"></canvas><div class="stageBadge" id="stageBadge"><b>KLINE</b> × DDX / MAIN FORCE</div><div class="stageReadout" id="stageReadout">最新一根<b>—</b></div><div class="stageTools"><button class="iconBtn" id="pngBtn" title="导出当前图像"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 15l3-3 3 2 4-5M8 9h.01"/></svg></button><button class="iconBtn" id="fullBtn" title="全屏查看"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div></div>
   <div class="playback"><button class="playBtn" id="playBtn">▶ 回放</button><span class="timeLabel" id="timeLabel">最新数据</span><input id="cursorRange" type="range" min="0" max="100" value="100" aria-label="回放进度"><button class="speedBtn" id="speedBtn">1×</button></div>
  </div>
- <aside class="radar"><div class="panelLabel"><span>SIGNAL MATRIX</span><span class="liveTag" id="matrixState">实时计算</span></div><div class="resonance"><div class="resTitle" id="resTitle">等待信号</div><div class="resText" id="resText">导入后按原有公式计算，不额外生成买卖结论。</div><div class="resBars" id="resBars"></div></div><div class="recentRead" id="recentRead"></div><div class="signalList" id="signalList"></div><div class="dataMini"><div><small>数据区间</small><b id="mRange">—</b></div><div><small>有效K线</small><b id="mBars">—</b></div><div><small>主力覆盖</small><b id="mFlow">—</b></div><div><small>当前周期</small><b id="mPeriod">—</b></div></div></aside>
+ <aside class="radar"><div class="panelLabel"><span>SIGNAL MATRIX</span><span class="liveTag" id="matrixState">实时计算</span></div><div class="resonance"><div class="resTitle" id="resTitle">等待信号</div><div class="resText" id="resText">导入后按原有公式计算，不额外生成买卖结论。</div><div class="resBars" id="resBars"></div></div><div class="signalList" id="signalList"></div><div class="dataMini"><div><small>数据区间</small><b id="mRange">—</b></div><div><small>有效K线</small><b id="mBars">—</b></div><div><small>主力覆盖</small><b id="mFlow">—</b></div><div><small>当前周期</small><b id="mPeriod">—</b></div></div></aside>
 </section>
-<section class="workbench"><div class="workTop"><span class="workTitle">INDICATOR INSPECTOR</span><span class="filePill" id="filePill">原公式保留 · 本地存储仅当前浏览器</span></div><div class="autoStatus" id="jlAutoStatus" role="status" aria-live="polite"></div><div class="tabStick"><div class="chips" id="lvs"></div><div class="chips" id="tabs"></div></div><div id="main"><div class="card empty">正在准备演示数据…</div></div></section>
+<section class="workbench"><div class="workTop"><span class="workTitle">INDICATOR INSPECTOR</span><span class="filePill" id="filePill">原公式保留 · 本地存储仅当前浏览器</span></div><div class="tabStick"><div class="chips" id="lvs"></div><div class="chips" id="tabs"></div></div><div id="main"><div class="card empty">正在准备演示数据…</div></div></section>
 </div>
 <div class="dropVeil" id="dropVeil"><div><b>松开，开始计算</b><span>CSV / TXT / JSON · 支持一次多文件</span></div></div><div class="toastStack" id="toasts" aria-live="polite"></div>
+<dialog id="waveDialog" aria-labelledby="waveDialogTitle"><form method="dialog"><b id="waveDialogTitle"></b><button aria-label="关闭波段副图">关闭</button></form><div id="waveDialogChart"></div><p id="waveDialogNote"></p><small>上虚线 80 · 下虚线 20</small></dialog>
 <dialog id="helpDlg"><div class="dlgHead"><b>CSV 数据格式</b><button class="iconBtn" id="helpClose" style="margin-left:auto" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="dlgBody"><h3>最省事的上传方式</h3>把行情软件导出的 CSV 直接拖进来。日期、开高低收、成交量、主力净额会自动识别；UTF-8 和通达信常见 GBK 编码都能读。<h3>行情 + 资金，一张表也行</h3><code>日期,开盘,最高,最低,收盘,成交量,成交额,主力净额</code><br>分钟数据用 <code>2026-01-05 09:31</code>，日线用 <code>2026-01-05</code>。金额支持「万 / 亿」单位。<h3>分文件也可以</h3>K 线一份、主力资金一份，同一股票会自动按时间对齐。多只股票一起传，会进入原来的「龙池」排行。<h3>这些升级能做什么</h3>上方是真实 K 线、MA5／10／20、横向价位网格和 DDX／主力净额柱；移动指针可看开高低收。右侧「近期」汇总近 5／10／20／60 根涨幅，并按均线、三线顶、共振和资金给出偏空或到顶风险提示；没有资金文件时明确标出，不参与判断。回放、PNG 导出和全屏保留，下方原公式不变。<br><br>数据仅保存在当前浏览器，清理浏览器数据会删除，不会跨设备同步。指标信号不等于投资建议。<button class="primaryBtn" id="helpTpl">下载一份标准 CSV 模板</button></div></dialog>
 <script>
 /* ==== 内嵌 jl_huo.js (与站上同版本) ==== */
@@ -2972,5 +2979,6 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
 })(window);
 </script>
 <script src="jl_absorb.js?v=2"></script>
-<script src="cockpit.js?v=3"></script>
+<script src="jl_hlpiv.js?v=2"></script>
+<script src="cockpit.js?v=4"></script>
 </body></html>
