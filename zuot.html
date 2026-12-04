@@ -670,10 +670,10 @@ function zigzagSegStart(rows, th){
     return r||{kind:'none'};
   }
   function fibAt(kl){ const o=_LIVE; _LIVE=false; try{ return fibNow(kl); } finally{ _LIVE=o; } }   /* 11-23o 重放用：给的K都当已收完 */
-  return {today, mktLive, fibNow, fibAt, m15LegCalc, zigzagSegStart};
+  return {today, mktLive, fibNow, fibAt, m15LegCalc, zigzagSegStart, legStatJL};
 })();
 const LK={code:'',m15:[],m5:[],d:[],ok:0,err:'',busy:0,ts:0};
-const LK_HOSTS=['web.ifzq.gtimg.cn','ifzq.gtimg.cn','proxy.finance.qq.com/ifzqgtimg'];
+const LK_HOSTS=['ifzq.gtimg.cn','proxy.finance.qq.com/ifzqgtimg','web.ifzq.gtimg.cn']; /* 12-05: 主域名已 301→web3(DNS不通)且无CORS头, 挪到最后兜底; ifzq.gtimg.cn 实测 200 + ACAO:* */
 function lkSym(c){ c=String(c); return (/^(6|9|5)/.test(c)?'sh':'sz')+c; }
 function lkGet(path,pick){ let i=0;
   const nx=()=>{ if(i>=LK_HOSTS.length) return Promise.reject(new Error('K线几个域名都没通'));
@@ -756,7 +756,7 @@ function drawFib(){
       c:{'0.786':'#ff5459','0.618':'#ffb347','0.5':'#d7a8ff','0.382':'#6fb6ff'}[x[0]],gold:x[0]==='0.618'||x[0]==='0.5'?1:0,
       done:up?ex.lo<=x[1]+1e-9:ex.hi>=x[1]-1e-9}))
       .concat([{k:'起点',p:lg.a,c:up?G:R,anchor:1},{k:'终点',p:lg.b,c:up?R:G,anchor:1}]);
-    const st=legStatJL(m15, LK.d);
+    const st=HQ.legStatJL(m15, LK.d);   /* 12-05 修: legStatJL 定义在 HQ 闭包里, 外面直接调=ReferenceError, drawFib 整段抛错→三张卡全停在“正在取” */
     const statTxt=!st?'':(st.n<8?' · 本票历史样本不足(n='+st.n+')':
       ' · 本票近30日 n='+st.n+'：触0.786后 0.618 '+st.p618+' · 0.5 '+st.p50+' · 0.382 '+st.p382+' · 到0.382后回1.618 '+st.rOk+'/'+st.rAll);
     fibCard('f1',{title:'15分 · 20天大腿',short:'20天大腿',tag:'波段',sub:f(lg.a)+' → '+f(lg.b)+' · 看'+(up?'回撤':'反弹回撤'),date:lkHM(lg.aT)+' → '+lkHM(lg.bT),base:N,
@@ -1227,9 +1227,14 @@ function mrLive(){ let P=null; try{ P=window.parent&&window.parent!==window?wind
                收盘后先按今天日K自己算明日; 日K还没刷出今天那根 → 明说待收盘数据, 不拿昨天的冒充明日 */
       const hm=new Date().getHours()*100+new Date().getMinutes(), wd=new Date().getDay(), td=new Date().toLocaleDateString('sv-SE');
       const afterClose = wd===0||wd===6 ? true : hm>=1500;
+      /* 12-05 修(周末永远"待收盘数据"): 原来拿「今天」跟 pd 比, 但 compute 回的 pd 是日K最后一根(周末=周五),
+         永远不等于今天 → 周六周日一律报错。改成跟「最近一个交易日」比: 周六认周五、周日认周五。 */
+      const ltd=(()=>{ const d=new Date(); const w=d.getDay(); if(w===6) d.setDate(d.getDate()-1); else if(w===0) d.setDate(d.getDate()-2); return d.toLocaleDateString('sv-SE'); })();
+      let lbDay='';
       if(afterClose && P.JLReso.compute){ let c2=null; try{ c2=P.JLReso.compute(st.code, td); }catch(e2){}
-        if(c2 && String(c2.pd||'').replace(/\D/g,'')===td.replace(/\D/g,'')){ e=c2; kind='明日'; } }
-      if(!e && afterClose) return {err:'待收盘数据 · 日K还没刷出今天那根，稍后重开面板'};
+        try{ const bs=(P.jlResoInputJL&&P.jlResoInputJL(st.code)||{}).bars||[]; if(bs.length) lbDay=String(bs[bs.length-1].t).slice(0,10); }catch(e3){}
+        if(c2 && String(c2.pd||'').slice(0,10)===ltd){ e=c2; kind='明日'; } }
+      if(!e && afterClose) return {err:'待收盘数据 · 日K最后一根 '+(lbDay||'取不到')+'，还没刷到 '+(ltd||'')+' 收盘，稍后重开面板'};
       if(!e){ kind='今日'; e=P.JLReso.ensure(st.code); }
     } }catch(x){ return {err:'共振引擎出错：'+(x&&x.message)}; }
   if(!e||!e.levels) return {err:T().name+' 不在首页持仓/自选里，算不了共振'};
