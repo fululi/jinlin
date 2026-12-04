@@ -195,134 +195,193 @@ function zzAlertJL() {
   }
 }
 
+/* WAVE_VIEW_HELPERS */
+function zzDirGlyphJL(d) { return d > 0 ? '↑' : d < 0 ? '↓' : '—'; }
+function zzDirClassJL(d) { return d > 0 ? 'up' : d < 0 ? 'dn' : 'flat'; }
+function zzRsoTextJL(v) { return v === 'hi' ? '高' : v === 'lo' ? '低' : v === 'mid' ? '中' : '—'; }
+function zzMacdTextJL(v, ready) { return !ready ? '—' : v > 0 ? '红柱' : v < 0 ? '绿柱' : '零轴'; }
+function zzMoneyJL(v) {
+  if (!Number.isFinite(v)) return '—';
+  return (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) >= 1e8 ? (Math.abs(v) / 1e8).toFixed(2) + '亿' : Math.round(Math.abs(v) / 1e4) + '万');
+}
+function zzWaveSummaryJL(D) {
+  var day = +D.day || 0, m15 = +D.m15 || 0, m5 = +D.m5 || 0;
+  var out = {
+    glyphs: '日' + zzDirGlyphJL(day) + ' · 15' + zzDirGlyphJL(m15) + ' · 5' + zzDirGlyphJL(m5),
+    word: '趋势待确认', status: 'warn', color: '#ffd21f'
+  };
+  if (!day) out.word = '日线待确认';
+  else if (!m15) out.word = '15分待确认';
+  else if (day !== m15) out.word = '日与15分分歧';
+  else {
+    out.status = day > 0 ? 'up' : 'dn';
+    out.color = day > 0 ? '#ff4757' : '#1ee3a0';
+    out.word = !m5 ? '5分节奏待确认' : m5 === day ? '中波段同向' : day > 0 ? '5分回调' : '5分反弹';
+  }
+  return out;
+}
+function zzDayPositionJL(bars, cur) {
+  var a = (bars || []).slice(-20).filter(function (b) { return b && +b.h > 0 && +b.l > 0; });
+  if (!a.length || !(cur > 0)) return { ok: false };
+  var hi = Math.max.apply(null, a.map(function (b) { return +b.h; })), lo = Math.min.apply(null, a.map(function (b) { return +b.l; }));
+  if (!(hi > lo)) return { ok: false };
+  var raw = (cur - lo) / (hi - lo) * 100, pos = Math.round(Math.max(0, Math.min(100, raw)));
+  return { ok: true, hi: hi, lo: lo, pos: pos, zone: pos >= 80 ? '高位' : pos <= 20 ? '低位' : '中位' };
+}
+function zzMptStyleJL() {
+  if (document.getElementById('mptWaveStyleJL')) return;
+  var st = document.createElement('style'); st.id = 'mptWaveStyleJL';
+  st.textContent = [
+    '#mptCardJL .mpb-wave-verdict{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 8px;margin-top:5px;padding:7px 9px;border:1px solid rgba(255,210,31,.28);border-radius:8px;background:rgba(255,210,31,.07)}',
+    '#mptCardJL .mpb-wave-verdict.up{border-color:rgba(255,71,87,.42);background:rgba(255,71,87,.09)}',
+    '#mptCardJL .mpb-wave-verdict.dn{border-color:rgba(30,227,160,.4);background:rgba(30,227,160,.08)}',
+    '#mptCardJL .mpb-wave-verdict b{font-size:13px;line-height:1.25;white-space:nowrap}',
+    '#mptCardJL .mpb-wave-verdict strong{font-size:12px;line-height:1.25;text-align:right}',
+    '#mptCardJL .mpb-wave-verdict small{grid-column:1/-1;font-size:8px;color:#aebdce}',
+    '#mptCardJL .mpb-wave-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}',
+    '#mptCardJL .mpb-wave-card{min-width:0;padding:7px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(255,255,255,.035);overflow:hidden}',
+    '#mptCardJL .mpb-wave-card.up{border-color:rgba(255,71,87,.42)}#mptCardJL .mpb-wave-card.dn{border-color:rgba(30,227,160,.4)}',
+    '#mptCardJL .mpb-wave-head span{display:block;font-size:9px;color:#d5dee9;white-space:nowrap}',
+    '#mptCardJL .mpb-wave-head b{display:block;margin:2px 0 0;font-size:22px;line-height:1;color:#ffd21f}',
+    '#mptCardJL .mpb-wave-card.up .mpb-wave-head b{color:#ff4757}#mptCardJL .mpb-wave-card.dn .mpb-wave-head b{color:#1ee3a0}',
+    '#mptCardJL .mpb-wave-head small{display:block;margin-top:3px;font-size:7.5px;color:#8fa1b5;white-space:nowrap}',
+    '#mptCardJL .mpb-wave-body{min-width:0;margin-top:5px}',
+    '#mptCardJL .mpb-wave-line{display:flex;flex-wrap:wrap;gap:2px 5px;margin-top:3px;font-size:8px;line-height:1.35;color:#c6d0dc}',
+    '#mptCardJL .mpb-wave-line:first-child{margin-top:0}#mptCardJL .mpb-wave-line b{font-weight:600;color:#edf3fa}',
+    '#mptCardJL .mpb-wave-line .up{color:#ff4757}#mptCardJL .mpb-wave-line .dn{color:#1ee3a0}#mptCardJL .mpb-wave-line .purple{color:#d98cff}',
+    '#mptCardJL .mpb-reso-levels{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}',
+    '#mptCardJL .mpb-reso-level{min-width:0;padding:5px 7px;border-radius:6px;background:rgba(255,255,255,.04);font-size:8px;line-height:1.45;color:#aebdce}',
+    '#mptCardJL .mpb-reso-level b{display:block;font-size:11px;color:#fff}#mptCardJL .mpb-reso-level span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '#mptCardJL .mpb-tref{margin-top:5px;font-size:8px;line-height:1.45;color:#9fb0c2}',
+    '#mptCardJL .mpb-evidence{margin-top:5px;border-top:1px solid rgba(255,255,255,.08);padding-top:4px}',
+    '#mptCardJL .mpb-evidence summary{cursor:pointer;font-size:8.5px;color:#aebdce;outline:none}',
+    '#mptCardJL .mpb-evidence-body{padding-top:4px;font-size:8px;line-height:1.55;color:#b9c6d4}',
+    '#mptCardJL .mpb-evidence-body .mpb-tr{font-size:8px;line-height:1.45;margin-top:4px}',
+    '@media(max-width:520px){#mptCardJL .mpb-wave-cards{grid-template-columns:1fr;gap:4px}#mptCardJL .mpb-wave-card{display:grid;grid-template-columns:72px minmax(0,1fr);padding:6px 7px}#mptCardJL .mpb-wave-head{padding-right:6px;border-right:1px solid rgba(255,255,255,.08)}#mptCardJL .mpb-wave-head b{font-size:19px}#mptCardJL .mpb-wave-body{margin-top:0;padding-left:7px}#mptCardJL .mpb-wave-line{font-size:8.5px;margin-top:2px}}'
+  ].join('\n');
+  document.head.appendChild(st);
+}
+/* WAVE_VIEW_RENDER */
 function mptMiniJL() {
   var h = $('mptMiniJL'), tt = $('mptTJL'); if (!h) return;
   try {
-    var q=zzQuoteJL(), cur=LIVE.last, hist=LIVE.hist || {};
-    if (RPL || !cur || !q.same || q.stamp>q.wall) {
-      h.textContent=RPL?'回放中 · 暂停实盘周期确认':'等待本票带时间戳的行情';
-      if(tt)tt.textContent=''; return;
+    zzMptStyleJL();
+    var q = zzQuoteJL(), cur = LIVE.last, hist = LIVE.hist || {};
+    if (RPL || !cur || !q.same || q.stamp > q.wall) {
+      h.textContent = RPL ? '回放中 · 暂停实盘周期确认' : '等待本票带时间戳的行情';
+      if (tt) tt.textContent = ''; return;
     }
-    var cutoff=q.stamp, sd=LIVE.sessDate;
-    var K={day:zzClosedJL(hist.day,0,cutoff,zzReceivedJL.get(hist.day)),
-      m15:zzBarsJL(15,cutoff),m5:zzBarsJL(5,cutoff),
-      m1:zzClosedJL(hist.m1,1,cutoff,0)};
-    function closes(a){return a.map(function(b){return +b.c;});}
-    function ema(cs,n){if(!cs || cs.length<2)return null;var k=2/(n+1),v=cs[0];for(var i=1;i<cs.length;i++)v=cs[i]*k+v*(1-k);return v;}
-        /* 12-04 用户「15分/1分的▲很勉强」: 收盘价离EMA13、或EMA13离EMA26 不到0.1% → 记为贴线, 卡上用空心三角, 提醒随时翻向 */
-    function dirOf(cs){
-      if(!cs || cs.length<27)return {d:0,t:false};var last=cs[cs.length-1],e13=ema(cs,13),e26=ema(cs,26);
-      if(!(e13>0&&e26>0))return {d:0,t:false};var d=last>e13&&e13>e26?1:last<e13&&e13<e26?-1:0;
-      var t=d!==0&&(Math.abs(last-e13)/e13<.001||Math.abs(e13-e26)/e26<.001);return {d:d,t:t};
+    var cutoff = q.stamp, sd = LIVE.sessDate;
+    var K = {
+      day: zzClosedJL(hist.day, 0, cutoff, zzReceivedJL.get(hist.day)),
+      m15: zzBarsJL(15, cutoff), m5: zzBarsJL(5, cutoff),
+      m1: zzClosedJL(hist.m1, 1, cutoff, 0)
+    };
+    function closes(a) { return a.map(function (b) { return +b.c; }); }
+    function ema(cs, n) { if (!cs || cs.length < 2) return null; var k = 2 / (n + 1), v = cs[0]; for (var i = 1; i < cs.length; i++) v = cs[i] * k + v * (1 - k); return v; }
+    function dirOf(cs) {
+      if (!cs || cs.length < 27) return { d: 0, t: false };
+      var last = cs[cs.length - 1], e13 = ema(cs, 13), e26 = ema(cs, 26);
+      if (!(e13 > 0 && e26 > 0)) return { d: 0, t: false };
+      var d = last > e13 && e13 > e26 ? 1 : last < e13 && e13 < e26 ? -1 : 0;
+      return { d: d, t: d !== 0 && (Math.abs(last - e13) / e13 < .001 || Math.abs(e13 - e26) / e26 < .001) };
     }
-    function macdOf(cs){
-      if(!cs || cs.length<27)return 0;var k12=2/13,k26=2/27,k9=2/10,e12=cs[0],e26=cs[0],dea=0,hist=0;
-      for(var i=1;i<cs.length;i++){e12=cs[i]*k12+e12*(1-k12);e26=cs[i]*k26+e26*(1-k26);var dif=e12-e26;dea=dif*k9+dea*(1-k9);hist=(dif-dea)*2;}
-      return hist>0?1:hist<0?-1:0;
+    function macdOf(cs) {
+      if (!cs || cs.length < 27) return 0;
+      var k12 = 2 / 13, k26 = 2 / 27, k9 = 2 / 10, e12 = cs[0], e26 = cs[0], dea = 0, hist = 0;
+      for (var i = 1; i < cs.length; i++) { e12 = cs[i] * k12 + e12 * (1 - k12); e26 = cs[i] * k26 + e26 * (1 - k26); var dif = e12 - e26; dea = dif * k9 + dea * (1 - k9); hist = (dif - dea) * 2; }
+      return hist > 0 ? 1 : hist < 0 ? -1 : 0;
     }
-        var states = {day:zzTrendJL(K.day), m15:zzTrendJL(K.m15), m5:zzTrendJL(K.m5)};
+    function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function endOf(bars) { return bars.length ? bars[bars.length - 1].t : ''; }
+    function barTime(k) { var t = endOf(K[k]); return t ? k === 'day' ? t.slice(4, 6) + '-' + t.slice(6, 8) + ' 收' : zzHHMMJL(t) + ' 收' : '—'; }
+    function tag(text, cls) { return '<span class="' + (cls || '') + '">' + esc(text) + '</span>'; }
+    function line() { return '<div class="mpb-wave-line">' + Array.prototype.slice.call(arguments).join('') + '</div>'; }
+    function rsoTag(k) { var v = rso[k]; return tag('RSO ' + zzRsoTextJL(v), v === 'hi' ? 'up' : v === 'lo' ? 'dn' : ''); }
+    function macdTag(k) { return tag('MACD ' + zzMacdTextJL(MD[k], K[k].length >= 27), zzDirClassJL(MD[k])); }
+    function purpleTag(per) {
+      var state = zzPurpleJL(per, cutoff, K['m' + per]);
+      return tag(state ? (state.on ? '紫柱 ' : '未同紫 ') + zzHHMMJL(state.bar.t) : '紫柱 —', state && state.on ? 'purple' : '');
+    }
+    function card(k, role, body) {
+      return '<div class="mpb-wave-card ' + zzDirClassJL(D[k]) + '"><div class="mpb-wave-head"><span>' + role + '</span><b>' + zzDirGlyphJL(D[k]) + '</b><small>' + barTime(k) + '</small></div><div class="mpb-wave-body">' + body + '</div></div>';
+    }
+
+    var states = { day: zzTrendJL(K.day), m15: zzTrendJL(K.m15), m5: zzTrendJL(K.m5) };
     var minuteDirection = dirOf(closes(K.m1));
-    var D = {day:states.day.dir, m15:states.m15.dir, m5:states.m5.dir, m1:minuteDirection.d};
-    var TH = {day:false, m15:false, m5:false, m1:minuteDirection.t};
-    var MD={day:macdOf(closes(K.day)),m15:macdOf(closes(K.m15)),m5:macdOf(closes(K.m5)),m1:macdOf(closes(K.m1))};
-    var RM=window.zpRsoMultiJL?window.zpRsoMultiJL():null, rso={day:RM&&RM[101],m15:RM&&RM[15],m5:RM&&RM[5],m1:RM&&RM[1]};
-        function icon(d,t){return d>0?(t?'△':'▲'):d<0?(t?'▽':'▼'):'—';}
-    function iconT(k){return icon(D[k],TH[k]);}
-    function cls(d){return d>0?'up':d<0?'dn':'flat';}
-    function subCls(d){return d>0?'r':d<0?'g':'';}
-    function rName(v){return v==='hi'?'高':v==='lo'?'低':v==='mid'?'中':'—';}
-        function tier(role,per,d,subs,t){
-            return '<div class="mpb-tier '+cls(d)+'"><div class="mpb-role">'+role+'</div><div class="mpb-per">'+per+'</div><div class="mpb-dir" title="'+(t?'贴线：差距不到0.1%，随时可能翻向':'EMA13/26 方向')+'">'+icon(d,t)+'</div>'+subs+'</div>';
-    }
-    function subs3(k){
-      return '<span class="mpb-sub '+subCls(D[k])+'" title="'+(TH[k]?'贴线，差距不到0.1%':'')+'">EMA'+(D[k]>0?'顺':D[k]<0?'空':'盘')+(TH[k]?'≈':'')+'</span>'+
-        '<span class="mpb-sub '+(rso[k]==='hi'?'r':rso[k]==='lo'?'g':'')+'">RSO '+rName(rso[k])+'</span>'+
-        '<span class="mpb-sub '+subCls(MD[k])+'">MACD '+icon(MD[k])+'</span>';
-    }
-    var entrySubs=['m5','m1'].map(function(k){return '<span class="mpb-sub '+subCls(D[k])+'">'+(k==='m5'?'5分':'1分')+iconT(k)+' · RSO'+rName(rso[k])+'</span>';}).join('')+
-      '<span class="mpb-sub">MACD 5'+icon(MD.m5)+' / 1'+icon(MD.m1)+'</span>';
-    var tiers=tier('趋势背景','日线',D.day,subs3('day'),TH.day)+
-      tier('盘中方向','15分',D.m15,subs3('m15'),TH.m15)+
-      tier('短线方向','5分 / 1分参考',D.m5,entrySubs,TH.m5);
-    var cells=[['日线','day'],['15分','m15'],['5分','m5'],['1分','m1']].map(function(x){var v=rso[x[1]];return '<div class="mpb-cell '+(v||'')+'">'+x[0]+'<b>'+rName(v)+'</b></div>';}).join('');
-        /* 12-04 用户：原来日线“盘”、没数据、真分歧都写「分歧观望」，分不清 → 分四种写；「小周期回调中」原来写死，现在看5分实际方向 */
-    var aligned = D.day ? [D.day, D.m15, D.m5].filter(function(d){return d === D.day;}).length : 0;
-    var cp=null;try{var _cp=JSON.parse(localStorage.getItem('jl_cockpit_state_v1')||'null'),_de=K.day.length?String(K.day[K.day.length-1].t).replace(/\D/g,'').slice(0,8):'';
-      if(_cp&&_cp.code===STK.code&&_cp.lv==='日'&&String(_cp.end).replace(/\D/g,'').slice(0,8)===_de&&Date.now()-_cp.at>=0&&Date.now()-_cp.at<864e5)cp=_cp;}catch(eCp){}
-    var td=states.day, t15=states.m15, t5=states.m5;
-    var word=zzResoStateJL(td,t15,t5), status='warn', color='#ffd21f';
-    var endOf=function(bars){return bars.length?bars[bars.length-1].t:'';};
-    var clockMinute=hmMin(+cutoff.slice(8));
-    var cal=window.parent && window.parent.JLReso, prior=cal && cal.previousSession && cal.previousSession(sd.slice(0,4)+'-'+sd.slice(4,6)+'-'+sd.slice(6));
-    var expectedDay=clockMinute>=900?sd:String(prior||'').replace(/-/g,'');
-    var complete=expectedDay && endOf(K.day).slice(0,8)===expectedDay &&
-      endOf(K.m15)===zzExpectedJL(15,cutoff,false) && endOf(K.m5)===zzExpectedJL(5,cutoff,false);
-    var session=+q.wall.slice(8), historical=sd<q.wall.slice(0,8);
-    var closed=clockMinute>=900 || (clockMinute===690 && session>=1130 && session<1300);
+    var D = { day: states.day.dir, m15: states.m15.dir, m5: states.m5.dir, m1: minuteDirection.d };
+    var MD = { day: macdOf(closes(K.day)), m15: macdOf(closes(K.m15)), m5: macdOf(closes(K.m5)), m1: macdOf(closes(K.m1)) };
+    var RM = window.zpRsoMultiJL ? window.zpRsoMultiJL() : null;
+    var rso = { day: RM && RM[101], m15: RM && RM[15], m5: RM && RM[5], m1: RM && RM[1] };
+    var summary = zzWaveSummaryJL(D);
+
+    var clockMinute = hmMin(+cutoff.slice(8));
+    var cal = window.parent && window.parent.JLReso;
+    var prior = cal && cal.previousSession && cal.previousSession(sd.slice(0, 4) + '-' + sd.slice(4, 6) + '-' + sd.slice(6));
+    var expectedDay = clockMinute >= 900 ? sd : String(prior || '').replace(/-/g, '');
+    var complete = expectedDay && endOf(K.day).slice(0, 8) === expectedDay && endOf(K.m15) === zzExpectedJL(15, cutoff, false) && endOf(K.m5) === zzExpectedJL(5, cutoff, false);
+    var session = +q.wall.slice(8), historical = sd < q.wall.slice(0, 8);
+    var closed = clockMinute >= 900 || (clockMinute === 690 && session >= 1130 && session < 1300);
     var usable = complete && (q.fresh || closed) && !(historical && clockMinute < 900);
-    if(historical && clockMinute < 900)word='历史快照不完整';
-    else if(!q.fresh && !closed)word='行情停更 · 等待确认';
-    else if(!complete)word='等待对应周期收线';
-    else if(word==='三周期上行确认'){status='hold';color='#f23645';}
-    else if(word==='三周期下行确认'){status='exit';color='#22ab94';}
-    if (usable && cp && cp.state==='共振空') {
-      word='驾驶舱提示风险 · '+word; status='warn'; color='#ffd21f';
+    if (!usable) {
+      summary.word = historical && clockMinute < 900 ? '历史快照不完整' : !q.fresh && !closed ? '行情停更 · 等待确认' : '等待对应周期收线';
+      summary.status = 'warn'; summary.color = '#ffd21f';
     }
-    var hint='快照 '+sd.slice(4,6)+'-'+sd.slice(6)+' '+zzHHMMJL(cutoff);
-    if (closed) hint+=' · 收线复盘';
-    function observation(per, bars) {
-      var state = zzPurpleJL(per, cutoff, bars);
-      return state ? zzHHMMJL(state.bar.t) + (state.on ? ' 紫' : ' 未同紫') : '待确认';
+    var hint = '快照 ' + sd.slice(4, 6) + '-' + sd.slice(6) + ' ' + zzHHMMJL(cutoff) + (closed ? ' · 收线复盘' : ' · 方向按已收线K');
+
+    var pos = zzDayPositionJL(K.day, cur), Wv = window.__JLWV, okW = !!(Wv && Wv.code === STK.code);
+    var dayBody = line(tag(pos.ok ? '20日' + pos.zone + ' ' + pos.pos + '%' : '20日位置 —')) +
+      line(tag('波段 ' + (okW ? Wv.pos ? '持有' : '空仓' : '—')), rsoTag('day'), macdTag('day'));
+    var F = window.__FFCUMJL, okF = !!(F && F.code === STK.code && F.date === sd && Number.isFinite(F.v));
+    var fundDir = okF ? F.d > 0 ? 1 : F.d < 0 ? -1 : F.v > 0 ? 1 : F.v < 0 ? -1 : 0 : 0;
+    var fundText = okF ? '累计 ' + zzMoneyJL(F.v) + ' · 15分 ' + zzMoneyJL(F.d) : '资金 —';
+    var m15Body = line(purpleTag(15)) + line(tag(fundText, zzDirClassJL(fundDir))) + line(rsoTag('m15'), macdTag('m15'));
+    var m5Body = line(purpleTag(5)) + line(rsoTag('m5'), macdTag('m5')) + line(tag(D.m5 === D.m15 && D.m5 ? '与15分同向' : !D.m5 ? '节奏待确认' : D.m15 > 0 ? '相对15分回调' : D.m15 < 0 ? '相对15分反弹' : '15分待确认'));
+    var tiers = card('day', '日线 · 中波段背景', dayBody) + card('m15', '15分 · 波段方向', m15Body) + card('m5', '5分 · 短线节奏', m5Body);
+
+    var resoHtml = '';
+    try {
+      var nx = cal && cal.next && cal.next(STK.code), e = nx || (cal && cal.ensure && cal.ensure(STK.code));
+      if (e && Array.isArray(e.levels)) {
+        var sourceName = { atr: 'ATR', prevHL: '昨高低', hl5: '五日高低', gap: '缺口', fib: '斐波' };
+        var above = e.levels.filter(function (x) { return x && x.p > cur; }).sort(function (a, b) { return a.p - b.p; })[0];
+        var below = e.levels.filter(function (x) { return x && x.p <= cur; }).sort(function (a, b) { return b.p - a.p; })[0];
+        var level = function (name, x) {
+          var src = x && Array.isArray(x.srcs) ? x.srcs.map(function (s) { return sourceName[s] || s; }).join('·') : '';
+          return '<div class="mpb-reso-level">' + name + '<b>' + (x ? Number(x.p).toFixed(2) : '—') + '</b><span>' + esc(src + (x && x.hit ? ' · 已碰' : '')) + '</span></div>';
+        };
+        resoHtml = '<div class="mpb-reso-levels">' + level('上方共振', above) + level('下方共振', below) + '</div><div class="mpb-tref">' + (nx ? '明日' : '今日') + '共振位 · 原引擎只读' + (e.stale ? ' · 日K待核对' : '') + '</div>';
+      }
+    } catch (eR) { }
+
+    function spreadText(t) { return t.spread == null ? '—' : (t.spread > 0 ? '+' : '') + t.spread.toFixed(2); }
+    function whyOf(k, nm) {
+      var cs = closes(K[k]); if (!cs || cs.length < 27) return nm + ' K线不足27根';
+      var l = cs[cs.length - 1], a = ema(cs, 13), b = ema(cs, 26);
+      return nm + ' 收 ' + l.toFixed(2) + (l === a ? ' = ' : l > a ? ' > ' : ' < ') + 'EMA13 ' + a.toFixed(2) + '，EMA13 ' + (a === b ? '= ' : a > b ? '> ' : '< ') + 'EMA26 ' + b.toFixed(2);
     }
-    var purpleLine = usable ?
-      '紫柱观察　5分 '+observation(5,K.m5)+'　15分 '+observation(15,K.m15) : '紫柱观察 · 等待完整行情';
-    function spreadText(t){return t.spread==null?'—':(t.spread>0?'+':'')+t.spread.toFixed(2);}
-    var strength='均线差 / ATR14　日 '+spreadText(td)+'　15分 '+spreadText(t15)+'　5分 '+spreadText(t5);
-        /* 12-04 用户：止损原来只算多头、也不管结论方向 → 多头=22日高−3ATR / 压力=20日高；日线向下时换成空头=22日低+3ATR / 支撑=20日低 */
-    var chandStop=null,chandStopS=null,res20=null,sup20=null;
-    if(K.day.length>=23){
-      var dk=K.day.slice(-22), prev=K.day[K.day.length-23].c, tr=[];
-      dk.forEach(function(b){tr.push(Math.max(b.h-b.l,Math.abs(b.h-prev),Math.abs(b.l-prev)));prev=b.c;});
-      var atr=tr.slice(-14).reduce(function(a,b){return a+b;},0)/14;
-      chandStop=+(Math.max.apply(null,dk.map(function(b){return b.h;}))-3*atr).toFixed(2);
-      chandStopS=+(Math.min.apply(null,dk.map(function(b){return b.l;}))+3*atr).toFixed(2);
-    }
-    if(K.day.length>=20){
-      var dk20=K.day.slice(-20);
-      res20=+Math.max.apply(null,dk20.map(function(b){return b.h;})).toFixed(2);
-      sup20=+Math.min.apply(null,dk20.map(function(b){return b.l;})).toFixed(2);
-    }
-    var lv = D.day < 0 ? [['空头跟踪线',chandStopS],['20日低点',sup20]] :
-      D.day > 0 ? [['多头跟踪线',chandStop],['20日高点',res20]] : [['20日低点',sup20],['20日高点',res20]];
-        /* 12-04 用户「EMA顺啥意思/依据要说清楚」(借鉴流光驾驶舱 recentAnalysis 的 why)：结论后面写清 收盘价 与 EMA13/26 的关系 */
-    function whyOf(k,nm){var cs=closes(K[k]);if(!cs||cs.length<27)return nm+' K线不足27根';var l=cs[cs.length-1],a=ema(cs,13),b=ema(cs,26);return nm+' 收 '+l.toFixed(2)+(TH[k]?' ≈ ':' '+(l===a?'=':l>a?'>':'<')+' ')+'EMA13 '+a.toFixed(2)+'，EMA13 '+(a===b?'=':a>b?'>':'<')+' EMA26 '+b.toFixed(2);}
-    var why=[whyOf('day','日线'),whyOf('m15','15分'),whyOf('m5','5分')];
-    var whyHtml=usable?'<span class="mpb-why">收线依据 · '+why.join('；')+'</span>':'';
-    /* 12-04 用户「该不该抛哪里看」(借鉴流光驾驶舱 turnAlerts)：转弱/转强 只列此刻的状态，不是历史提醒；RSO 不看1分(太频繁) */
-    var w=[],sg=[],F=window.__FFCUMJL,Wv=window.__JLWV,okW=!!(Wv&&Wv.code===STK.code),rn={day:'日线',m15:'15分',m5:'5分'};
-    if(cp){w.push('驾驶舱 '+cp.state+(cp.why&&cp.why.length?'：'+cp.why[0]:''));}
-    ['day','m15','m5'].forEach(function(k){if(rso[k]==='hi')w.push('RSO '+rn[k]+'在高位');else if(rso[k]==='lo')sg.push('RSO '+rn[k]+'在低位');});
-    if(D.m15>0&&MD.m15<0)w.push('15分MACD绿柱');if(D.m15<0&&MD.m15>0)sg.push('15分MACD红柱');
-    /* 12-04 用户「参考的那几项为什么只体现RSO」: 驾驶舱的 三线顶/DK空↓/庄控转绿/趋势顶柱/乖离H1高位回落 —— 作战屏里都有同口径副图(jl_sx/jl_dk/jl_zd/jl_huo), 都按日线最新一根算; 这三个脚本原是点副图才加载, 这里没加载就先加载, 下次刷新补上 */
-    try{['jl_sx.js','jl_dk.js','jl_zd.js'].forEach(function(f){if(!document.querySelector('script[data-mpt][src^="'+f+'"]')){var sc=document.createElement('script');sc.src=f+'?v=1';sc.setAttribute('data-mpt','1');sc.onload=function(){this.setAttribute('data-ok','1');try{mptMiniJL();}catch(e1){ }};sc.onerror=function(){this.setAttribute('data-err','1');try{mptMiniJL();}catch(e1){ }};document.head.appendChild(sc);}});}catch(eL){ }
-    var db=K.day,cap=null;try{var co=JSON.parse(localStorage.getItem('zp_sx_cap_'+STK.code)||'null');if(co&&Date.now()-co.at<432e5)cap=co.v||co.cap||null;}catch(eC){ }
-    try{if(window.JLSx&&db.length>=55){var rS=JLSx.calc(db,cap),j=rS.n-1;if(rS.ding&&rS.ding[j])w.push('日线三线看顶区');if(rS.keng&&rS.keng[j])sg.push('日线三线黄金坑');}}catch(eS){ }
-    try{if(window.JLDk&&db.length>=30){var rK=JLDk.calc(db),j2=rK.n-1;if(rK.xk&&rK.xk[j2])w.push('日线DK空↓');if(rK.xd&&rK.xd[j2])sg.push('日线DK多↑');}}catch(eD){ }
-    try{if(window.JLZd&&db.length>=120){var rZ=JLZd.calc(db,cap),j3=rZ.n-1,zk=rZ.庄控||[];if(rZ.顶柱&&rZ.顶柱[j3])w.push('日线趋势顶柱');if(rZ.入场柱&&rZ.入场柱[j3])sg.push('日线趋势入场');if(j3>0&&zk[j3]<0&&zk[j3-1]>=0)w.push('日线庄控转绿');if(j3>0&&zk[j3]>0&&zk[j3-1]<=0)sg.push('日线庄控转红');}}catch(eZ){ }    try{if(window.JLHuo&&db.length>=30){var rH=JLHuo.calc(db),j4=rH.n-1,h1=rH.H1||[];if(j4>0&&h1[j4]>=5&&h1[j4]<h1[j4-1])w.push('日线乖离H1涨多回落 '+h1[j4].toFixed(1)+'%');if(j4>0&&h1[j4]<=-5&&h1[j4]>h1[j4-1])sg.push('日线乖离H1超跌反弹 '+h1[j4].toFixed(1)+'%');}}catch(eH){ }try{if(F&&F.code===STK.code&&F.rows&&F.rows.length>=6&&window.ffTurnPtsJL){var T=ffTurnPtsJL(F.rows),e=T[T.length-1];if(e){var hm=e.hm.slice(0,2)+':'+e.hm.slice(2);if(e.tp<0)w.push('主力 '+hm+' 起流出');else sg.push('主力 '+hm+' 起流入');}}}catch(eF){ }
-    if(okW){if(Wv.pos){if(Wv.cl>0&&cur<=Wv.cl)w.push('到清仓线 '+Wv.cl.toFixed(2));if(Wv.Z1>0&&cur>=Wv.Z1&&!Wv.s1)w.push('到+15%减仓位 '+Wv.Z1.toFixed(2));if(Wv.Z2>0&&cur>=Wv.Z2&&!Wv.s2)w.push('到+35%减仓位 '+Wv.Z2.toFixed(2));if(Wv.s1===1&&Wv.b1>0)sg.push('①减仓后接回价 '+Wv.b1.toFixed(2));}else if(Wv.bk>0&&cur<=Wv.bk)sg.push('到买回线 '+Wv.bk.toFixed(2));}
-    if(res20>0&&cur<=res20&&cur/res20-1>=-.03)w.push('贴近20日高 '+res20.toFixed(2));
-    var trRow=function(c,nm,a){return '<div class="mpb-tr '+c+'" title="只看现在这一刻的状态，不是历史提醒；RSO 不看1分"><b>'+nm+'</b><span>'+(a.length?a.map(function(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}).join('；'):'当前无')+'</span></div>';};
-    var turns=(document.querySelector('script[data-mpt][data-err]')?'<div class="mpb-tr n"><b>没接上</b><span>三线、DK、庄控、趋势、乖离的脚本没加载到（index.html 要和 jl_ 开头的 js 放在同一个文件夹）</span></div>':'')+'<div class="mpb-turn">'+trRow('w','转弱',w)+trRow('s','转强',sg)+'</div>';
-    var levels='<div class="mpb-levels">'+lv.map(function(x){return '<div class="mpb-level">'+x[0]+'<b>'+(x[1]||'—')+'</b></div>';}).join('')+'</div>';
-        if(word==='数据不足')status='nodata';
-    h.innerHTML='<div class="mpb-verdict '+status+'"><b style="color:'+color+'">'+word+'</b><span>'+hint+'</span>'+whyHtml+'</div>'+
-      '<div class="mpb-note">'+purpleLine+'</div>'+
-      (usable?'<div class="mpb-align"><span>与日线同向</span><div class="mpb-track"><div class="mpb-fill" style="width:'+
-      (aligned/3*100)+'%;background:'+color+'"></div></div><b>'+(D.day?aligned+'/3':'日线待确认')+'</b></div>':'')+
-      '<div class="mpb-tiers">'+tiers+'</div>'+
-      '<div class="mpb-note">'+strength+'</div>'+
-      '<div class="mpb-note">RSO 实时参考 · 近120根</div><div class="mpb-rso">'+cells+'</div>'+
-      (usable?turns+levels:'');
-    if(tt)tt.innerHTML='<b style="color:'+color+'">'+word+'</b>';
-  } catch(eM) { if(tt)tt.textContent=''; h.innerHTML='<div class="dr"><span class="t" style="color:#cfd8e6">—</span></div>'; }
+    var evidence = '<div>' + esc(whyOf('day', '日线')) + '</div><div>' + esc(whyOf('m15', '15分')) + '</div><div>' + esc(whyOf('m5', '5分')) + '</div>' +
+      '<div>均线差 / ATR14　日 ' + spreadText(states.day) + '　15分 ' + spreadText(states.m15) + '　5分 ' + spreadText(states.m5) + '</div>' +
+      (pos.ok ? '<div>20日高 ' + pos.hi.toFixed(2) + ' / 低 ' + pos.lo.toFixed(2) + '；位置按现价在此区间计算</div>' : '');
+
+    /* 其他日线副图状态仍保留，但默认折叠；它们不投票改变日/15/5的收线方向。 */
+    var w = [], sg = [], cp = null;
+    try { var _cp = JSON.parse(localStorage.getItem('jl_cockpit_state_v1') || 'null'), _de = endOf(K.day).slice(0, 8); if (_cp && _cp.code === STK.code && _cp.lv === '日' && String(_cp.end).replace(/\D/g, '').slice(0, 8) === _de && Date.now() - _cp.at >= 0 && Date.now() - _cp.at < 864e5) cp = _cp; } catch (eCp) { }
+    if (cp) w.push('驾驶舱 ' + cp.state + (cp.why && cp.why.length ? '：' + cp.why[0] : ''));
+    try { ['jl_sx.js', 'jl_dk.js', 'jl_zd.js'].forEach(function (f) { if (!document.querySelector('script[data-mpt][src^="' + f + '"]')) { var sc = document.createElement('script'); sc.src = f + '?v=1'; sc.setAttribute('data-mpt', '1'); sc.onload = function () { this.setAttribute('data-ok', '1'); try { mptMiniJL(); } catch (e1) { } }; sc.onerror = function () { this.setAttribute('data-err', '1'); try { mptMiniJL(); } catch (e1) { } }; document.head.appendChild(sc); } }); } catch (eL) { }
+    var cap = null; try { var co = JSON.parse(localStorage.getItem('zp_sx_cap_' + STK.code) || 'null'); if (co && Date.now() - co.at < 432e5) cap = co.v || co.cap || null; } catch (eC) { }
+    try { if (window.JLSx && K.day.length >= 55) { var rS = JLSx.calc(K.day, cap), j = rS.n - 1; if (rS.ding && rS.ding[j]) w.push('日线三线看顶区'); if (rS.keng && rS.keng[j]) sg.push('日线三线黄金坑'); } } catch (eS) { }
+    try { if (window.JLDk && K.day.length >= 30) { var rK = JLDk.calc(K.day), j2 = rK.n - 1; if (rK.xk && rK.xk[j2]) w.push('日线DK空↓'); if (rK.xd && rK.xd[j2]) sg.push('日线DK多↑'); } } catch (eD) { }
+    try { if (window.JLZd && K.day.length >= 120) { var rZ = JLZd.calc(K.day, cap), j3 = rZ.n - 1, zk = rZ.庄控 || []; if (rZ.顶柱 && rZ.顶柱[j3]) w.push('日线趋势顶柱'); if (rZ.入场柱 && rZ.入场柱[j3]) sg.push('日线趋势入场'); if (j3 > 0 && zk[j3] < 0 && zk[j3 - 1] >= 0) w.push('日线庄控转绿'); if (j3 > 0 && zk[j3] > 0 && zk[j3 - 1] <= 0) sg.push('日线庄控转红'); } } catch (eZ) { }
+    try { if (window.JLHuo && K.day.length >= 30) { var rH = JLHuo.calc(K.day), j4 = rH.n - 1, h1 = rH.H1 || []; if (j4 > 0 && h1[j4] >= 5 && h1[j4] < h1[j4 - 1]) w.push('日线乖离H1涨多回落 ' + h1[j4].toFixed(1) + '%'); if (j4 > 0 && h1[j4] <= -5 && h1[j4] > h1[j4 - 1]) sg.push('日线乖离H1超跌反弹 ' + h1[j4].toFixed(1) + '%'); } } catch (eH) { }
+    var trRow = function (c, nm, a) { return '<div class="mpb-tr ' + c + '"><b>' + nm + '</b><span>' + (a.length ? a.map(esc).join('；') : '当前无') + '</span></div>'; };
+    if (usable) evidence += '<div class="mpb-turn">' + trRow('w', '转弱', w) + trRow('s', '转强', sg) + '</div>';
+
+    var oneMinute = '做T参考 · 不入中波段结论　1分' + zzDirGlyphJL(D.m1) + ' · MACD ' + zzMacdTextJL(MD.m1, K.m1.length >= 27) + ' · RSO ' + zzRsoTextJL(rso.m1);
+    h.innerHTML = '<div class="mpb-wave-verdict ' + summary.status + '"><b style="color:' + summary.color + '">' + summary.glyphs + '</b><strong style="color:' + summary.color + '">' + summary.word + '</strong><small>' + hint + '</small></div>' +
+      '<div class="mpb-wave-cards">' + tiers + '</div>' + resoHtml +
+      '<div class="mpb-tref">' + oneMinute + '</div>' +
+      '<details class="mpb-evidence"><summary>依据与数值</summary><div class="mpb-evidence-body">' + evidence + '</div></details>';
+    if (tt) tt.textContent = usable ? '已收线' : '待收线';
+  } catch (eM) { if (tt) tt.textContent = ''; h.innerHTML = '<div class="dr"><span class="t" style="color:#cfd8e6">—</span></div>'; }
 }

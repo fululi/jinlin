@@ -835,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=2"></script><script src="jl_ivshare.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=9"></script><script src="jl_atr_band.js?v=1"></script>   /* 12-04 Z2: 日级S/B共享算法, 缺口白标同源 */
+<script src="jl_tri.js?v=2"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=9"></script><script src="jl_atr_band.js?v=1"></script>
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -2547,6 +2547,14 @@ function scanLv(b, lv, today) {
   }
   return out;
 }
+function dailyBarsLiveJL(rows, today, live) {
+  var a = (rows || []).filter(function (b) { return dg(b.t).slice(0, 8) <= today; });
+  if (!live) return a;
+  var o = +live.o, h = +live.h, l = +live.l, c = +live.c;
+  if (![o, h, l, c].every(function (v) { return Number.isFinite(v) && v > 0; }) || h < Math.max(o, c) || l > Math.min(o, c)) return a;
+  /* 日K扫描必须含今天：历史接口的当日K可能缺失或未更新，用实时OHLC替换/补上今天这根。 */
+  return a.filter(function (b) { return dg(b.t).slice(0, 8) < today; }).concat({ t: today, o: o, h: h, l: l, c: c });
+}
 function zonesForLive(upto12, lastOv, nocache) {
   var key = upto12 + '|' + (lastOv || 0);
   if (!nocache && ZCACHE[key]) return ZCACHE[key];
@@ -2554,9 +2562,11 @@ function zonesForLive(upto12, lastOv, nocache) {
   var cut = function (arr) { return arr.filter(function (b) { var d = dg(b.t).slice(0, 8); if (d < E8) return true; if (d > E8) return false; return !!upto12 && dg(b.t).slice(0, 12) < upto12; }); };
   /* 1分K口径(tdt2 cutM1·STEP=5)：只用到上一个5分K窗口开始之前（≤T-5），当前窗口内的1分K不能用 */
   var cutM1 = function (arr) { return arr.filter(function (b) { var g = dg(b.t).slice(0, 12), d = g.slice(0, 8); if (d < E8) return true; if (d > E8) return false; if (!upto12) return false; var hm = +g.slice(8, 12), h = Math.floor(hm / 100), m = hm % 100 - 5; if (m < 0) { m += 60; h -= 1; } return g <= d + String(h * 100 + m).padStart(4, '0'); }); };
-  var dc = LIVE.hist.day.filter(function (b) { return dg(b.t).slice(0, 8) < E8; });
+  var dayRows = LIVE.hist.day || [];
+  var dc = dayRows.filter(function (b) { return dg(b.t).slice(0, 8) < E8; });
   var last = lastOv || (dc.length ? dc[dc.length - 1].c : LIVE.pc);
-  var src = { '日': dc, '30分': cut(LIVE.hist.m30), '15分': cut(LIVE.hist.m15), '5分': cut(LIVE.hist.m5), '1分': cutM1(LIVE.hist.m1) };
+  var liveDay = { t: E8, o: LIVE.open, h: dayHiJL(), l: dayLoJL(), c: LIVE.last };
+  var src = { '日': dailyBarsLiveJL(dayRows, E8, liveDay), '30分': cut(LIVE.hist.m30), '15分': cut(LIVE.hist.m15), '5分': cut(LIVE.hist.m5), '1分': cutM1(LIVE.hist.m1) };
   var all = [];
   LVORD.forEach(function (L) { if (src[L] && src[L].length > 2) all = all.concat(scanLv(src[L], L, E8)); });
   var raw = all.filter(function (g) { return !g.ft; });
@@ -8856,7 +8866,7 @@ setRange = function (lo, hi) {
       axisK(svg, A, F);
       if (liqOn) paintLiq(svg, A, function (i) { return A[i].cx; });
       paintOB(svg, A);   /* 12-03 用户: OB指标加到作战屏 */
-      paintVI(svg, A);   /* 12-04 IV共享只读图层 */
+      /* IV只由 zonesForLive/scanLv 实时链绘制；影线回补写 ft 后不得被共享缓存复画。 */
     } else {   /* 分时：LIQ 与 OB 共用当日1分K；12-04 补上原漏掉的 OB 绘制 */
       var T = agg(src(), 1).map(function (k) { k.cx = (X0F(k.s) + X0F(k.hm)) / 2; return k; }).filter(function (k) { return isFinite(k.cx); });
       if (liqOn) {   /* 11-10：等高/等低点常跨几天，最多接前4天计算，图上只画今天 */
@@ -8867,7 +8877,6 @@ setRange = function (lo, hi) {
         if (T.length) paintLiq(svg, TT, function (i) { return i < nH ? PX0 - 2 : TT[i].cx; });
       }
       paintOB(svg, T);
-      paintVI(svg, T);
     }
     try { window.zpVolInJL && zpVolInJL(); } catch (eVi) { }   /* 11-17晚: 主图底部量柱(蜡烛/分时都跟着视窗) */
     if (!window.zpPanning) try { declutter(svg); } catch (e) { }   /* 11-07: 手势中每帧对全图文字 getBBox 防叠, 手机上很卡 → 手势中跳过, 松手整套重画时再排 */
