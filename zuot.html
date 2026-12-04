@@ -590,7 +590,8 @@ function m15LegCalc(kl, atrD){
 /* 12-04 用户「本票历史上0.786后到0.618/0.382、之后还回不回1.618」: 用本票近30天15分K复盘大腿回撤,
    口径与 m15LegCalc 一致(同ATR14、同40根窗口); 只统计, 不是买卖建议. 样本<8 只报数字不报比例 */
 function legStatJL(m15, dk){
-  /* 自包含: 不依赖 m15LegCalc, 内部同口径找腿(20天窗口/同ATR14/同40根前瞻), 只统计不给建议 */
+  /* 12-04 用户「本票 0.786 → 回0.382 → 还冲不冲1.618」: 先碰0.786, 再按时间顺序看回0.618/0.5/0.382,
+     回到0.382之后再看到不到1.618. 上行腿=回撤(价位在上方), 下行腿=反弹(价位在下方). 只统计, 不是建议. */
   try{
     if(!m15||m15.length<60) return null;
     const B=m15.map(r=>[String(r[0]),+r[1],+r[2],+r[3],+r[4]]).filter(r=>r[2]>0&&r[3]>0);
@@ -623,14 +624,18 @@ function legStatJL(m15, dk){
       const kl=B.filter(r=>r[0].slice(0,8)<=d8).slice(-320);
       const lg=findLeg(kl); if(!lg) continue;
       const fwd=B.filter(r=>r[0].slice(0,8)>d8).slice(0,40); if(!fwd.length) continue;
-      const up=lg[0]>0,rng=lg[2]-lg[1]; if(!(rng>0)) continue;
-      const at=r=>up?fwd.some(b=>b[3]<=lg[2]-rng*r+1e-9):fwd.some(b=>b[2]>=lg[1]+rng*r-1e-9);
-      const i786=fwd.findIndex(b=>up?b[3]<=lg[2]-rng*.786+1e-9:b[2]>=lg[1]+rng*.786-1e-9);
+      const up=lg[0]>0, A=lg[1], Z=lg[2], mag=Math.abs(Z-A); if(!(mag>0)) continue;
+      const lv=r=>up?Z-mag*r:Z+mag*r;
+      const hit=(i,r)=>up?fwd[i][3]<=lv(r)+1e-9:fwd[i][2]>=lv(r)-1e-9;
+      let i786=-1; for(let i=0;i<fwd.length;i++){ if(hit(i,.786)){i786=i;break;} }
       if(i786<0) continue;
-      n++; if(at(.618))c618++; if(at(.5))c50++;
-      if(at(.382)){ c382++; rAll++;
-        const ext=up?lg[2]+rng*.618:lg[1]-rng*.618, rest=fwd.slice(i786+1);
-        if(rest.some(b=>up?b[2]>=ext-1e-9:b[3]<=ext+1e-9)) rOk++; }
+      n++;
+      const firstAfter=r=>{ for(let i=i786+1;i<fwd.length;i++) if(hit(i,r)) return i; return -1; };
+      const i618=firstAfter(.618), i50=firstAfter(.5), i382=firstAfter(.382);
+      if(i618>=0)c618++; if(i50>=0)c50++;
+      if(i382>=0){ c382++; rAll++;
+        const ext=up?Z+mag*.618:Z-mag*.618;
+        if(fwd.slice(i382+1).some(b=>up?b[2]>=ext-1e-9:b[3]<=ext+1e-9)) rOk++; }
     }
     const pc=v=>Math.round(v/Math.max(n,1)*100)+'%';
     return {n:n,p618:pc(c618),p50:pc(c50),p382:pc(c382),rAll:rAll,rOk:rOk};
