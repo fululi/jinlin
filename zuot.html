@@ -590,27 +590,47 @@ function m15LegCalc(kl, atrD){
 /* 12-04 用户「本票历史上0.786后到0.618/0.382、之后还回不回1.618」: 用本票近30天15分K复盘大腿回撤,
    口径与 m15LegCalc 一致(同ATR14、同40根窗口); 只统计, 不是买卖建议. 样本<8 只报数字不报比例 */
 function legStatJL(m15, dk){
+  /* 自包含: 不依赖 m15LegCalc, 内部同口径找腿(20天窗口/同ATR14/同40根前瞻), 只统计不给建议 */
   try{
     if(!m15||m15.length<60) return null;
-    const bars=m15.map(b=>({t:String(b[0]),o:+b[1],h:+b[2],l:+b[3],c:+b[4]})).filter(b=>b.h>0&&b.l>0);
-    const days=[...new Set(bars.map(b=>b.t.slice(0,8)))].sort(), atrD=(function(){
-      if(!dk||dk.length<2) return 0; const tr=[];
+    const B=m15.map(r=>[String(r[0]),+r[1],+r[2],+r[3],+r[4]]).filter(r=>r[2]>0&&r[3]>0);
+    if(B.length<60) return null;
+    const atrD=(function(){ if(!dk||dk.length<2) return 0; const tr=[];
       for(let i=1;i<dk.length;i++){ const h=+dk[i][2],l=+dk[i][3],pc=+dk[i-1][4]; if(h>0&&l>0&&pc>0) tr.push(Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc))); }
       const a=tr.slice(-14); return a.length?a.reduce((x,y)=>x+y,0)/a.length:0; })();
+    const days=[...new Set(B.map(r=>r[0].slice(0,8)))].sort();
+    function findLeg(kl){
+      if(kl.length<10) return null;
+      const rev=Math.max(atrD*0.3, kl[kl.length-1][4]*0.003);
+      let piv=[],d=0,eH=-Infinity,eL=Infinity,eHi=0,eLi=0;
+      for(let i=0;i<kl.length;i++){ const h=kl[i][2],l=kl[i][3];
+        if(d>=0){ if(h>eH){eH=h;eHi=i;} if(eH-l>=rev){piv.push(['H',eH,eHi]);d=-1;eL=l;eLi=i;} }
+        if(d<=0){ if(l<eL){eL=l;eLi=i;} if(h-eL>=rev){piv.push(['L',eL,eLi]);d=1;eH=h;eHi=i;} } }
+      let hiI=0,loI=0;
+      for(let i=0;i<kl.length;i++){ if(kl[i][2]>kl[hiI][2])hiI=i; if(kl[i][3]<kl[loI][3])loI=i; }
+      const hi=kl[hiI][2],lo=kl[loI][3];
+      let sL=null; piv.forEach(q=>{ if(q[0]==='L'&&q[2]<hiI&&(!sL||q[1]<sL[1])) sL=q; });
+      if(sL&&hi-sL[1]>=rev){ let pb=Infinity; for(let i=hiI;i<kl.length;i++) if(kl[i][3]<pb)pb=kl[i][3];
+        if(pb>sL[1]) return [1,sL[1],hi]; }
+      let sH=null; piv.forEach(q=>{ if(q[0]==='H'&&q[2]<loI&&(!sH||q[1]>sH[1])) sH=q; });
+      if(sH&&sH[1]-lo>=rev){ let rb=-Infinity; for(let i=loI;i<kl.length;i++) if(kl[i][2]>rb)rb=kl[i][2];
+        if(rb<sH[1]) return [-1,sH[1],lo]; }
+      return null;
+    }
     let n=0,c618=0,c50=0,c382=0,rAll=0,rOk=0;
-    for(let di=0; di<days.length-1; di++){
-      const d8=days[di], kl=bars.filter(b=>b.t.slice(0,8)<=d8).slice(-320);
-      if(kl.length<20) continue;
-      const lg=m15LegCalc(kl, atrD); if(!lg) continue;
-      const fwd=bars.filter(b=>b.t.slice(0,8)>d8).slice(0,40); if(!fwd.length) continue;
-      const up=lg.dir>0, rng=lg.b-lg.a; if(!(rng>0)) continue;
-      const at=r=>up?fwd.some(b=>b.l<=lg.b-rng*r+1e-9):fwd.some(b=>b.h>=lg.a+rng*r-1e-9);
-      const i786=fwd.findIndex(b=>up?b.l<=lg.b-rng*.786+1e-9:b.h>=lg.a+rng*.786-1e-9);
+    for(let di=0;di<days.length-1;di++){
+      const d8=days[di];
+      const kl=B.filter(r=>r[0].slice(0,8)<=d8).slice(-320);
+      const lg=findLeg(kl); if(!lg) continue;
+      const fwd=B.filter(r=>r[0].slice(0,8)>d8).slice(0,40); if(!fwd.length) continue;
+      const up=lg[0]>0,rng=lg[2]-lg[1]; if(!(rng>0)) continue;
+      const at=r=>up?fwd.some(b=>b[3]<=lg[2]-rng*r+1e-9):fwd.some(b=>b[2]>=lg[1]+rng*r-1e-9);
+      const i786=fwd.findIndex(b=>up?b[3]<=lg[2]-rng*.786+1e-9:b[2]>=lg[1]+rng*.786-1e-9);
       if(i786<0) continue;
       n++; if(at(.618))c618++; if(at(.5))c50++;
       if(at(.382)){ c382++; rAll++;
-        const ext=up?lg.b+rng*.618:lg.a-rng*.618, rest=fwd.slice(i786+1);
-        if(rest.some(b=>up?b.h>=ext-1e-9:b.l<=ext+1e-9)) rOk++; }
+        const ext=up?lg[2]+rng*.618:lg[1]-rng*.618, rest=fwd.slice(i786+1);
+        if(rest.some(b=>up?b[2]>=ext-1e-9:b[3]<=ext+1e-9)) rOk++; }
     }
     const pc=v=>Math.round(v/Math.max(n,1)*100)+'%';
     return {n:n,p618:pc(c618),p50:pc(c50),p382:pc(c382),rAll:rAll,rOk:rOk};
