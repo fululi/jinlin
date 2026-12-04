@@ -3253,7 +3253,7 @@ function ampChipsJL() {
   try { var pb = priceBarJL(A); if (pb) { var ab = '<span class="hk hkA amp ampBx l' + A.alv + (A.afl ? ' fl' : '') + '"><b class="av">' + A.amp.toFixed(1) + '<i> / ' + A.avg.toFixed(1) + '</i></b><b class="' + (A.avg - A.amp > 0.05 ? 'w">剩 ' + (A.avg - A.amp).toFixed(1) : 'ov">超 ' + (A.amp - A.avg).toFixed(1)) + '%</b></span>'; window.__zpAbJL = ab;   /* 11-17: 振幅框挪到现价下面的胶囊行(zpHdrPlaceJL) */ h = pb + h.replace(/<span class="hk hkA amp [^"]*">(?:(?!<span class="hk)[\s\S])*?<\/span>(?=<span|$)/, ''); } hs.classList.toggle('pbOn', !!pb); } catch (ePb) { }
   try { var sw = daySwingJL(); if (sw) h += sw; } catch (eSw) { }
   try { var dg1 = dayGradeJL(); if (dg1) h += dg1; } catch (eDg) { }
-  try { var ev1 = envChipJL(); if (ev1) h += ev1; } catch (eEv) { }
+  /* 12-05 用户: 顶部市场/板块格撤掉——周期共振卡板块/资金行已含同源数据, 两市主力占成交并入卡内市场灯 */
   try { var rs1 = rsoChipJL(); if (rs1) h += rs1; } catch (eRs) { }   /* 现在只剩「本票主力」格 */
   /* 11-13 用户: 顶部「意愿」格撤掉(开关在意愿格右上 ◉/≋); RSO 1/5/15/日 四格+结论格撤掉, 改放到 RSO 副图标题旁(rsoTagsJL) + 到高/低位弹提醒 */
   /* 11-19晚4批 历史包袱清理: header段提示死分支已删(11-12被卡内.acSeg替代后 &&0 关了7天) */
@@ -3598,8 +3598,7 @@ function rsoChipJL() {
   try { sbAlertJL(); } catch (eSB) { }
   try { pullDayWeekJL(M); } catch (eP2) { }
   /* 11-19晚4批 历史包袱清理: RSO三周期chip死块已删(M&&0关闭的死代码, s由后续F块继续拼接) */
-  var F = window.__FFCUMJL; if (F && F.code === STK.code && Date.now() - F.t < 180000) { var fm = function (x) { return (x >= 0 ? '+' : '−') + (Math.abs(x) >= 1e8 ? (Math.abs(x) / 1e8).toFixed(2) + '亿' : Math.round(Math.abs(x) / 1e4) + '万'); };
-    s += '<span class="hk hkA ffc"><i>主力</i><b class="' + (F.v >= 0 ? 'u' : 'd') + '">' + fm(F.v) + '</b>' + (F.d ? ' <i>15m</i><b class="' + (F.d >= 0 ? 'u' : 'd') + '">' + fm(F.d) + '</b>' : '') + '</span>'; }
+  /* 12-05 用户: 顶部「主力(累计+15m)」格撤掉——周期共振卡 15分卡已有同源资金; rsoZoneAlertJL 等提醒引擎调用保留 */
   return s;
 }
 /* 11-12 用户(设计稿v5): 今日共振 | 日线波段 并排两张小卡; 点卡片 = 撑满一行看全(共振位展开原来那张完整卡); 右上 ▴ = 折叠/展开. 只读数据, 不改算法 */
@@ -6006,7 +6005,7 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
     sg.insertBefore(b, sg.firstChild); }, 1500);
 })();
 </script>
-<script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=1"></script>
+<script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=2"></script>
 </body><style>
 /* 11-15 用户: 我的T栏字体小细亮白, 顶部留距不压副图 */
 #myT{margin-top:8px!important}
@@ -10191,7 +10190,7 @@ function zpHdrPlaceJL(hs, A) {
   var ch = $('zpChipsJL');
   if (ch) { var dg0 = hs.querySelector('.pbDg'); if (dg0) ch.appendChild(dg0); window.__zpAbJL = '';   /* 11-23c 用户「振幅卡上移」(效果图v3): 顶上「振 8.2/6.6 超1.7%」和球重复, 不放 */ }
   var lg = hs.querySelector('.pbLg'), td = hs.querySelector('.hk.dg'); if (lg && td) lg.appendChild(td);   /* 今日格 放到 常见高低 右边 */
-  try { var fr = zpFlowRowJL(); if (fr) hs.insertAdjacentHTML('afterbegin', fr); } catch (eF) { }
+  /* 12-05 用户: 顶部资金三灯撤掉——周期共振卡资金行已含个股/板块/市场灯 */
   try { var gg = $('zpGaugeJL'); if (gg) { var sv = zpGaugeJL(A); if (gg.__s !== sv) { gg.innerHTML = sv; gg.__s = sv; } } } catch (eG) { }
 }
 /* 资金三灯: 读首页 window.jlFlowLightsJL(code)(= 持仓页「资金 ● 个股 ● 板块 ● 市场 / 结构风险」同一份 resoDataJL+rsRiskJL), 不新发请求 */
