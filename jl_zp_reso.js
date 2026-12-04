@@ -1,6 +1,16 @@
 /* 周期共振 · 已收线确认。作战屏在原有全部脚本之后、首次轮询之前以普通 script 加载本文件一次。
  * 复用原 zpZzCalc、hmMin、zzBucketJL 和三屏样式；实时行情为北京时间、K线标签为结束时间。
  * 15分优先用已收原生K，缺时以三根完整5分K合成。趋势和紫柱提供行情观察。
+ * 1205 方向口径改为 EMA13/EMA26 上下关系（12-04 回测验证的口径）；「贴线」只做提示，不再把方向判成待确认。
+ * 1205b v4 接入: 结论词对齐五档(多/空/分歧——板块未验证不升「强」); 共振条5格=日/15分/5分亮方向色, 板块/资金画虚线不计分(非概率);
+ *   板块/资金两行只读首页 jlLinkInputJL / jlFlowLightsJL(零新增请求); 资金按 12-05 吸筹检验定为展示路(相对优势稳定、绝对收益≈0、非反转信号); 新增风险/动作行。
+ * 1205c 视觉重做(只改皮): 指标徽章化(RSO/MACD/紫柱/20日/波段=灰标签+带色值)、共振条加日/15分/5分/板块/资金刻度、
+ * 1205d 提亮版: 1205c 结构原样保留, 只修灰色小字——全部字号>=10px、白字透明度>=.78, 次级文字亮白(.8+), 明亮清晰。
+ * 1205e 清新版: 按用户定调撤大撤粗——结论词/共振位数值回 13px、方向箭头回 24px、非概率行去粗, 次级文字统一 10px 常规亮白(基准=「今日共振位」行)。
+ * 1205f 终版: 整体再提亮(.88~.96); 删「做T参考·不入中波段结论」行; 「已测:相对优势·非反转」改蓝色信息框+ⓘ悬停说明;
+ * 1205g 去重复: 市场灯补「两市主力 占成交%」(同源 jlLinkInputJL().mf.ratio)——顶部「市场/板块」格随后撤掉, 信息不丢。
+ *   「刚转弱/刚转强」等说明行加方向色三角(弱=绿▼/强=红▲)。今日/明日共振位行(用户点名基准)保留。
+ *   结论区/三周期卡/板块资金/风险动作分区配色、风险动作独立横条; 全部文案、数据入口、方向口径、转向提醒不动。
  */
 function zzClockJL(ms) {
   return new Date(ms + 8 * 3600000).toISOString().slice(0, 16).replace(/\D/g, '');
@@ -61,21 +71,22 @@ function zzBarsJL(per, cutoff) {
   return Array.from(merged.values()).sort(function (a,b) { return a.t.localeCompare(b.t); });
 }
 
-// 两根收线确认，并以ATR14衡量均线间距。阈值是显示规则，不是胜率估计。
+// 方向 = EMA13 在 EMA26 之上为多、之下为空（12-04 回测口径：日+15分同向 夏普 1.00/0.28）。
+// 1205 实测(600105+603986, 2020-02~2026-12)：再加「收盘位置 / EMA13斜率 / 差≥0.2ATR / 两根确认」任一层，
+// 待确认占比升到 19%~44%、日15同向从 53% 掉到 18~38%，同向开关的夏普都下降，所以不再叠加。
+// spread = (EMA13-EMA26)/ATR14 只用于展示；thin = 贴线（两线间距或收盘离EMA13不到0.1%），方向照给，卡上用空心三角提醒。
 function zzTrendJL(bars) {
-  if (bars.length < 27) return {ready:false,dir:0,spread:null};
-  var fast=bars[0].c, slow=fast, atr=0, prevDir=0, dir=0, spread=0;
+  if (bars.length < 27) return {ready:false,dir:0,spread:null,thin:false};
+  var fast=bars[0].c, slow=fast, atr=0, prev=bars[0];
   for (var i=1;i<bars.length;i++) {
-    var b=bars[i], prev=bars[i-1], tr=Math.max(b.h-b.l,Math.abs(b.h-prev.c),Math.abs(b.l-prev.c));
-    atr=i<=14 ? atr+tr/14 : (13*atr+tr)/14;
-    var priorFast=fast;
+    var b=bars[i], tr=Math.max(b.h-b.l,Math.abs(b.h-prev.c),Math.abs(b.l-prev.c));
+    atr=i<=14?atr+tr/14:(13*atr+tr)/14;
     fast+=(b.c-fast)*2/14; slow+=(b.c-slow)*2/27;
-    spread=atr>0 ? (fast-slow)/atr : 0;
-    prevDir=dir;
-    dir=b.c>fast && fast>priorFast && spread>=0.2 ? 1 :
-        b.c<fast && fast<priorFast && spread<=-0.2 ? -1 : 0;
+    prev=b;
   }
-  return {ready:true,dir:dir===prevDir?dir:0,spread:spread};
+  var spread=atr>0?(fast-slow)/atr:0, last=prev.c;
+  var thin=Math.min(Math.abs(fast-slow)/slow,Math.abs(last-fast)/fast)<0.001;
+  return {ready:true,dir:fast>slow?1:fast<slow?-1:0,spread:spread,thin:thin};
 }
 function zzResoStateJL(day,m15,m5) {
   if (![day,m15,m5].every(function(x){return x.ready;})) return '等待周期数据';
@@ -171,6 +182,34 @@ function zzAlertJL() {
     if (!byTime.has(expected)) byTime.set(expected, {});
     byTime.get(expected)[per] = state;
   });
+  /* 1205 转向提醒: 只认「刚收线那根」, 当天同一事件只报一次(与紫柱共用 jl_zz_seen_v1). 5分只在卡上显示不提醒. */
+  try {
+    var turn = function (kind, at, txt) {
+      var id = prefix + kind + '|' + at; if (zzSeenIdsJL.has(id) || seen[id]) return;
+      zzSeenIdsJL.add(id); seen[id] = LIVE.sessDate;
+      Object.keys(seen).forEach(function (k) { if (seen[k] !== LIVE.sessDate) delete seen[k]; });
+      try { localStorage.setItem('jl_zz_seen_v1', JSON.stringify(seen)); } catch (eS) { }
+      (window.__jlSigKeys = window.__jlSigKeys || []).push({ id: id, lbl: '转向', txt: txt, sub: '转向信号' });
+      if (window.JLAlertCore) { try { JLAlertCore.adapter(id, '转向', txt); } catch (eA) { } }
+    };
+    var B15 = bars[15], n15 = B15.length, exp15 = zzExpectedJL(15, q.stamp, true), age15 = exp15 ? wallMinute - hmMin(+exp15.slice(8)) : -1;
+    if (n15 > 27 && exp15 && B15[n15 - 1].t === exp15 && age15 >= 0 && age15 <= 18) {
+      var dNow = zzTrendJL(B15).dir, dPrev = zzTrendJL(B15.slice(0, n15 - 1)).dir;
+      if (dNow && dPrev === -dNow) turn('d15', exp15, '15分' + (dNow > 0 ? '转多' : '转空') + ' · ' + zzHHMMJL(exp15) + ' 收 ' + B15[n15 - 1].c.toFixed(2));
+      if (typeof zpZzCalc === 'function' && typeof zzDown === 'function' && typeof zzUp === 'function') {
+        var Z15 = zpZzCalc(B15), zi = n15 - 1;
+        if (zzDown(Z15, zi)) turn('zd', exp15, '共振到顶回落 · ' + zzHHMMJL(exp15) + '（紫区后 M1 下穿 M2）');
+        if (zzUp(Z15, zi)) turn('zu', exp15, '共振见底回升 · ' + zzHHMMJL(exp15) + '（M1 低位上穿 M2）');
+      }
+    }
+    if (wallMinute >= 900 && wallMinute <= 905) {   /* 日线翻向只在收盘后5分钟内报 */
+      var BD = zzClosedJL(LIVE.hist.day, 0, q.stamp, zzReceivedJL.get(LIVE.hist.day)), nD = BD.length;
+      if (nD > 27 && BD[nD - 1].t.slice(0, 8) === LIVE.sessDate) {
+        var dD = zzTrendJL(BD).dir, dDP = zzTrendJL(BD.slice(0, nD - 1)).dir;
+        if (dD && dDP === -dD) turn('dD', BD[nD - 1].t, '日线' + (dD > 0 ? '转多' : '转空') + ' · 收 ' + BD[nD - 1].c.toFixed(2));
+      }
+    }
+  } catch (eTurn) { }
   Array.from(byTime.keys()).sort().forEach(function (at) {
     var group = byTime.get(at);
     var id = prefix + at, sent = zzSeenIdsJL.has(id) || !!seen[id];
@@ -204,10 +243,11 @@ function zzMoneyJL(v) {
   if (!Number.isFinite(v)) return '—';
   return (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) >= 1e8 ? (Math.abs(v) / 1e8).toFixed(2) + '亿' : Math.round(Math.abs(v) / 1e4) + '万');
 }
-function zzWaveSummaryJL(D) {
-  var day = +D.day || 0, m15 = +D.m15 || 0, m5 = +D.m5 || 0;
+function zzWaveSummaryJL(D, TH) {
+  var day = +D.day || 0, m15 = +D.m15 || 0, m5 = +D.m5 || 0; TH = TH || {};
+  function g(k, d) { return TH[k] && d ? (d > 0 ? '△' : '▽') : zzDirGlyphJL(d); }   // 贴线用空心三角
   var out = {
-    glyphs: '日' + zzDirGlyphJL(day) + ' · 15' + zzDirGlyphJL(m15) + ' · 5' + zzDirGlyphJL(m5),
+    glyphs: '日' + g('day', day) + ' · 15' + g('m15', m15) + ' · 5' + g('m5', m5),
     word: '趋势待确认', status: 'warn', color: '#ffd21f'
   };
   if (!day) out.word = '日线待确认';
@@ -216,7 +256,9 @@ function zzWaveSummaryJL(D) {
   else {
     out.status = day > 0 ? 'up' : 'dn';
     out.color = day > 0 ? '#ff4757' : '#1ee3a0';
-    out.word = !m5 ? '5分节奏待确认' : m5 === day ? '中波段同向' : day > 0 ? '5分回调' : '5分反弹';
+    var base = day > 0 ? '多' : '空';   /* 板块路未验证通过, 不到「强」; 五档=强多/多/分歧/空/强空 */
+    out.word = !m5 ? base + ' · 等5分确认' : m5 === day ? base + ' · 三周期同向' : day > 0 ? base + ' · 5分回调' : base + ' · 5分反弹';
+    if (TH.day || TH.m15) out.word += ' · 贴线';
   }
   return out;
 }
@@ -232,32 +274,76 @@ function zzMptStyleJL() {
   if (document.getElementById('mptWaveStyleJL')) return;
   var st = document.createElement('style'); st.id = 'mptWaveStyleJL';
   st.textContent = [
-    '#mptCardJL .mpb-wave-verdict{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:3px 8px;margin-top:5px;padding:7px 9px;border:1px solid rgba(255,210,31,.28);border-radius:8px;background:rgba(255,210,31,.07)}',
-    '#mptCardJL .mpb-wave-verdict.up{border-color:rgba(255,71,87,.42);background:rgba(255,71,87,.09)}',
-    '#mptCardJL .mpb-wave-verdict.dn{border-color:rgba(30,227,160,.4);background:rgba(30,227,160,.08)}',
-    '#mptCardJL .mpb-wave-verdict b{font-size:13px;line-height:1.25;white-space:nowrap}',
-    '#mptCardJL .mpb-wave-verdict strong{font-size:12px;line-height:1.25;text-align:right}',
-    '#mptCardJL .mpb-wave-verdict small{grid-column:1/-1;font-size:8px;color:#aebdce}',
-    '#mptCardJL .mpb-wave-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}',
-    '#mptCardJL .mpb-wave-card{min-width:0;padding:7px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(255,255,255,.035);overflow:hidden}',
-    '#mptCardJL .mpb-wave-card.up{border-color:rgba(255,71,87,.42)}#mptCardJL .mpb-wave-card.dn{border-color:rgba(30,227,160,.4)}',
-    '#mptCardJL .mpb-wave-head span{display:block;font-size:9px;color:#d5dee9;white-space:nowrap}',
-    '#mptCardJL .mpb-wave-head b{display:block;margin:2px 0 0;font-size:22px;line-height:1;color:#ffd21f}',
-    '#mptCardJL .mpb-wave-card.up .mpb-wave-head b{color:#ff4757}#mptCardJL .mpb-wave-card.dn .mpb-wave-head b{color:#1ee3a0}',
-    '#mptCardJL .mpb-wave-head small{display:block;margin-top:3px;font-size:7.5px;color:#8fa1b5;white-space:nowrap}',
-    '#mptCardJL .mpb-wave-body{min-width:0;margin-top:5px}',
-    '#mptCardJL .mpb-wave-line{display:flex;flex-wrap:wrap;gap:2px 5px;margin-top:3px;font-size:8px;line-height:1.35;color:#c6d0dc}',
-    '#mptCardJL .mpb-wave-line:first-child{margin-top:0}#mptCardJL .mpb-wave-line b{font-weight:600;color:#edf3fa}',
+    /* 1205c 视觉重做：只改皮不动内容。方向色涨红跌绿不变；指标全部徽章化（标签灰·值带色），结论/共振条/板块资金/风险动作分区。 */
+    '#mptCardJL .mpb-wave-verdict{position:relative;margin-top:8px;padding:11px 12px 10px 15px;border:1px solid rgba(255,210,31,.28);border-radius:12px;background:linear-gradient(150deg,rgba(255,210,31,.07),rgba(255,255,255,.03) 45%,rgba(255,255,255,.015));overflow:hidden}',
+    '#mptCardJL .mpb-wave-verdict:before{content:\'\';position:absolute;left:0;top:0;bottom:0;width:3px;background:#ffd21f}',
+    '#mptCardJL .mpb-wave-verdict.up{border-color:rgba(255,71,87,.45);background:linear-gradient(150deg,rgba(255,71,87,.1),rgba(255,255,255,.02) 55%)}#mptCardJL .mpb-wave-verdict.up:before{background:#ff4757}',
+    '#mptCardJL .mpb-wave-verdict.dn{border-color:rgba(30,227,160,.4);background:linear-gradient(150deg,rgba(30,227,160,.09),rgba(255,255,255,.02) 55%)}#mptCardJL .mpb-wave-verdict.dn:before{background:#1ee3a0}',
+    '#mptCardJL .mpb-wave-top{display:flex;align-items:center;justify-content:space-between;gap:10px}',
+    '#mptCardJL .mpb-wave-top b{font:600 12px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px;white-space:nowrap;opacity:.95}',
+    '#mptCardJL .mpb-wave-top strong{font-size:13px;font-weight:500;line-height:1.25;text-align:right;letter-spacing:.5px}',
+    '#mptCardJL .mpb-meter-row{display:flex;align-items:center;gap:10px;margin-top:9px}',
+    '#mptCardJL .mpb-wave-meter{display:flex;gap:4px;flex:none}',
+    '#mptCardJL .mpb-wave-meter .cell{display:flex;flex-direction:column;align-items:center;gap:3px;width:26px}',
+    '#mptCardJL .mpb-wave-meter .cell u{text-decoration:none;font-size:10px;line-height:1;color:rgba(255,255,255,.92);letter-spacing:.5px}',
+    '#mptCardJL .mpb-wave-meter i{display:block;width:26px;height:5px;border-radius:3px;background:rgba(255,255,255,.14)}',
+    '#mptCardJL .mpb-wave-meter i.up{background:#ff4757;box-shadow:0 0 8px rgba(255,71,87,.7)}',
+    '#mptCardJL .mpb-wave-meter i.dn{background:#1ee3a0;box-shadow:0 0 8px rgba(30,227,160,.55)}',
+    '#mptCardJL .mpb-wave-meter i.pend{background:transparent;border:1px dashed rgba(255,255,255,.35);height:3px}',
+    '#mptCardJL .mpb-meter-txt{font-size:10px;line-height:1.5;color:rgba(255,255,255,.92)}',
+    '#mptCardJL .mpb-wave-hint{margin-top:7px;font-size:10px;color:rgba(255,255,255,.9);letter-spacing:.3px}',
+    /* 三周期卡 */
+    '#mptCardJL .mpb-wave-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}',
+    '#mptCardJL .mpb-wave-card{position:relative;min-width:0;padding:9px 9px 8px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:rgba(255,255,255,.03);overflow:hidden}',
+    '#mptCardJL .mpb-wave-card:before{content:\'\';position:absolute;left:9px;right:9px;top:0;height:2px;background:rgba(255,255,255,.16);border-radius:0 0 2px 2px}',
+    '#mptCardJL .mpb-wave-card.up{border-color:rgba(255,71,87,.4);background:linear-gradient(180deg,rgba(255,71,87,.06),rgba(255,255,255,.02) 60%)}#mptCardJL .mpb-wave-card.up:before{background:#ff4757}',
+    '#mptCardJL .mpb-wave-card.dn{border-color:rgba(30,227,160,.36);background:linear-gradient(180deg,rgba(30,227,160,.05),rgba(255,255,255,.02) 60%)}#mptCardJL .mpb-wave-card.dn:before{background:#1ee3a0}',
+    '#mptCardJL .mpb-wave-head span{display:block;font-size:10px;letter-spacing:.3px;color:rgba(255,255,255,.92);white-space:nowrap}',
+    '#mptCardJL .mpb-wave-head b{display:block;margin:3px 0 0;font:700 24px/1 ui-monospace,Menlo,Consolas,monospace;color:#ffd21f;text-shadow:0 0 14px rgba(255,210,31,.3)}',
+    '#mptCardJL .mpb-wave-card.up .mpb-wave-head b{color:#ff4757;text-shadow:0 0 14px rgba(255,71,87,.45)}#mptCardJL .mpb-wave-card.dn .mpb-wave-head b{color:#1ee3a0;text-shadow:0 0 14px rgba(30,227,160,.4)}',
+    '#mptCardJL .mpb-wave-head small{display:block;margin-top:4px;font-size:10px;color:rgba(255,255,255,.88);white-space:nowrap}',
+    '#mptCardJL .mpb-wave-body{min-width:0;margin-top:7px}',
+    '#mptCardJL .mpb-wave-line{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;margin-top:4px;font-size:10px;line-height:1.5;color:rgba(255,255,255,.92)}',
+    '#mptCardJL .mpb-wave-line:first-child{margin-top:0}#mptCardJL .mpb-wave-line b{font-weight:600;color:#fff}',
     '#mptCardJL .mpb-wave-line .up{color:#ff4757}#mptCardJL .mpb-wave-line .dn{color:#1ee3a0}#mptCardJL .mpb-wave-line .purple{color:#d98cff}',
-    '#mptCardJL .mpb-reso-levels{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}',
-    '#mptCardJL .mpb-reso-level{min-width:0;padding:5px 7px;border-radius:6px;background:rgba(255,255,255,.04);font-size:8px;line-height:1.45;color:#aebdce}',
-    '#mptCardJL .mpb-reso-level b{display:block;font-size:11px;color:#fff}#mptCardJL .mpb-reso-level span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '#mptCardJL .mpb-tref{margin-top:5px;font-size:8px;line-height:1.45;color:#9fb0c2}',
-    '#mptCardJL .mpb-evidence{margin-top:5px;border-top:1px solid rgba(255,255,255,.08);padding-top:4px}',
-    '#mptCardJL .mpb-evidence summary{cursor:pointer;font-size:8.5px;color:#aebdce;outline:none}',
-    '#mptCardJL .mpb-evidence-body{padding-top:4px;font-size:8px;line-height:1.55;color:#b9c6d4}',
-    '#mptCardJL .mpb-evidence-body .mpb-tr{font-size:8px;line-height:1.45;margin-top:4px}',
-    '@media(max-width:520px){#mptCardJL .mpb-wave-cards{grid-template-columns:1fr;gap:4px}#mptCardJL .mpb-wave-card{display:grid;grid-template-columns:72px minmax(0,1fr);padding:6px 7px}#mptCardJL .mpb-wave-head{padding-right:6px;border-right:1px solid rgba(255,255,255,.08)}#mptCardJL .mpb-wave-head b{font-size:19px}#mptCardJL .mpb-wave-body{margin-top:0;padding-left:7px}#mptCardJL .mpb-wave-line{font-size:8.5px;margin-top:2px}}'
+    '#mptCardJL .mpb-wave-line .dn,#mptCardJL .mpb-wave-line .up{font-weight:600}',
+    /* 指标徽章：灰标签 + 带色值，不再一团白字 */
+    '#mptCardJL .chip{display:inline-flex;align-items:center;gap:4px;padding:1px 6px 1px 5px;border-radius:5px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);font-size:10px;line-height:1.6;white-space:nowrap}',
+    '#mptCardJL .chip em{font-style:normal;font-size:10px;letter-spacing:.4px;color:rgba(255,255,255,.88)}',
+    '#mptCardJL .chip i{font-style:normal;font-weight:600;color:rgba(255,255,255,.96)}',
+    '#mptCardJL .chip i.up{color:#ff4757}#mptCardJL .chip i.dn{color:#1ee3a0}#mptCardJL .chip i.purple{color:#d98cff}',
+    '#mptCardJL .chip i.hi{color:#ffb020}#mptCardJL .chip i.lo{color:#5ac8fa}',
+    '#mptCardJL .chip.on{background:rgba(217,140,255,.1);border-color:rgba(217,140,255,.35)}',
+    '#mptCardJL .mpb-wave-agree{font-size:10px;color:rgba(255,255,255,.92)}',
+    '#mptCardJL .mpb-wave-agree .up{color:#ff4757;font-weight:600;font-style:normal}#mptCardJL .mpb-wave-agree .dn{color:#1ee3a0;font-weight:600;font-style:normal}',
+    /* 共振位 */
+    '#mptCardJL .mpb-reso-levels{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}',
+    '#mptCardJL .mpb-reso-level{min-width:0;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);font-size:10px;line-height:1.4;color:rgba(255,255,255,.9);letter-spacing:.3px}',
+    '#mptCardJL .mpb-reso-level b{display:block;margin:2px 0;font:600 13px/1.2 ui-monospace,Menlo,Consolas,monospace;color:#fff}',
+    '#mptCardJL .mpb-reso-level span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(255,255,255,.88)}',
+    '#mptCardJL .mpb-tref{margin-top:6px;font-size:10px;line-height:1.5;color:rgba(255,255,255,.88)}',
+    /* 板块 / 资金 两路 */
+    '#mptCardJL .mpb-roads{margin-top:8px;border:1px solid rgba(255,255,255,.1);border-radius:11px;background:rgba(255,255,255,.025);padding:8px 10px}',
+    '#mptCardJL .mpb-road{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:10px;line-height:1.6;color:rgba(255,255,255,.92)}',
+    '#mptCardJL .mpb-road+.mpb-road{margin-top:7px;padding-top:7px;border-top:1px dashed rgba(255,255,255,.1)}',
+    '#mptCardJL .mpb-road>b{flex:none;min-width:30px;padding:1px 0;font-size:10px;font-weight:600;letter-spacing:1px;color:#ffd21f}',
+    '#mptCardJL .mpb-road .u{color:#ff4757;font-weight:600;font-style:normal}#mptCardJL .mpb-road .d{color:#1ee3a0;font-weight:600;font-style:normal}',
+    '#mptCardJL .mpb-road .tag{margin-left:auto;padding:0 7px;border:1px solid rgba(255,210,31,.4);border-radius:20px;font-size:10px;line-height:1.6;letter-spacing:.3px;color:#ffd21f;white-space:nowrap}',
+    '#mptCardJL .mpb-road .tag.g{border-color:rgba(30,227,160,.35);color:#1ee3a0}',
+    '#mptCardJL .mpb-road .tag.plain{border-color:rgba(255,255,255,.4);color:rgba(255,255,255,.9)}',
+    '#mptCardJL .mpb-road .tag.i{margin-left:0;border-color:rgba(77,163,255,.55);color:#7cc4ff;background:rgba(77,163,255,.09);cursor:help}',
+    /* 风险 / 动作 */
+    '#mptCardJL .mpb-risk{margin-top:8px;border:1px solid rgba(255,255,255,.1);border-radius:11px;background:rgba(255,255,255,.025);padding:8px 10px}',
+    '#mptCardJL .mpb-risk-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:10px;line-height:1.6;color:rgba(255,255,255,.92)}',
+    '#mptCardJL .mpb-risk-row>b{flex:none;min-width:30px;font-size:10px;font-weight:600;letter-spacing:1px;color:#ffb020}',
+    '#mptCardJL .mpb-risk .u{color:#ff4757;font-weight:600;font-style:normal}#mptCardJL .mpb-risk .d{color:#1ee3a0;font-weight:600;font-style:normal}',
+    '#mptCardJL .mpb-risk-act{margin-top:7px;padding:5px 8px;border-left:2px solid #ffd21f;border-radius:0 6px 6px 0;background:rgba(255,210,31,.06);font-size:10px;line-height:1.55;color:#ffe9a8}',
+    /* 依据折叠 */
+    '#mptCardJL .mpb-evidence{margin-top:8px;border-top:1px solid rgba(255,255,255,.09);padding-top:6px}',
+    '#mptCardJL .mpb-evidence summary{cursor:pointer;font-size:10px;letter-spacing:.5px;color:rgba(255,255,255,.85);outline:none}',
+    '#mptCardJL .mpb-evidence-body{padding-top:6px;font-size:10px;line-height:1.65;color:rgba(255,255,255,.9)}',
+    '#mptCardJL .mpb-evidence-body .mpb-tr{font-size:10px;line-height:1.55;margin-top:5px}',
+    '@media(max-width:520px){#mptCardJL .mpb-wave-cards{grid-template-columns:1fr;gap:6px}#mptCardJL .mpb-wave-card{display:grid;grid-template-columns:78px minmax(0,1fr);padding:8px 9px}#mptCardJL .mpb-wave-head{padding-right:9px;border-right:1px solid rgba(255,255,255,.09)}#mptCardJL .mpb-wave-head b{font-size:24px}#mptCardJL .mpb-wave-body{margin-top:0;padding-left:10px}#mptCardJL .mpb-wave-line{margin-top:3px}#mptCardJL .mpb-wave-top strong{font-size:13px}'
   ].join('\n');
   document.head.appendChild(st);
 }
@@ -297,23 +383,26 @@ function mptMiniJL() {
     function barTime(k) { var t = endOf(K[k]); return t ? k === 'day' ? t.slice(4, 6) + '-' + t.slice(6, 8) + ' 收' : zzHHMMJL(t) + ' 收' : '—'; }
     function tag(text, cls) { return '<span class="' + (cls || '') + '">' + esc(text) + '</span>'; }
     function line() { return '<div class="mpb-wave-line">' + Array.prototype.slice.call(arguments).join('') + '</div>'; }
-    function rsoTag(k) { var v = rso[k]; return tag('RSO ' + zzRsoTextJL(v), v === 'hi' ? 'up' : v === 'lo' ? 'dn' : ''); }
-    function macdTag(k) { return tag('MACD ' + zzMacdTextJL(MD[k], K[k].length >= 27), zzDirClassJL(MD[k])); }
+    function chip(label, value, cls, on) { return '<span class="chip' + (on ? ' on' : '') + '"><em>' + esc(label) + '</em><i class="' + (cls || '') + '">' + esc(value) + '</i></span>'; }
+    function rsoTag(k) { var v = rso[k]; return chip('RSO', zzRsoTextJL(v), v === 'hi' ? 'hi' : v === 'lo' ? 'lo' : ''); }
+    function macdTag(k) { var v = MD[k], ready = K[k].length >= 27; return chip('MACD', zzMacdTextJL(v, ready), !ready ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : ''); }
     function purpleTag(per) {
       var state = zzPurpleJL(per, cutoff, K['m' + per]);
-      return tag(state ? (state.on ? '紫柱 ' : '未同紫 ') + zzHHMMJL(state.bar.t) : '紫柱 —', state && state.on ? 'purple' : '');
+      return chip('紫柱', state ? (state.on ? '在 ' : '无 ') + zzHHMMJL(state.bar.t) : '—', state && state.on ? 'purple' : '', !!(state && state.on));
     }
     function card(k, role, body) {
-      return '<div class="mpb-wave-card ' + zzDirClassJL(D[k]) + '"><div class="mpb-wave-head"><span>' + role + '</span><b>' + zzDirGlyphJL(D[k]) + '</b><small>' + barTime(k) + '</small></div><div class="mpb-wave-body">' + body + '</div></div>';
+      var glyph = TH[k] && D[k] ? (D[k] > 0 ? '△' : '▽') : zzDirGlyphJL(D[k]);   // 贴线空心三角：方向成立，但差距不到0.1%
+      var thinLine = TH[k] && D[k] ? '<div class="mpb-wave-line"><span class="purple">贴线 · 差不到0.1%，随时翻向</span></div>' : '';
+      return '<div class="mpb-wave-card ' + zzDirClassJL(D[k]) + '"><div class="mpb-wave-head"><span>' + role + '</span><b>' + glyph + '</b><small>' + barTime(k) + '</small></div><div class="mpb-wave-body">' + thinLine + body + '</div></div>';
     }
 
-    var states = { day: zzTrendJL(K.day), m15: zzTrendJL(K.m15), m5: zzTrendJL(K.m5) };
-    var minuteDirection = dirOf(closes(K.m1));
-    var D = { day: states.day.dir, m15: states.m15.dir, m5: states.m5.dir, m1: minuteDirection.d };
+    var states = { day: zzTrendJL(K.day), m15: zzTrendJL(K.m15), m5: zzTrendJL(K.m5), m1: zzTrendJL(K.m1) };
+    var D = { day: states.day.dir, m15: states.m15.dir, m5: states.m5.dir, m1: states.m1.dir };
+    var TH = { day: states.day.thin, m15: states.m15.thin, m5: states.m5.thin, m1: states.m1.thin };
     var MD = { day: macdOf(closes(K.day)), m15: macdOf(closes(K.m15)), m5: macdOf(closes(K.m5)), m1: macdOf(closes(K.m1)) };
     var RM = window.zpRsoMultiJL ? window.zpRsoMultiJL() : null;
     var rso = { day: RM && RM[101], m15: RM && RM[15], m5: RM && RM[5], m1: RM && RM[1] };
-    var summary = zzWaveSummaryJL(D);
+    var summary = zzWaveSummaryJL(D, TH);
 
     var clockMinute = hmMin(+cutoff.slice(8));
     var cal = window.parent && window.parent.JLReso;
@@ -329,14 +418,34 @@ function mptMiniJL() {
     }
     var hint = '快照 ' + sd.slice(4, 6) + '-' + sd.slice(6) + ' ' + zzHHMMJL(cutoff) + (closed ? ' · 收线复盘' : ' · 方向按已收线K');
 
+    /* 1205 用户「▼ 却配红字很矛盾」: 方向只看 EMA13/26; MACD/RSO 只描述不投票, 对不上时写清原因 */
+    function agreeText(k) {   /* 1205f: 方向三角上色(弱=绿▼ 强=红▲), 返回HTML */
+      var tri = function (d) { return d > 0 ? '<i class="up">▲</i>' : d < 0 ? '<i class="dn">▼</i>' : ''; };
+      var d = D[k]; if (K[k].length < 27) return 'K线不足27根'; if (!d) return '方向待定';
+      var miss = d > 0 && MD[k] <= 0 ? 'MACD还是绿柱' : d < 0 && MD[k] >= 0 ? 'MACD还是红柱' : '';
+      if (miss) return tri(d) + ' 刚转' + (d > 0 ? '强' : '弱') + ' · ' + miss;
+      if (d > 0 && rso[k] === 'lo') return tri(d) + ' 向上 · RSO低位，属回调位';
+      if (d < 0 && rso[k] === 'hi') return tri(d) + ' 向下 · RSO高位，属反抽位';
+      return tri(d) + ' 指标一致';
+    }
+    /* 共振副图的转向点: 到顶回落 = 紫区后 M1 下穿 M2; 见底回升 = M1 在 0 下上穿 M2. 只看最近4根已收K */
+    function turnTag() {
+      if (!window.zpZzCalc || K.m15.length < 45 || typeof zzDown !== 'function' || typeof zzUp !== 'function') return '';
+      var Z = window.zpZzCalc(K.m15);
+      for (var i = K.m15.length - 1; i >= K.m15.length - 4 && i > 0; i--) {
+        if (zzDown(Z, i)) return tag('到顶回落 ' + zzHHMMJL(K.m15[i].t), 'dn');
+        if (zzUp(Z, i)) return tag('见底回升 ' + zzHHMMJL(K.m15[i].t), 'up');
+      }
+      return '';
+    }
     var pos = zzDayPositionJL(K.day, cur), Wv = window.__JLWV, okW = !!(Wv && Wv.code === STK.code);
-    var dayBody = line(tag(pos.ok ? '20日' + pos.zone + ' ' + pos.pos + '%' : '20日位置 —')) +
-      line(tag('波段 ' + (okW ? Wv.pos ? '持有' : '空仓' : '—')), rsoTag('day'), macdTag('day'));
+    var dayBody = line(pos.ok ? chip('20日', pos.zone + ' ' + pos.pos + '%', pos.pos >= 80 ? 'hi' : pos.pos <= 20 ? 'lo' : '') : tag('20日位置 —')) +
+      line(chip('波段', okW ? Wv.pos ? '持有' : '空仓' : '—'), rsoTag('day'), macdTag('day')) + line('<span class="mpb-wave-agree">' + agreeText('day') + '</span>');
     var F = window.__FFCUMJL, okF = !!(F && F.code === STK.code && F.date === sd && Number.isFinite(F.v));
     var fundDir = okF ? F.d > 0 ? 1 : F.d < 0 ? -1 : F.v > 0 ? 1 : F.v < 0 ? -1 : 0 : 0;
     var fundText = okF ? '累计 ' + zzMoneyJL(F.v) + ' · 15分 ' + zzMoneyJL(F.d) : '资金 —';
-    var m15Body = line(purpleTag(15)) + line(tag(fundText, zzDirClassJL(fundDir))) + line(rsoTag('m15'), macdTag('m15'));
-    var m5Body = line(purpleTag(5)) + line(rsoTag('m5'), macdTag('m5')) + line(tag(D.m5 === D.m15 && D.m5 ? '与15分同向' : !D.m5 ? '节奏待确认' : D.m15 > 0 ? '相对15分回调' : D.m15 < 0 ? '相对15分反弹' : '15分待确认'));
+    var m15Body = line(purpleTag(15)) + line(tag(fundText, zzDirClassJL(fundDir))) + line(rsoTag('m15'), macdTag('m15')) + line(turnTag()) + line('<span class="mpb-wave-agree">' + agreeText('m15') + '</span>');
+    var m5Body = line(purpleTag(5)) + line(rsoTag('m5'), macdTag('m5')) + line(tag(D.m5 === D.m15 && D.m5 ? '与15分同向' : !D.m5 ? '节奏待确认' : D.m15 > 0 ? '相对15分回调' : D.m15 < 0 ? '相对15分反弹' : '15分待确认')) + line('<span class="mpb-wave-agree">' + agreeText('m5') + '</span>');
     var tiers = card('day', '日线 · 中波段背景', dayBody) + card('m15', '15分 · 波段方向', m15Body) + card('m5', '5分 · 短线节奏', m5Body);
 
     var resoHtml = '';
@@ -377,10 +486,73 @@ function mptMiniJL() {
     var trRow = function (c, nm, a) { return '<div class="mpb-tr ' + c + '"><b>' + nm + '</b><span>' + (a.length ? a.map(esc).join('；') : '当前无') + '</span></div>'; };
     if (usable) evidence += '<div class="mpb-turn">' + trRow('w', '转弱', w) + trRow('s', '转强', sg) + '</div>';
 
-    var oneMinute = '做T参考 · 不入中波段结论　1分' + zzDirGlyphJL(D.m1) + ' · MACD ' + zzMacdTextJL(MD.m1, K.m1.length >= 27) + ' · RSO ' + zzRsoTextJL(rso.m1);
-    h.innerHTML = '<div class="mpb-wave-verdict ' + summary.status + '"><b style="color:' + summary.color + '">' + summary.glyphs + '</b><strong style="color:' + summary.color + '">' + summary.word + '</strong><small>' + hint + '</small></div>' +
+
+    /* 1205b 共振条 + 板块/资金两行 + 风险/动作行。板块/资金只读首页现成数据(jlLinkInputJL / jlFlowLightsJL), 零新增请求;
+       定位: 板块=验证中·不计分(未回测); 资金=展示路·不计分(12-05 吸筹检验: 「价跌资金进」相对抗跌、绝对收益≈0, 非反转信号)。 */
+    function zzCellJL(d, lb) { return '<span class="cell"><i class="' + (d > 0 ? 'up' : d < 0 ? 'dn' : '') + '"></i><u>' + lb + '</u></span>'; }
+    var meterHtml = zzCellJL(D.day, '日') + zzCellJL(D.m15, '15分') + zzCellJL(D.m5, '5分') + '<span class="cell"><i class="pend"></i><u>板块</u></span><span class="cell"><i class="pend"></i><u>资金</u></span>';
+    var confN = (D.day ? 1 : 0) + (D.m15 ? 1 : 0) + (D.m5 ? 1 : 0);
+    var meterTxt = confN + '路确认' + (confN < 3 ? ' · ' + (3 - confN) + '路待确认' : '') + ' · 板块资金2路不计分 · 非概率';
+    var home = null;
+    try { var PP = window.parent; if (PP && PP !== window && (PP.jlLinkInputJL || PP.jlFlowLightsJL)) home = PP; } catch (eP) { }
+    if (!home && (window.jlLinkInputJL || window.jlFlowLightsJL)) home = window;   /* 沙箱/单页模拟兜底; 线上作战屏自身没有这两个函数 */
+    var hold = null, lights = null, mfR = null;
+    try {
+      if (home && home.jlLinkInputJL) {
+        var dd = home.jlLinkInputJL();
+        hold = dd && (dd.holds || []).filter(function (x) { return String(x.code || '').replace(/\D/g, '') === STK.code; })[0] || null;
+        mfR = dd && dd.mf && Number.isFinite(+dd.mf.ratio) ? +dd.mf.ratio : null;   /* 1205g: 两市主力占成交, 顶部格撤掉后并入这里 */
+      }
+    } catch (eL) { }
+    try { if (home && home.jlFlowLightsJL) lights = home.jlFlowLightsJL(STK.rc || STK.code); } catch (eFl) { }
+    function pctJL(v, n) { return Number.isFinite(+v) ? (v >= 0 ? '+' : '') + (+v).toFixed(n == null ? 2 : n) + '%' : '—'; }
+    var secHtml;
+    if (hold && (hold.sec || Number.isFinite(+hold.secPct))) {
+      var spc = Number.isFinite(+hold.secPct) ? (hold.secPct >= 0 ? 'u' : 'd') : '';
+      var rpc = Number.isFinite(+hold.ratio) ? (hold.ratio >= 0 ? 'u' : 'd') : '';
+      secHtml = '<b>板块</b><span>' + esc(hold.sec || '板块') + (spc ? ' <i class="' + spc + '">' + pctJL(hold.secPct) + '</i>' : '') + '</span>' +
+        (Number.isFinite(+hold.ratio) ? '<span>占成交 <i class="' + rpc + '">' + pctJL(hold.ratio, 1) + '</i></span>' : '') +
+        (hold.streak ? '<span>连' + (hold.streak > 0 ? '进' : '出') + Math.abs(hold.streak) + '天</span>' : '') +
+        '<span class="tag">验证中 · 不计分</span>';
+    } else {
+      secHtml = '<b>板块</b><span>—（首页未开或未拉到）</span><span class="tag">验证中 · 不计分</span>';
+    }
+    var ffDir = lights && Number.isFinite(lights.dO) ? (lights.dO > 0 ? 1 : lights.dO < 0 ? -1 : 0) : 0;
+    var ffHtml;
+    if (lights) {
+      var ftxt = lights.short && String(lights.short).indexOf('暂缺') < 0 ? lights.short : '';
+      ffHtml = '<b>资金</b><span>个股 <i class="' + (ffDir > 0 ? 'u' : 'd') + '">' + (ftxt || (ffDir > 0 ? '流入' : ffDir < 0 ? '流出' : '—')) + (lights.ffStale ? ' · 旧' : '') + '</i></span>' +
+        '<span>板块 <i class="' + (lights.dS > 0 ? 'u' : 'd') + '">' + (lights.dS > 0 ? '进' : lights.dS < 0 ? '出' : '—') + (lights.secStale ? ' · 旧' : '') + '</i></span>' +
+        '<span>市场 <i class="' + (lights.dM > 0 ? 'u' : 'd') + '">' + (lights.dM > 0 ? '进' : lights.dM < 0 ? '出' : '—') + (mfR != null ? ' · 两市主力 ' + (mfR >= 0 ? '+' : '') + mfR.toFixed(2) + '%' : '') + '</i></span>' +
+        '<span class="tag g">展示 · 不计分</span><span class="tag i" title="12-05 实测313只：价跌资金进只比资金流出的之后少跌0.2~2.2pp（相对抗跌），不是吸筹也不是反转信号，所以这路只展示、不参与判断">已测：相对优势 · 非反转 ⓘ</span>';
+    } else {
+      ffHtml = '<b>资金</b><span>—（首页未开或未拉到）</span><span class="tag g">展示 · 不计分</span>';
+    }
+    /* 风险/动作: 对了/错了价位用上下共振位, 没有就用20日高低; 分歧=做T区间 */
+    var riskAbove = above && Number.isFinite(+above.p) ? above.p : (pos.ok ? pos.hi : null);
+    var riskBelow = below && Number.isFinite(+below.p) ? below.p : (pos.ok ? pos.lo : null);
+    var fp = function (v) { return v == null ? '—' : (+v).toFixed(2); };
+    var dirMain = D.day && D.day === D.m15 ? D.day : 0;
+    var riskHtml = '', actTxt = '';
+    if (dirMain > 0) {
+      riskHtml = '<b>风险</b><span>对了 突破 <i class="u">' + fp(riskAbove) + '</i> 延续</span><span>错了 跌破 <i class="d">' + fp(riskBelow) + '</i> 存疑</span>';
+      actTxt = '动作：持有为主 · 回踩 ' + fp(riskBelow) + ' 不破再接 · 不追高';
+    } else if (dirMain < 0) {
+      riskHtml = '<b>风险</b><span>对了 跌破 <i class="d">' + fp(riskBelow) + '</i> 延续 · 不接飞刀</span><span>错了 收复 <i class="u">' + fp(riskAbove) + '</i> 存疑 · 15分转多再反手</span>';
+      actTxt = '动作：持仓反弹减 · 破位不接 · 空仓观望';
+    } else if (D.day === -D.m15) {
+      riskHtml = '<b>风险</b><span>做T区间 <i class="d">' + fp(riskBelow) + '</i> ~ <i class="u">' + fp(riskAbove) + '</i></span><span>日收破 <i class="d">' + fp(riskBelow) + '</i> 反弹证伪 · 停T观望</span>';
+      actTxt = '动作：只做T · 不加仓（日+15分同向才当持仓开关）';
+    } else {
+      riskHtml = '<b>风险</b><span>方向待确认 · 先看 ' + fp(riskAbove) + ' / ' + fp(riskBelow) + ' 谁先到</span>';
+      actTxt = '动作：观望等确认';
+    }
+    h.innerHTML = '<div class="mpb-wave-verdict ' + summary.status + '"><div class="mpb-wave-top"><b style="color:' + summary.color + '">' + summary.glyphs + '</b><strong style="color:' + summary.color + '">' + summary.word + '</strong></div>' +
+      '<div class="mpb-meter-row"><span class="mpb-wave-meter">' + meterHtml + '</span><span class="mpb-meter-txt">' + meterTxt + '</span></div>' +
+      '<div class="mpb-wave-hint">' + hint + '</div></div>' +
       '<div class="mpb-wave-cards">' + tiers + '</div>' + resoHtml +
-      '<div class="mpb-tref">' + oneMinute + '</div>' +
+      '<div class="mpb-roads"><div class="mpb-road">' + secHtml + '</div><div class="mpb-road">' + ffHtml + '</div></div>' +
+      '<div class="mpb-risk"><div class="mpb-risk-row">' + riskHtml + '</div><div class="mpb-risk-act">' + actTxt + '</div></div>' +
       '<details class="mpb-evidence"><summary>依据与数值</summary><div class="mpb-evidence-body">' + evidence + '</div></details>';
     if (tt) tt.textContent = usable ? '已收线' : '待收线';
   } catch (eM) { if (tt) tt.textContent = ''; h.innerHTML = '<div class="dr"><span class="t" style="color:#cfd8e6">—</span></div>'; }
