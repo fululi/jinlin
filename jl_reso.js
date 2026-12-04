@@ -1,20 +1,45 @@
-/* jl_reso.js v1 — 今日共振位 (?v=5: 11-17 共振位提醒只盘中发+防重存本机)
- * 来源(按"种类"数, 同种类多个价位只算一种): atr=ATR带上下沿 / prevHL=昨高低 / hl5=昨天之前4日高低 / gap=未补缺口边 / fib=斐波档
- * 合并: 相差<=0.2×ATR 并成一簇, 取均价; 只显示>=2种来源, >=3种=强共振
- * 台账: localStorage jl_reso_log_v1, 每天每票一条, 含同数量随机对照组; 留60天
- * 依赖: index.html 里提供 window.jlResoInputJL(code) → {bars:[{t,o,h,l,c}], cur, atrBand?:{up,dn}, gaps?:[价格,...]}
- * 回滚: 删 index.html 里引用本文件的一行 + jlResoInputJL 接口
- * upTo: compute(code, 'YYYY-MM-DD') 只用该日及之前日K(给 jl_trule); 截面早于最新日K时 hist=1, 不用斐波/缺口/ATR带
- * jl-memo2: 日K末根收盘与今日报价反推昨收不符(>0.3%) → 标 stale 写原因, 每次刷新重算, 对上了才换成正式; stale 不进命中统计
+/* 用法：本文件完整替换父页面加载的 jl_reso.js，勿与旧引擎重复加载。
+ * stats() 保留旧均匀随机对照。stats2() 只汇总 cv=3（同侧距离匹配）的前瞻样本。
+ * 今日价位仍由原 ATR / 昨高低 / 五日 / 缺口 / 斐波计算。
  */
 (function () {
   var KEY = 'jl_reso_log_v1', KEEP = 60, MERGE = 0.2, NEAR = 0.003, TOUCH = 0.05;
   var NAME = { atr: 'ATR', prevHL: '昨高低', hl5: '五日高低', gap: '缺口', fib: '斐波' };
   var alerted = {};
 
-  function today() { return new Date().toLocaleDateString('sv-SE'); }
-  function mins() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
-  function day(t) { return String(t).slice(0, 10); }
+  function exchangeClock() { return new Date(Date.now() + 8 * 3600000); }
+  function today() { return exchangeClock().toISOString().slice(0, 10); }
+  function mins() { var d = exchangeClock(); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
+  function tradingDay(date) {
+    var cal = window.__jlTradingCalJL || (window.JL1166 && window.JL1166._t && window.JL1166._t.calOf);
+    if (cal) return cal(date);
+    var wd = new Date(date + 'T00:00:00Z').getUTCDay();
+    return wd === 0 || wd === 6 ? false : null;
+  }
+  function previousSession(date) {
+    var d = new Date(date + 'T00:00:00Z');
+    for (var i = 0; i < 30; i++) {
+      d.setUTCDate(d.getUTCDate() - 1);
+      var key = d.toISOString().slice(0, 10), open = tradingDay(key);
+      if (open === true) return key;
+      if (open == null) return '';
+    }
+    return '';
+  }
+  function validBar(b) {
+    return b && [b.o, b.h, b.l, b.c].every(function (v) { return Number.isFinite(v) && v > 0; }) &&
+      b.h >= Math.max(b.o, b.c) && b.l <= Math.min(b.o, b.c);
+  }
+  function verifiedClose(b, inp) {
+    if (!validBar(b) || !inp || !(inp.cur > 0) || Math.abs(b.c / inp.cur - 1) > 0.003) return false;
+    return b.src === '实时收盘OHLC' || inp.closeConfirmed === true ||
+      (String(inp.quoteAt || '').replace(/\D/g, '').slice(0, 8) === day(b.t).replace(/-/g, '') &&
+       String(inp.quoteAt).replace(/\D/g, '').slice(8, 12) >= '1500');
+  }
+  function day(t) {
+    var d = String(t).replace(/\D/g, '').slice(0, 8);
+    return d.length === 8 ? d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6) : '';
+  }
   function f2(v) { return Number(v).toFixed(2); }
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
   function save(L) {
@@ -63,8 +88,33 @@
 
   function touched(p, hi, lo, atr) { return lo <= p + TOUCH * atr && hi >= p - TOUCH * atr; }
 
+  function inputFor(code) {
+    var parentInput = window.jlResoInputJL && window.jlResoInputJL(code);
+    try {
+      var frame = document.getElementById('jlZpFrameJL'), w = frame && frame.contentWindow;
+      if (!w || !w.STK || !w.LIVE || w.RPL) return parentInput;
+      var stock = w.STK, live = w.LIVE;
+      if ((stock.rc || (stock.idx ? live.sym : stock.code)) !== code) return parentInput;
+      var stamp = String(live.ts || ''), sd = stamp.slice(0, 8);
+      if (sd !== today().replace(/-/g, '') || sd !== live.sessDate || !(live.last > 0)) return parentInput;
+      var inp = Object.assign({}, parentInput), bars = inp.bars || [];
+      var board = live.hist && live.hist.day || [];
+      if (board.length >= 8 && (!bars.length || bars.length < 8 ||
+          day(board[board.length-1].t) > day(bars[bars.length-1].t))) bars = board;
+      inp.bars = bars; inp.cur = live.last;
+      if (live.pc > 0) inp.prev = live.pc;
+      var bar = { t:today(), o:live.open, h:live.hi, l:live.lo, c:live.last };
+      if (stamp.slice(8,12) >= '1500' && validBar(bar)) {
+        bar.src = '实时收盘OHLC';
+        inp.bars = bars.filter(function (b) { return day(b.t) < bar.t; }).concat(bar);
+      }
+      if (validBar(bar)) inp.liveBar = bar;
+      return inp;
+    } catch (error) { return parentInput; }
+  }
+
   function build(code, upTo, nxt) { /* upTo='YYYY-MM-DD': 只用该日(含)及之前的日K, 给 jl_trule 盘后生成次日计划用; 不传=原行为(今天之前) */
-    var inp = window.jlResoInputJL && window.jlResoInputJL(code);
+    var inp = inputFor(code);
     if (!inp || !inp.bars) return null;
     var t = upTo || today(), bars = inp.bars.filter(function (b) { return upTo ? day(b.t) <= upTo : day(b.t) < t; });
     if (bars.length < 8) return null;
@@ -88,14 +138,25 @@
     } catch (e) { }
     c = c.filter(function (x) { return x.p > 0 && isFinite(x.p); });
     var allLevels = cluster(c, atr, 1); // 次日计划候选位：允许单来源
-var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
-    var r = rng(t + code), lo = last.c - 1.5 * atr, hi = last.c + 1.5 * atr;
-    var ctrl = levels.map(function () { return { p: +(lo + r() * (hi - lo)).toFixed(2), hit: 0 }; });
+    var levels = cluster(c, atr, 2);
+    var r = rng(t + code), ctrl = [];
+    levels.forEach(function (x) {
+      for (var k = 0; k < 3; k++) {
+        var price = last.c + (x.p - last.c) * (0.85 + 0.30 * r());
+        var rounded = +price.toFixed(2);
+        if (!(rounded > 0) || Math.sign(rounded - last.c) !== Math.sign(x.p - last.c)) rounded = x.p;
+        ctrl.push({ p: rounded, hit: 0 });
+      }
+    });
+    var stamp = exchangeClock().toISOString(), expected = !upTo && previousSession(t);
+    var oldDay = expected && day(last.t) !== expected;
     return {
-      at: String(new Date().getHours()).padStart(2, '0') + ':' + String(new Date().getMinutes()).padStart(2, '0'),
+      cv: 3, createdAt: Date.now(), prospective: !upTo && mins() < 555,
+      at: stamp.slice(11, 16),
       pc: last.c, pd: day(last.t), atr: +atr.toFixed(3), levels: levels, allLevels: allLevels, ctrl: ctrl, final: 0,
       chk: ck ? 1 : 0, hist: hist,
-      stale: ck && Math.abs(last.c - inp.prev) / inp.prev > 0.003 ? '日K停在' + day(last.t).slice(5) + '(收' + f2(last.c) + ')，今日昨收' + f2(inp.prev) : ''
+      stale: oldDay ? '日K基准应为' + expected + '，当前为' + day(last.t) :
+        ck && Math.abs(last.c - inp.prev) / inp.prev > 0.003 ? '日K停在' + day(last.t).slice(5) + '(收' + f2(last.c) + ')，今日昨收' + f2(inp.prev) : ''
     };
   }
 
@@ -103,27 +164,30 @@ var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
      只显示: 不进台账(jl_reso_log_v1 照旧记当天的碰没碰到), 不发 jlreso:near 提醒 */
   function next(code) {
     try {
-      var inp = window.jlResoInputJL && window.jlResoInputJL(code); if (!inp || !inp.bars || !inp.bars.length) return null;
-      var d = new Date(), hm = d.getHours() * 100 + d.getMinutes(), wd = d.getDay(), t = today(), lb = inp.bars[inp.bars.length - 1], ld = day(lb.t);
-      /* 12-04 用户「明日共振给了24.92但做T面板和五日图都没有」: 原来工作日15:00后日K还没刷出今天那根时,
-         `ld < t && hm>=1500` 仍算完成 → 拿昨天的K算出"明日共振"(其实是今天那套), 24.92(要今天的最高/最低)永远不出现。
-         改: 工作日过15:00必须含今天这根; 盘前/周末才允许用上一交易日。日K没刷出来就返回null由上层显示"待收盘数据" */
-      var trading = wd !== 0 && wd !== 6;
-      var done = ld === t ? hm >= 1500 : (!trading || hm < 915);
-      if (!done || !(lb.c > 0) || (inp.cur > 0 && Math.abs(lb.c / inp.cur - 1) > 0.003)) return null;
+      var inp = inputFor(code); if (!inp || !inp.bars || !inp.bars.length) return null;
+      var t = today(), lb = inp.bars[inp.bars.length - 1], ld = day(lb.t);
+      if (ld === t) {
+        if (mins() < 900 || !verifiedClose(lb, inp)) return null;
+      } else {
+        if (tradingDay(t) !== false) return null;
+        if (ld !== previousSession(t) || !validBar(lb)) return null;
+      }
       var e = build(code, ld, 1); if (!e) return null;
       e.next = 1; e.chk = 1; e.stale = ''; return e;
     } catch (er) { return null; }
   }
   function ensure(code) {
-    var d = new Date().getDay();
-    if (d === 0 || d === 6) return null;
+    if (tradingDay(today()) === false) return null;
     var L = load(), t = today();
     var old = L[t] && L[t][code];
     if (old && (old.final || (old.chk && !old.stale))) return old;
     var e = build(code);
     if (!e) return old || null;
     if (old && !e.chk) return old; /* 还核对不了(报价未到今日), 先留旧的 */
+    // 竞价前已冻结的档位，报价到达后只核对昨收；盘中新出现的来源不倒填。
+    if (old && old.cv === 3 && old.prospective && old.pd === e.pd && old.pc === e.pc && e.chk && !e.stale) {
+      old.chk = 1; old.stale = ''; e = old;
+    }
     L[t] = L[t] || {};
     L[t][code] = e;
     save(L);
@@ -134,12 +198,21 @@ var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
   function settle(code) {
     var L = load(), t = today(), e = L[t] && L[t][code];
     if (!e || e.final) return e;
-    var inp = window.jlResoInputJL && window.jlResoInputJL(code);
+    var inp = inputFor(code);
     var tb = inp && inp.bars && inp.bars.filter(function (b) { return day(b.t) === t; }).pop();
-    if (!tb) return e;
-    e.levels.forEach(function (x) { if (!x.hit && touched(x.p, tb.h, tb.l, e.atr)) x.hit = 1; });
-    e.ctrl.forEach(function (x) { if (!x.hit && touched(x.p, tb.h, tb.l, e.atr)) x.hit = 1; });
-    if (mins() >= 910) e.final = 1;
+    if (!verifiedClose(tb, inp) && inp && validBar(inp.liveBar)) tb = inp.liveBar;
+    if (!validBar(tb)) return e;
+    var verified = e.chk && !e.stale && e.pd === previousSession(t) &&
+      inp.prev > 0 && Math.abs(e.pc / inp.prev - 1) <= 0.003;
+    var closing = mins() >= 910 && verified && verifiedClose(tb, inp);
+    function update(x) {
+      var hit = touched(x.p, tb.h, tb.l, e.atr);
+      x.hit = closing ? +hit : +(x.hit || hit);
+      if (x.hit) x.hold = +(x.p >= e.pc ? tb.c < x.p : tb.c > x.p);
+      else delete x.hold;
+    }
+    e.levels.forEach(update); e.ctrl.forEach(update);
+    if (closing) e.final = 1;
     save(L);
     return e;
   }
@@ -149,7 +222,7 @@ var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
     Object.keys(L).forEach(function (d) {
       Object.keys(L[d]).forEach(function (c) {
         var e = L[d][c];
-        if (!e.final || e.stale) return;
+        if (!e.final || e.stale || e.cv >= 2) return;
         days[d] = 1;
         e.levels.forEach(function (x) { a++; ah += x.hit; });
         e.ctrl.forEach(function (x) { b++; bh += x.hit; });
@@ -160,6 +233,27 @@ var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
       days: Object.keys(days).length, cards: n,
       real: a ? ah / a : null, ctrl: b ? bh / b : null, realN: a, ctrlN: b
     };
+  }
+
+  function stats2() {
+    var ledger = load(), days = new Set(), cards = 0;
+    function group() { return { n: 0, hit: 0, hold: 0 }; }
+    var real = group(), strong = group(), ctrl = group();
+    function count(g, x) { g.n++; if (x.hit) { g.hit++; if (x.hold) g.hold++; } }
+    function rates(g) {
+      g.hitRate = g.n ? g.hit / g.n : null;
+      g.holdRate = g.hit ? g.hold / g.hit : null;
+      return g;
+    }
+    Object.keys(ledger).forEach(function (d) {
+      Object.values(ledger[d]).forEach(function (e) {
+        if (e.cv !== 3 || !e.final || !e.chk || e.stale || !e.prospective || !e.levels.length) return;
+        days.add(d); cards++;
+        e.levels.forEach(function (x) { count(real, x); if (x.n >= 3) count(strong, x); });
+        e.ctrl.forEach(function (x) { count(ctrl, x); });
+      });
+    });
+    return { cv: 3, days: days.size, cards: cards, real: rates(real), strong: rates(strong), ctrl: rates(ctrl) };
   }
 
   var CSS = '.jlReso{padding:6px 2px;font-size:12px;color:#eef9fc}.jlReso h4{margin:0 0 6px;font-size:12px;font-weight:700}' +
@@ -176,7 +270,7 @@ var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
       var st = document.createElement('style'); st.id = 'jlResoCss'; st.textContent = CSS; document.head.appendChild(st);
     }
     var e = ensure(code) && settle(code), nx = next(code); if (nx) e = nx;   /* 11-16: 收盘后显示明日 */
-    var inp = window.jlResoInputJL && window.jlResoInputJL(code);
+    var inp = inputFor(code);
     var cur = inp && Number(inp.cur) || 0;
     if (!e || !e.levels.length) {
       host.innerHTML = '<div class="jlReso"><h4>' + (nx ? '明日共振位' : '今日共振位') + '</h4><div class="ft">' + (e ? '今天没有两种以上来源重合的价位' : '数据不足或休市') + '</div></div>';
@@ -187,11 +281,11 @@ var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
     var t = today();
     function row(x) {
       var near = cur > 0 && Math.abs(cur - x.p) / x.p < NEAR;
-      if (near && !nx) {
+      if (near && !nx && e.chk && !e.stale) {
         var k = t + code + x.p;
         /* 11-17 用户截图「这个bug 怎么还是这样」: 19:15 已收盘还弹「共振位 20.31×2」, 16:29 又一次 —— 原防重 alerted 只在页面内存, 重开/刷新就清零重报; 也没看是不是盘中.
            改: 只在交易时段(工作日 9:30–11:30 / 13:00–15:00)发; 防重存 localStorage(jl_reso_near_v1, 同源各页共用, 重开不丢), 每位每天一次. 只管提醒发不发, 共振价算法不动 */
-        var hm = (function () { var d = new Date(); return d.getDay() % 6 ? d.getHours() * 100 + d.getMinutes() : 0; })();
+        var hm = tradingDay(t) === false ? 0 : Math.floor(mins() / 60) * 100 + mins() % 60;
         var inSess = (hm >= 930 && hm <= 1130) || (hm >= 1300 && hm <= 1500);
         var sent = {}; try { sent = JSON.parse(localStorage.getItem('jl_reso_near_v1') || '{}') || {}; } catch (e0) { }
         if (inSess && !alerted[k] && !sent[k]) {
@@ -208,7 +302,7 @@ var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
       '<div class="ft">昨收 ' + f2(e.pc) + ' · ATR5 ' + f2(e.atr) + ' · ' + e.at + ' 算' + (e.stale ? '<br><span style="color:#ff9f43">⚠ 过时：' + e.stale + '，等日K更新后自动重算，不进台账统计</span>' : '') + '</div></div>';
   }
 
-  window.JLReso = { compute: build, next: next, ensure: ensure, settle: settle, render: render, stats: stats, _load: load };
+  window.JLReso = { compute: build, next: next, ensure: ensure, settle: settle, render: render, stats: stats, stats2: stats2, previousSession: previousSession, _load: load };
 })();
 
 /* 独立卡片: 持仓页底部"今日共振位", 每只持仓一个折叠块, 30秒刷新 */
