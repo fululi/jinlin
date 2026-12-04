@@ -1245,7 +1245,7 @@ function lookPanelJL() {
   d.addEventListener("keydown", function (e) { e.stopPropagation(); if (e.key === "Escape") close(); });
   d.querySelector("[data-clear]").onclick = function () { LOOK_JL = lookPresetJL(false); applyLookJL(true); sync(); draw(); };
   d.querySelector("[data-original]").onclick = function () { LOOK_JL = lookPresetJL(true); applyLookJL(true); sync(); draw(); };
-  sync(); document.body.appendChild(d); d.querySelector("[data-close]").focus();
+  sync(); document.body.appendChild(d); d.querySelector("[data-close]").focus({ preventScroll: true });
 }
 function volColorJL(up, alpha) {
   var hex = (up ? UP : DN).slice(1);
@@ -2625,7 +2625,7 @@ function ksSyncBoxJL(mode) { // mode: "out" 导出 / "in" 导入
     var bc = mk("复制", function () {
       var ok2 = function () { bc.textContent = "已复制 ✓"; };
       try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(ta.value).then(ok2, function () { ta.select(); try { document.execCommand("copy"); ok2(); } catch (e) {} }); return; } } catch (e) {}
-      ta.focus(); ta.select(); try { document.execCommand("copy"); ok2(); } catch (e) {}
+      ta.focus({ preventScroll: true }); ta.select(); try { document.execCommand("copy"); ok2(); } catch (e) {}
     }, "pri");
     var nA = 0, nD = 0; for (var c in ALERTS) nA += (ALERTS[c] || []).length; for (var k in DRAW) nD += (DRAW[k] || []).length;
     var info = document.createElement("div"); info.className = "nt"; info.textContent = "共 " + nA + " 条提醒 · " + nD + " 条画线 · " + ta.value.length + " 字符";
@@ -2644,7 +2644,7 @@ function ksSyncBoxJL(mode) { // mode: "out" 导出 / "in" 导入
   mk("关闭", function () { bx.remove(); });
   bx.appendChild(row);
   document.body.appendChild(bx);
-  if (mode === "in") setTimeout(function () { try { ta.focus(); } catch (e) {} }, 30);
+  if (mode === "in") setTimeout(function () { try { ta.focus({ preventScroll: true }); } catch (e) {} }, 30);
   else setTimeout(function () { try { ta.select(); } catch (e) {} }, 30);
 }
 
@@ -4170,7 +4170,7 @@ function ksUiHeadJL(el, title, subtitle) {
   el.classList.add("ksUiPanel"); el.setAttribute("role", "region"); el.setAttribute("aria-label", title);
   var head = document.createElement("div"); head.className = "ksUiHead";
   var copy = document.createElement("div"), name = document.createElement("strong"), sub = document.createElement("p"); name.textContent = title; sub.textContent = subtitle; copy.appendChild(name); copy.appendChild(sub); head.appendChild(copy);
-  var close = document.createElement("button"); close.type = "button"; close.className = "ksUiClose"; close.innerHTML = ksUiIconJL("close"); close.setAttribute("aria-label", "收起" + title); close.onclick = function () { closeDrawerJL(); var b = document.querySelector('#ksBarJL [data-drawer="' + (el.hasAttribute("data-tools") ? "tools" : "inds") + '"]'); if (b) b.focus(); }; head.appendChild(close); el.appendChild(head);
+  var close = document.createElement("button"); close.type = "button"; close.className = "ksUiClose"; close.innerHTML = ksUiIconJL("close"); close.setAttribute("aria-label", "收起" + title); close.onclick = function () { closeDrawerJL(); var b = document.querySelector('#ksBarJL [data-drawer="' + (el.hasAttribute("data-tools") ? "tools" : "inds") + '"]'); if (b) b.focus({ preventScroll: true }); }; head.appendChild(close); el.appendChild(head);
 }
 function ksUiSectionJL(el, title, buttons) {
   if (!buttons.length) return;

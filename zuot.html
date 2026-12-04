@@ -1523,12 +1523,14 @@ function drawBand(){
   /* 11-23 用户「永鼎接只有21.5?」: 21.51 是日线波段「收盘站上才买回」的触发线(在现价上方)，以前被当成「接」。现在接=现价下方、卖=现价上方，到过的不上带 */
   const FIN=(()=>{const d=new Date();return d.getHours()*100+d.getMinutes()>=1500})();
   /* 五日路线价盘中到过：顶部留灰划线；15:00 后从顶部撤下进汇总。 */
-  const live=show.filter(m=>(!meta[m.p].dn||(!FIN&&m.route))&&!isTrig(m));
+  const nextPool=all0.filter(m=>m.routeDay==='tomorrow'||m.cards['明日']), useNext=FIN&&nextPool.length>0;
+  /* 收盘后优先显示真正新生成的明日价；若日K还没齐，只归档今日价并明说，不把已触发旧价冒充明日计划 */
+  const live=useNext?nextPool.filter(m=>!isTrig(m)):(FIN?show.filter(m=>!isTrig(m)):show.filter(m=>(!meta[m.p].dn||m.route)&&!isTrig(m)));
   /* 11-23 用户「买卖共振价在哪里汇总，是不是也要整理」: 选 ×N 最多的3个，再按离现价近→远排；全部来源在五日卡下面清单(点「汇总›」跳过去) */
   const ov=m=>overL(m)?1:0;   /* 11-24lim: 超涨跌停的排后面 */
   let sells=live.filter(m=>meta[m.p].role==='卖'&&m.p>N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||a.p-b.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||a.p-b.p);
   let buys=live.filter(m=>meta[m.p].role==='接'&&m.p<N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||b.p-a.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||b.p-a.p);
-  const one=all0.filter(m=>m.t<2&&!m.force&&!m.done&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>!meta[m.p].dn);
+  const one=(useNext?nextPool:all0).filter(m=>m.t<2&&!m.force&&(useNext||!m.done)&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>useNext||!meta[m.p].dn);
   if(sells.length<2) sells=sells.concat(one.filter(m=>m.p>N&&meta[m.p].role==='卖').sort((a,b)=>ov(a)-ov(b)||a.p-b.p).slice(0,2-sells.length));
   if(buys.length<2) buys=buys.concat(one.filter(m=>m.p<N&&meta[m.p].role==='接').sort((a,b)=>ov(a)-ov(b)||b.p-a.p).slice(0,2-buys.length));
   sells.sort((a,b)=>ov(a)-ov(b)); buys.sort((a,b)=>ov(a)-ov(b));
@@ -1564,7 +1566,7 @@ function drawBand(){
       const fs=document.querySelector('#'+id+' .fs'); if(fs&&a!==b&&!fs.querySelector('.gjx')) fs.insertAdjacentHTML('beforeend','<span class="gjx"> · 盘中跟价·共振用开盘前</span>'); }); }
   el.innerHTML=''
     /* 11-23 用户「上面的买和卖也很占位置」: 卖｜接 一行 */
-    +'<div class="prow p1">'+(sells.length?'<span class="ptag" style="color:#ff5459">卖</span>'+sells.map(chip).join(''):'')+(sells.length&&buys.length?'<span class="psep">｜</span>':'')+(buys.length?'<span class="ptag" style="color:#4dffb4">接</span>'+buys.map(chip).join(''):'')+'<button class="pgo" data-pgo="1">汇总 ›</button></div>'
+    +'<div class="prow p1">'+(sells.length?'<span class="ptag" style="color:#ff5459">'+(useNext?'明卖':'卖')+'</span>'+sells.map(chip).join(''):'')+(sells.length&&buys.length?'<span class="psep">｜</span>':'')+(buys.length?'<span class="ptag" style="color:#4dffb4">'+(useNext?'明接':'接')+'</span>'+buys.map(chip).join(''):'')+(!sells.length&&!buys.length?'<span class="st">'+(FIN?'今日价已归档 · 明日共振待收盘日K':'今日买卖共振价暂缺')+'</span>':'')+'<button class="pgo" data-pgo="'+(useNext?'mr':'all')+'">'+(useNext?'明日 ›':FIN?'今日汇总 ›':'全部价位 ›')+'</button></div>'
     +(trig?'<div class="prow">'+trig+'</div>':'');
 /* 卡片右下角徽章：含共振价的卡都标上 */
   const byCard={};
@@ -1577,7 +1579,7 @@ function drawBand(){
   });
   try{ w5Chart(); }catch(e){ console.warn('[做T面板] 五日图',e&&e.message); }
 }
-document.addEventListener('click',e=>{ const g=e.target.closest&&e.target.closest('[data-pgo]'); if(!g) return; FR.go(7); });   /* 11-23n 用户「汇总…今天出现过的在页面上看到，要有个统计」: 汇总›→今日成绩 */
+document.addEventListener('click',e=>{ const g=e.target.closest&&e.target.closest('[data-pgo]'); if(!g) return; FR.go(g.dataset.pgo==='mr'?5:7); });   /* 新生明日价→明日卡；今日/全部汇总→今日成绩，入口始终可见 */
 document.addEventListener('click',e=>{ const t=e.target.closest('.pb[data-role]'); if(!t) return;
   const s=S(), p=+t.dataset.p; if(!(p>0)) return;
   if(t.dataset.role==='s') s.sp=p; else s.bp=p;

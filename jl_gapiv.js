@@ -109,11 +109,10 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
   function agg(m1, k) { const out = []; let cur = null; m1.forEach((x) => { const d = x.t.slice(0, 8), mm = +x.t.slice(8, 10) * 60 + +x.t.slice(10, 12); let i = mm <= 690 ? mm - 570 : 120 + mm - 780; if (i < 1) i = 1; const e = Math.ceil(i / k) * k, em = e <= 120 ? 570 + e : 780 + e - 120, key = d + em, t = d + String(Math.floor(em / 60)).padStart(2, "0") + String(em % 60).padStart(2, "0"); if (!cur || cur.key !== key) { cur = { key, t, o: x.o, c: x.c, h: x.h, l: x.l, v: x.v }; out.push(cur); } else { cur.c = x.c; cur.h = Math.max(cur.h, x.h); cur.l = Math.min(cur.l, x.l); cur.v += x.v; } }); return out.map((b) => ({ t: b.t, o: b.o, c: b.c, h: b.h, l: b.l, v: b.v })); }
   function mnFrom(m1) { const d = m1[m1.length - 1].t.slice(0, 8); return { date: d, pts: m1.filter((x) => x.t.slice(0, 8) === d && x.t.slice(8, 12) >= "0930").map((x) => ({ t: x.t.slice(8, 12), p: x.c, v: x.v })) }; }
   async function getAll(c) {
-    const tx = () => Promise.all([dk(c), mk1(c), mn(c).catch(() => null)]).then((a) => {
-      const m1 = a[1], r = [a[0], agg(m1, 30), agg(m1, 15), agg(m1, 5), m1, a[2]];
-      if (!r[5] || !r[5].pts || !r[5].pts.length) r[5] = mnFrom(m1);
+    const tx = () => Promise.all([dk(c), mk(c, 30), mk(c, 15), mk(c, 5), mk1(c), mn(c).catch(() => null)]).then((r) => {
+      if (!r[5] || !r[5].pts || !r[5].pts.length) r[5] = mnFrom(r[4]);
       return r;
-    });   /* G2：5/15/30分不再各发请求，统一由同一轮1分K派生；分时失败仍用1分K兜底 */
+    });   /* v0.91.15：恢复日/30/15/5分各自历史源，1分钟只负责1分；分时失败仍用1分K兜底，避免近320根分钟线冒充高周期历史 */
     let e1;
     try { return { r: await tx(), src: "tx" }; } catch (e) { e1 = e; }
     try { return { r: await tx(), src: "tx" }; } catch (e) { e1 = e; }

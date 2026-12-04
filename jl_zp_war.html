@@ -1715,7 +1715,8 @@ try {
             var pjTickJL = Math.round(Math.abs(pjP - pjAncJL) * (LIVE.sh || STK.qty || 400));   /* 11-20 01:44 用户定案: 尾数=差价金额(一手100股为基准), 随每轮股数切换跟着变 */
             var pjPreJL = (pjUpJL ? '\u2191+' : '\u2193-') + Math.abs(pjAmpJL).toFixed(1) + '%/' + pjTickJL;   /* 11-20 12:19 用户定案: 实时跟随标签保持细箭头↑↓, 三角▲▼只给转确认的高低点标签 */
             var pjCJL = pjUpJL ? (pjNear ? '#ff9a4e' : '#ffb03d') : (pjNear ? '#2ec0e6' : '#55e6ff');   /* 11-20 12:19 用户定案: 涨常态亮橙#ffb03d/贴极值深橙#ff9a4e(逻辑没错保留); 跌常态亮青蓝#55e6ff/到最低青蓝加深#2ec0e6 */
-            var t1JL = tx(pjX - 12, pyC + (pjU ? -13 : 20), pjPreJL, pjCJL, pjNear ? 11 : 10, 'end', pjNear ? 400 : 300);   /* 字号10/11清晰大点, 仍细体不加粗; 计算不变 */
+            var t1JL = tx(pjX - 12, pyC + (pjU ? -13 : 20), pjPreJL, pjCJL, pjNear ? 13 : 10, 'end', pjNear ? 700 : 300);   /* 只增强实时跟随振幅文字：近高位橙/近低位青蓝，13px加粗闪烁；原文案、锚点、避让不变 */
+            if (pjNear && zpFlashOkJL()) { t1JL.setAttribute('paint-order', 'stroke'); t1JL.setAttribute('stroke', pjCJL); t1JL.setAttribute('stroke-width', '.45'); t1JL.setAttribute('stroke-opacity', '.35'); t1JL.appendChild(el('animate', { attributeName: 'opacity', values: '1;0.35;1', dur: '1.1s', repeatCount: 'indefinite' })); }
             var tsJL = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); tsJL.textContent = '\u00A0' + pjP.toFixed(2); tsJL.setAttribute('fill', '#ffffff'); tsJL.setAttribute('opacity', '1'); tsJL.setAttribute('font-size', pjNear ? 8.5 : 8); t1JL.appendChild(tsJL);   /* 11-20 12:19 用户: 同行价格亮白#ffffff, 明显比振幅数字小一号(8/8.5 < 10/11) */
             gh.appendChild(t1JL);
             try {
@@ -3297,6 +3298,20 @@ function dayGrNowJL(op, avg, hi, lo, last, pc) {
     L[key] = g; return g;
   } catch (e) { return null; }
 }
+function dayGradeWordJL(A, g) {
+  var word = g === 1 ? '强档' : g === -1 ? '弱档' : g === 0 ? '震荡' : '待开盘';
+  try {
+    var op = A && +A.op > 0 ? +A.op : +LIVE.open, pc = A && +A.pc > 0 ? +A.pc : +LIVE.pc,
+      avg = A && +A.avg > 0 ? +A.avg : 0, last = +LIVE.last || 0, hi = A && +A.hi > 0 ? +A.hi : +LIVE.dhi, lo = A && +A.lo > 0 ? +A.lo : +LIVE.dlo;
+    if (op > 0 && pc > 0 && avg > 0 && last > 0) {
+      var av = avg / 100 * pc, d = .35 * av, m = .1 * av;
+      if (g === 1 && hi >= op + d && last < op + m) word = '强后回落';
+      else if (g === -1 && lo <= op - d && last > op - m) word = '弱后回升';
+    }
+  } catch (e) { }
+  return word;
+}
+window.dayGradeWordJL = dayGradeWordJL;
 function dayGradeJL() {
   try {
     var sd = LIVE.sessDate || '', D = (LIVE.hist.day || []).filter(function (b) { return dg(b.t).slice(0, 8) < sd && b.c > 0; });
@@ -3336,10 +3351,10 @@ function dayGradeJL() {
         if (gLn) gLn = '<b style="font-weight:400;opacity:.9;margin-left:3px;padding-left:4px;border-left:1px solid rgba(255,255,255,.18)">' + gLn + '</b>';
       }
     } catch (eGl) { gLn = ''; }
-    var gTx = gN === 1 ? '<b class="o">强涨</b>' : gN === -1 ? '<b class="w">弱跌</b>' : gN === 0 ? '<b class="m">震荡</b>' : '<b class="m">待开盘</b>', hot;
+    var gW = dayGradeWordJL(A9, gN), gTx = gN === 1 ? '<b class="o">' + gW + '</b>' : gN === -1 ? '<b class="w">' + gW + '</b>' : gN === 0 ? '<b class="m">震荡</b>' : '<b class="m">待开盘</b>', hot;
     /* 口径表 G2 */
     hot = gN === 1 && gp9 < 1 && hm9 < 1000 ? '<b class="r">10点前不先卖</b>' : '';   /* 11-17 全部票同永鼎(口径表 T2/G2); 11-25 用户「正常做T 删掉」: 其余时候不写字 */
-    var tip = '今日档 = 盘中到过 开盘±0.35×日均振幅(' + avd.toFixed(1) + '%) 后, 现价在开盘上方=强涨 / 下方=弱跌; 没到过=震荡. 9:25 有开盘价起盘中实时, 会变(和温度计同一个)\n'
+    var tip = '温度计 = 今日相对开盘的强弱档：盘中到过开盘±0.35×日均振幅(' + avd.toFixed(1) + '%) 后，按现价位置分强/弱；开盘附近保留上一档，所以回落时会明确写“强后回落/弱后回升”。它是做T节奏上下文，不是预测继续涨，也不是独立买卖点。\n'
       + '只说做多大, 买卖方向和价格听「下一步」那排\n'
       + '回测(15只): 强档时先卖 −165%、先接 +44%; 弱/震 先卖先接都赚; 永鼎强档先卖也赚, 只在10点前(平/低开)不先卖\n'
       + '参考: 日线 ' + arrT + '（MA5 ' + m5.toFixed(2) + ' / MA10 ' + m10.toFixed(2) + ' / MA20 ' + m20.toFixed(2) + '，离MA5 ' + (dist >= 0 ? '+' : '') + dist.toFixed(1) + '%; 15只多头日做T偏亏）\n'
@@ -3559,6 +3574,7 @@ function duoBindJL() {
   ['resoCard', 'waveCardJL'].forEach(function (id) { var c = $(id); if (c && fd[id]) c.classList.add('fold'); });
   w.addEventListener('click', function (e) {
     var c = e.target.closest && e.target.closest('.duo'); if (!c) return;
+    if (e.target.closest('[data-rl]')) { e.stopPropagation(); window.__resoLiveOpenJL = !window.__resoLiveOpenJL; c.querySelectorAll('[data-rlold]').forEach(function (x) { x.style.display = window.__resoLiveOpenJL ? 'inline' : 'none'; }); e.target.closest('[data-rl]').textContent = window.__resoLiveOpenJL ? '收起 ↑' : '回看全部 ›'; return; }
     if (e.target.closest('.duoF')) { e.stopPropagation(); var f = c.classList.toggle('fold'); fd[c.id] = f ? 1 : 0; try { localStorage.setItem('zp_duo_v1', JSON.stringify(fd)); } catch (e2) { } return; }
     if (c.classList.contains('fold')) return;
     var on = !c.classList.contains('wide'); w.querySelectorAll('.duo').forEach(function (x) { x.classList.remove('wide'); }); if (on) c.classList.add('wide');
@@ -3591,8 +3607,8 @@ function resoMiniJL(P) {
   /* 11-23 用户「做T作战屏也没标记」: ✓ 原来拼在来源小字(.tg)后面，而窄卡(手机默认)把 .tg 整个藏了 → 永远看不到。
      改成到过的行: 涨跌%位置直接写「✓到过」、价划线、整行变淡；判定(hitT)口径不变 */
   var rw = function (x, i, side) { var hz = hitT(x, side); var r0 = duoRowJL((side ? 'S' : 'B') + (i + 1), x.p.toFixed(2), side ? '#f23645' : '#22ab94', '×' + x.n, hz ? '✓到过' : duoPcJL(x.p), x.srcs.map(function (s) { return AB[s] || s; }).join('·') + (hz ? ' ✓' : ''), x.n >= 3 && !hz).replace(/<\/div>$/, d1Tag(x.p) + '</div>'); return hz ? r0.replace('class="dr', 'class="dr hz') : r0; };
-  var RLJL = []; try { var dk2 = ((STK && STK.code) || '') + '|' + (LIVE.sessDate || ''); var DRL2 = window.__resoLiveJL && window.__resoLiveJL.k === dk2 ? window.__resoLiveJL : null; if (!DRL2) { var DRL2_all = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL2 = DRL2_all[dk2] || []; } RLJL = DRL2.slice(-4).reverse(); var RLn = Math.max(0, DRL2.length - 4); } catch (eR2) { }   /* 12-03 改 localStorage: 刷新不丢失; 原 11-20 13:31 用户: 盘中共振价=今天盘中触发共振类提醒那一刻的现价, 实时出现在卡上, 只取最近4条 */
-  var rlHtml = RLJL.length ? '<div class="df" style="white-space:normal"><b style="color:#ffd21f;font-weight:400">盘中共振</b> ' + RLJL.map(function (q) { return '<span style="color:' + (q.dir < 0 ? '#6fe6ff' : '#ff9a4e') + '">' + q.hm + ' ' + q.p.toFixed(2) + ' ' + q.lbl + (q.src ? ' ' + q.src : '') + '</span>'; }).join(' · ') + (RLn > 0 ? ' <span style="color:rgba(255,255,255,.8)">另有' + RLn + '条</span>' : '') + '</div>' : '';   /* 12-04: 允许换行, 带上共振的几项 */
+  var RLJL = [], RLAll = []; try { var dk2 = ((STK && STK.code) || '') + '|' + (LIVE.sessDate || ''); var DRL2 = window.__resoLiveJL && window.__resoLiveJL.k === dk2 ? window.__resoLiveJL : null; if (!DRL2) { var DRL2_all = JSON.parse(localStorage.getItem('jl_reso_live_v1') || '{}'); DRL2 = DRL2_all[dk2] || []; } RLAll = DRL2.slice().reverse(); RLJL = RLAll.slice(0, 4); var RLn = Math.max(0, RLAll.length - 4); } catch (eR2) { }   /* 留档仍只用jl_reso_live_v1；最近4条常显，其余可展开回看，刷新不丢 */
+  var rlHtml = RLAll.length ? '<div class="df" style="white-space:normal"><b style="color:#ffd21f;font-weight:400">盘中共振 · 已留档' + RLAll.length + '条</b> ' + RLAll.map(function (q, i) { return '<span ' + (i >= 4 ? 'data-rlold style="display:' + (window.__resoLiveOpenJL ? 'inline' : 'none') + ';' : 'style="') + 'color:' + (q.dir < 0 ? '#6fe6ff' : '#ff9a4e') + '">' + q.hm + ' ' + q.p.toFixed(2) + ' ' + q.lbl + (q.src ? ' ' + q.src : '') + '</span>'; }).join(' · ') + (RLn > 0 ? ' <button type="button" data-rl="1" style="background:none;border:0;color:#fff;padding:0;font:inherit">'+ (window.__resoLiveOpenJL ? '收起 ↑' : '回看全部 ›') + '</button>' : '') + '</div>' : '';
   h.innerHTML = up.map(function (x, i) { return rw(x, up.length - 1 - i, 1); }).join('') + duoRowJL('现价', cur ? cur.toFixed(2) : '—', '#fff', '', '', '', 0).replace('class="dr', 'class="dr now') + dn.map(function (x, i) { return rw(x, i, 0); }).join('') +
     '<div class="df">ATR5 ' + (+e.atr).toFixed(2) + ' · 昨收 ' + (+e.pc).toFixed(2) + '</div>' + rlHtml;
   if (tt) tt.textContent = (nxR ? '按' + String(e.pd || '').slice(5) + '收盘 ' : '') + (e.at || '') + (e.stale ? ' ⚠过时' : '');
@@ -3627,6 +3643,36 @@ function waveMiniJL() {
 }
 /* 12-04 设计二：Elder 三屏分层。EMA13/26 决定方向；RSO/MACD 只展示，不参与计票。 */
 var stMpb=document.createElement('style');stMpb.textContent="\n#mptCardJL{flex:1 1 100%!important}\n#mptCardJL .mpb-tiers{display:flex;gap:4px;margin:5px 0 6px}\n#mptCardJL .mpb-tier{flex:1;min-width:0;padding:6px 4px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:rgba(255,255,255,.035);position:relative;overflow:hidden}\n#mptCardJL .mpb-tier:after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.12)}\n#mptCardJL .mpb-tier.up:after{background:#f23645}#mptCardJL .mpb-tier.dn:after{background:#22ab94}\n#mptCardJL .mpb-role{font-size:8px;color:#b7c3d2;white-space:nowrap}#mptCardJL .mpb-per{font-size:9px;color:#fff;margin:1px 0 2px;white-space:nowrap}\n#mptCardJL .mpb-dir{font-size:16px;font-weight:800;line-height:1.1;color:#fff}#mptCardJL .up .mpb-dir{color:#f23645}#mptCardJL .dn .mpb-dir{color:#22ab94}\\n#mptCardJL .mpb-verdict.nodata{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.14)}\n#mptCardJL .mpb-sub{display:block;width:max-content;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:2px;padding:1px 3px;border-radius:3px;font-size:7.5px;line-height:1.25;white-space:nowrap;color:#c6d0dc;background:rgba(255,255,255,.045)}\n#mptCardJL .mpb-sub.r{color:#ff8a8e;background:rgba(242,54,69,.12)}#mptCardJL .mpb-sub.g{color:#63d8c3;background:rgba(34,171,148,.12)}\n#mptCardJL .mpb-rso{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:4px 0 6px}\n#mptCardJL .mpb-cell{text-align:center;padding:3px 1px;border-radius:5px;background:rgba(255,255,255,.035);font-size:7.5px;color:#c6d0dc}\n#mptCardJL .mpb-cell.hi{background:rgba(242,54,69,.12);color:#ff8a8e}#mptCardJL .mpb-cell.lo{background:rgba(34,171,148,.12);color:#63d8c3}\n#mptCardJL .mpb-cell b{display:block;font-size:8px;color:#fff;margin-top:1px}\n#mptCardJL .mpb-note{font-size:8px;color:#aebdce;margin:4px 0;line-height:1.4}\n#mptCardJL .mpb-align{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:8.5px;color:#fff;margin:4px 0}\n#mptCardJL .mpb-track{flex:1;height:4px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}#mptCardJL .mpb-fill{height:100%;background:#f23645}\n#mptCardJL .mpb-verdict{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:6px 7px;border-radius:7px;background:rgba(242,54,69,.08);border:1px solid rgba(242,54,69,.24);margin-top:5px}\n#mptCardJL .mpb-verdict.warn{background:rgba(255,210,31,.07);border-color:rgba(255,210,31,.25)}#mptCardJL .mpb-verdict.exit{background:rgba(34,171,148,.07);border-color:rgba(34,171,148,.25)}\n#mptCardJL .mpb-verdict b{font-size:11px;white-space:nowrap}#mptCardJL .mpb-verdict span{min-width:0;font-size:8px;color:#d5dee9;text-align:right;margin-left:auto}\n#mptCardJL .mpb-levels{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}#mptCardJL .mpb-level{flex:1;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,.035);font-size:8px;color:#c6d0dc;white-space:nowrap}\n#mptCardJL .mpb-level b{font-size:10px;color:#fff;margin-left:3px}\n#mptCardJL .mpb-verdict .mpb-why{flex-basis:100%;margin-left:0;text-align:left;font-size:10px;line-height:1.5;color:rgba(255,255,255,.88)}\\n#mptCardJL .mpb-turn{display:grid;gap:4px;margin-top:5px}#mptCardJL .mpb-tr{display:flex;align-items:flex-start;gap:6px;padding:5px 7px;border-radius:7px;font-size:10px;line-height:1.5;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}\\n#mptCardJL .mpb-tr b{flex:none;font-size:10.5px;color:#fff;white-space:nowrap}#mptCardJL .mpb-tr.n b{color:#edc265}#mptCardJL .mpb-tr.w b{color:#63d8c3}#mptCardJL .mpb-tr.s b{color:#ff8a8e}#mptCardJL .mpb-tr span{min-width:0;color:rgba(255,255,255,.9);overflow-wrap:anywhere}#mptCardJL.wide .mpb-role{font-size:10px}#mptCardJL.wide .mpb-per{font-size:11px}#mptCardJL.wide .mpb-sub{font-size:9px}#mptCardJL.wide .mpb-cell{font-size:9px}\n";document.head.appendChild(stMpb);
+function mptDecisionJL(D, ready, cp) {
+  var out = { status: 'warn', word: '观察等待', hint: '', color: '#ffd21f' };
+  if (cp && cp.state === '共振空') return { status: 'exit', word: '驾驶舱转空', hint: '副图共振空 · 减仓/回避；等驾驶舱解除且15分回多', color: '#22ab94' };
+  if (!ready && D.day === 0 && D.m15 === 0 && D.m5 === 0 && D.m1 === 0) return { status: 'nodata', word: '数据不足', hint: '各周期K线不足27根 · 等数据', color: '#ffd21f' };
+  if (D.day === 0 && D.m15 === 0 && D.m5 === 0 && D.m1 === 0) { out.word = '等待方向'; out.hint = '各周期EMA未排顺 · 等5分与15分先同向'; return out; }
+  if (D.day === 0) {
+    if (D.m15 < 0) {
+      if (D.m5 < 0) { out.status = 'exit'; out.word = '减仓/回避'; out.hint = '日线盘 + 15/5分同空 · 等5分先回多、15分再回多'; out.color = '#22ab94'; }
+      else { out.word = '弱势观察'; out.hint = '15分空、5分未同空 · 不急着买回；等15分回多'; }
+    } else if (D.m15 > 0) {
+      if (D.m5 < 0) { out.word = '持有等5分'; out.hint = '15分多、5分回调 · 等5分回多；15分转空再减仓'; }
+      else { out.status = 'hold'; out.word = '小周期持有'; out.hint = '15/5分同多、日线未确认 · 15分转空再减仓'; out.color = '#f23645'; }
+    } else {
+      out.word = D.m5 < 0 ? '短线偏弱' : D.m5 > 0 ? '等15分确认' : '观察等待';
+      out.hint = D.m5 < 0 ? '5分空、15分盘 · 等5分回多且15分同向' : D.m5 > 0 ? '5分多、15分盘 · 不追；等15分回多' : '15分盘 · 等5分和15分同向';
+    }
+    return out;
+  }
+  if (D.day > 0) {
+    if (D.m15 > 0) { out.status = 'hold'; out.word = '顺势持有'; out.color = '#f23645'; out.hint = D.m5 < 0 ? '5分回调 · 等5分回多；15分转空才减仓' : D.m5 > 0 ? '5分同向 · 持有；15分转空再减仓' : '5分盘 · 持有；等5分回多或15分转空'; }
+    else if (D.m15 < 0) { out.word = '减仓等15分'; out.hint = '日线多但15分空 · 先控仓；等15分回多再恢复持有'; }
+    else { out.word = '持有等15分'; out.hint = D.m5 < 0 ? '日线多、15分盘、5分回调 · 等5分回多；15分转空再减' : '日线多、15分盘 · 不追；等15分同向'; }
+    return out;
+  }
+  if (D.m15 < 0) { out.status = 'exit'; out.word = '同空回避'; out.color = '#22ab94'; out.hint = D.m5 > 0 ? '日+15分同空 · 5分反弹不抄底；等15分回多' : '日+15分同空 · 等5分与15分先后回多'; }
+  else if (D.m15 > 0) { out.word = '反弹观察'; out.hint = '日线空、15分反弹 · 不追；等日线转多或15分转空'; }
+  else { out.word = '弱势等待'; out.hint = '日线空、15分盘 · 不做买回；等15分回多'; }
+  return out;
+}
+window.mptDecisionJL = mptDecisionJL;
 function mptMiniJL() {
   var h = $('mptMiniJL'), tt = $('mptTJL'); if (!h) return;
   try {
@@ -3674,13 +3720,10 @@ function mptMiniJL() {
     var cells=[['日线','day'],['15分','m15'],['5分','m5'],['1分','m1']].map(function(x){var v=rso[x[1]];return '<div class="mpb-cell '+(v||'')+'">'+x[0]+'<b>'+rName(v)+'</b></div>';}).join('');
         /* 12-04 用户：原来日线“盘”、没数据、真分歧都写「分歧观望」，分不清 → 分四种写；「小周期回调中」原来写死，现在看5分实际方向 */
     var aligned=(D.day!==0&&D.day===D.m15)?2:(D.day!==0&&D.m15!==0?1:0), all=[D.day,D.m15,D.m5,D.m1], ref=all.filter(function(d){return d!==0&&d===D.day;}).length;
-    var status,word,hint,color;
-    if(D.day===0&&D.m15===0&&D.m5===0&&D.m1===0){status='warn';word='数据不足';hint='各周期K线不足27根 · 等数据';color='#ffd21f';}
-    else if(D.day===0){status='warn';word='日线无趋势';hint='日线EMA13/26还没排顺 · 先观望';color='#ffd21f';}
-    else if(D.m15===0){status='warn';word='等15分同向';hint='日线'+iconT('day')+' · 15分盘整 · 不硬做';color='#ffd21f';}
-    else if(D.day>0&&D.m15>0){status='hold';word='顺势持有';color='#f23645';hint=D.m5===-D.day?'小周期回调中 · 持有不动':D.m5===D.day?'5分同向 · 持有不动':'5分盘整 · 持有不动';}
-    else if(D.day<0&&D.m15<0){status='exit';word='同空回避';color='#22ab94';hint='日+15分趋势同空'+(D.m5===-D.day?' · 5分反弹不抄底':' · 不硬做');}
-    else{status='warn';word='分歧观望';hint='日线'+iconT('day')+' 与15分'+iconT('m15')+' 相反 · 不硬做';color='#ffd21f';}
+    var cp=null;try{var _cp=JSON.parse(localStorage.getItem('jl_cockpit_state_v1')||'null'),_de=K.day.length?String(K.day[K.day.length-1].t).replace(/\D/g,'').slice(0,8):'';
+      if(_cp&&_cp.code===STK.code&&_cp.lv==='日'&&String(_cp.end).replace(/\D/g,'').slice(0,8)===_de&&Date.now()-_cp.at<864e5)cp=_cp;}catch(eCp){}
+    var dec=mptDecisionJL(D,K.day.length>=27&&K.m15.length>=27&&K.m5.length>=27&&K.m1.length>=27,cp),
+      status=dec.status,word=dec.word,hint=dec.hint,color=dec.color;
         /* 12-04 用户：止损原来只算多头、也不管结论方向 → 多头=22日高−3ATR / 压力=20日高；日线向下时换成空头=22日低+3ATR / 支撑=20日低 */
     var chandStop=null,chandStopS=null,res20=null,sup20=null;
     try{var dk=K.day.slice(-23);if(dk.length>=2){var hi22=Math.max.apply(null,dk.map(function(b){return +b.h;})),lo22=Math.min.apply(null,dk.map(function(b){return +b.l;})),atrs=[],prev=dk[0];for(var i=1;i<dk.length;i++){var d=dk[i];atrs.push(Math.max(+d.h-+d.l,Math.abs(+d.h-+prev.c),Math.abs(+d.l-+prev.c)));prev=d;}var atr=atrs.slice(-14).reduce(function(a,b){return a+b;},0)/Math.min(14,atrs.length);chandStop=Math.round((hi22-3*atr)*100)/100;chandStopS=Math.round((lo22+3*atr)*100)/100;}}catch(eCh){}
@@ -3692,6 +3735,7 @@ function mptMiniJL() {
     var whyHtml='<span class="mpb-why">依据：'+why.join('；')+'</span>';
     /* 12-04 用户「该不该抛哪里看」(借鉴流光驾驶舱 turnAlerts)：转弱/转强 只列此刻的状态，不是历史提醒；RSO 不看1分(太频繁) */
     var w=[],sg=[],F=window.__FFCUMJL,Wv=window.__JLWV,okW=!!(Wv&&Wv.code===STK.code),rn={day:'日线',m15:'15分',m5:'5分'};
+    if(cp){w.push('驾驶舱 '+cp.state+(cp.why&&cp.why.length?'：'+cp.why[0]:''));}
     ['day','m15','m5'].forEach(function(k){if(rso[k]==='hi')w.push('RSO '+rn[k]+'在高位');else if(rso[k]==='lo')sg.push('RSO '+rn[k]+'在低位');});
     if(D.m15>0&&MD.m15<0)w.push('15分MACD绿柱');if(D.m15<0&&MD.m15>0)sg.push('15分MACD红柱');
     /* 12-04 用户「参考的那几项为什么只体现RSO」: 驾驶舱的 三线顶/DK空↓/庄控转绿/趋势顶柱/乖离H1高位回落 —— 作战屏里都有同口径副图(jl_sx/jl_dk/jl_zd/jl_huo), 都按日线最新一根算; 这三个脚本原是点副图才加载, 这里没加载就先加载, 下次刷新补上 */
@@ -3809,7 +3853,7 @@ function priceBarJL(A) {
   if (LIVE.idx) bd = '';
   /* 11-17 用户「顶部和卡要同步」: 圆标只显示实时档(和今日格/卡同一个 A.gr); 冲高回落/探底回升 不再顶替档位, 放进悬停. 强=效果图橙 */
   var rvT = rv === -1 ? '冲高回落' : rv === 1 ? '探底回升' : '';
-  if (A.gr === -1 || A.gr === 1) { bd = A.gr === 1 ? '强涨' : '弱跌'; bc = A.gr === 1 ? '#ff9a3c' : '#22ab94'; if (ffD && (ffD > 0) === (A.gr === 1)) bc += ';border-width:2.5px'; }   /* 11-13: 和温度计/段提示同一个强弱档(盘中到过开±0.35×日均就定), 不再出现上面写震荡、下面写弱 */
+  if (A.gr === -1 || A.gr === 1) { bd = dayGradeWordJL(A, A.gr); bc = A.gr === 1 ? '#ff9a3c' : '#22ab94'; if (ffD && (ffD > 0) === (A.gr === 1)) bc += ';border-width:2.5px'; }   /* 11-13: 和温度计/段提示同一个强弱档(盘中到过开±0.35×日均就定), 不再出现上面写震荡、下面写弱 */
   else if (A.gr === 0) { bd = '震荡'; bc = '#fff'; }   /* 11-17: 原来实时档=震时退回 10:00 定档(「待10:00」/10:00的强弱) → 改成只看实时档, 和顶部「今日」格同一个 */
   else bd = '';
   if (LIVE.idx) bd = '';   /* 指数不出档 */
@@ -4175,20 +4219,20 @@ function ampBallJL(A) {
     if (nsOn) { var pp = P[i].p, gNow = (dh >= o0 + gD || dl <= o0 - gD) ? (pp >= o0 + gM ? 1 : pp <= o0 - gM ? -1 : (gG || (pp >= o0 ? 1 : -1))) : ((o0 / pc - 1) * 100 <= -2 ? -1 : 0); gG = gNow; blk = +P[i].hm < 1000 && gNow === 1 ? 1 : 0; }
     var thx = (gG === 1 && TSX && !thrManualJL()) ? Math.max(th, TSX) : th; if (l <= rh * (1 - thx)) {   /* 11-20 01:44: 与1064行同口径 — 手动切换优先 */ var px = dn(rh * (1 - thx));
       if (st === 'N' && n < MR) { if (amp >= a * av && px - dl >= Z * amp && !blk) { p = px; phm = P[i].hm; st = 'S'; } }
-      else if (st === 'B' && px >= p + m * av) { done.push({ n: CN[n], b: p, s: px, f: 'b' }); n++; st = 'N'; }
+      else if (st === 'B' && px >= p + m * av) { done.push({ n: CN[n], b: p, s: px, f: 'b', shm: P[i].hm, bhm: phm }); n++; st = 'N'; }
       rl = px; rh = px;
     } else if (h >= rl * (1 + thx)) { var py = up(rl * (1 + thx));
       if (st === 'N' && n < MR) { if (amp >= a * av && dh - py >= Z * amp) { p = py; phm = P[i].hm; st = 'B'; } }
-      else if (st === 'S' && py <= p - m * av) { done.push({ n: CN[n], s: p, b: py, f: 's' }); n++; st = 'N'; }
+      else if (st === 'S' && py <= p - m * av) { done.push({ n: CN[n], s: p, b: py, f: 's', shm: phm, bhm: P[i].hm }); n++; st = 'N'; }
       rh = py; rl = py;
     }
   }
   var thE = (gG === 1 && TSX && !thrManualJL()) ? Math.max(th, TSX) : th;   /* 下一步 确认价/文字 按现在这一分钟的有效阈值; 11-20 01:44 手动切换优先, 与1064行同口径 */
-  done.forEach(function (d) { mk.push({ n: d.n, t: 's', p: d.s, ok: 1 }); mk.push({ n: d.n, t: 'b', p: d.b, ok: 1 }); });
+  done.forEach(function (d) { mk.push({ n: d.n, t: 's', p: d.s, ok: 1, hm: d.shm }); mk.push({ n: d.n, t: 'b', p: d.b, ok: 1, hm: d.bhm }); });
   var cur = LIVE.last || P.length && P[P.length - 1].p || o0, ampN = dh - dl, need = a * av, ok = ampN >= need, cs = dn(rh * (1 - thE)), cb = up(rl * (1 + thE)), nx = null;
   var gap = o0 / pc - 1, ty = gap >= 0.01 ? 'hi' : gap <= -0.01 ? 'lo' : 'fl', lab = { hi: '高开', fl: '平开', lo: '低开' }[ty];
-  if (st === 'S') { var tb = dn(p - m * av); mk.push({ n: CN[n], t: 's', p: p, ok: 1 }); mk.push({ n: CN[n], t: 'b', p: tb, wait: 1, l: '接≤' }); nx = { n: CN[n], t: 'b', p: tb, le: '≤', sub: '低点反弹' + (thE * 100).toFixed(1) + '%确认 · 现' + Math.min(cb, cur).toFixed(2), pos: p }; }
-  else if (st === 'B') { var ts = up(p + m * av); mk.push({ n: CN[n], t: 'b', p: p, ok: 1 }); mk.push({ n: CN[n], t: 's', p: ts, wait: 1, l: '卖≥' }); nx = { n: CN[n], t: 's', p: ts, le: '≥', sub: '高点回落' + (thE * 100).toFixed(1) + '%确认 · 现' + Math.max(cs, cur).toFixed(2), pos: p }; }
+  if (st === 'S') { var tb = dn(p - m * av); mk.push({ n: CN[n], t: 's', p: p, ok: 1, hm: phm }); mk.push({ n: CN[n], t: 'b', p: tb, wait: 1, l: '接≤' }); nx = { n: CN[n], t: 'b', p: tb, le: '≤', sub: '低点反弹' + (thE * 100).toFixed(1) + '%确认 · 现' + Math.min(cb, cur).toFixed(2), pos: p }; }
+  else if (st === 'B') { var ts = up(p + m * av); mk.push({ n: CN[n], t: 'b', p: p, ok: 1, hm: phm }); mk.push({ n: CN[n], t: 's', p: ts, wait: 1, l: '卖≥' }); nx = { n: CN[n], t: 's', p: ts, le: '≥', sub: '高点回落' + (thE * 100).toFixed(1) + '%确认 · 现' + Math.max(cs, cur).toFixed(2), pos: p }; }
   else if (n < MR) {
     var hiZ = cur - dl >= Z * ampN;
     /* 11-11 用户: "尺子让我高买低卖(22.84卖/23.25接)" —— 原来把"先卖"和"先接"两个备选价并排写成 卖/接, 看着像一对. 只改显示(算法不动):
@@ -4257,24 +4301,40 @@ function ampNextHtmlJL(RD, A) {
     ORD.forEach(function (n) { var g = G[n]; if (g.s && g.b) dn.push(dnRow(n, g.s.p, g.b.p, RD.mk.indexOf(g.s) < RD.mk.indexOf(g.b))); });
   }
   try { var h2 = ampRowJL(RD, A, q, cur, net, near); if (h2) h = h2; } catch (eRw) { }   /* 11-12 用户: 下一步改成一排「① 买 −x% ≤价 · 卖 ≥价 · 股数 钱」 */
-  return h + '<div class="acDn">' + dn.map(function (t) { return '<span>' + t + '</span>'; }).join('') + '</div>';
+  var lock = zpLimitDownJL() ? '<div class="acNx"><b class="np b">跌停失效 · 停止买回</b><span class="ns">打开跌停并重新止跌后再评估</span></div>' : '';
+  return lock + h + '<div class="acDn">' + dn.map(function (t) { return '<span>' + t + '</span>'; }).join('') + '</div>';
 }
 /* 11-12 用户(设计稿v5): 下一步一排排齐 —— ① 买 −2.8% ≤23.10   卖 ≥24.30   1100股 +1,293
    只读尺子/小球算好的价(RD), 不改算法; 已成交的那条腿写 B价✓/S价✓, 在等的那条腿写 ≤/≥价 和离现价%; 钱 = 按每轮股数算的卖接差价(扣费) */
 /* 11-12夜 用户: 作战球改按「下一步」那排闪 —— 尺子/小球算法里某条腿刚成交(mk 里新出现 ok 腿, 和这一排的 S价✓/B价✓ 同一个数据)
    → 写进 LIVE.keys(id 以 stouch|/touch| 开头, 浮球 kindOf 认作 卖出!/买回!). 不用"现价≥卖价"判断: 小球的卖是"从最高回落th确认", 到价≠成交.
    每票每天第一次算到的已成交腿只当基线不响(打开页面时上午做过的不补响); 回放/非当日/非盘中不记 */
+function zpLimitDownJL() {
+  if (!STK || !LIVE || !(+LIVE.pc > 0) || !(+LIVE.last > 0)) return false;
+  var c = String(STK.code || ''), r = /^(30|68)/.test(c) ? 20 : /^(4|8|92)/.test(c) ? 30 : /ST/i.test(STK.name || '') ? 5 : 10,
+    limit = +LIVE.pc * (1 - r / 100);
+  return +LIVE.last <= limit * 1.002 && (+LIVE.last / +LIVE.pc - 1) * 100 <= -r + .25;
+}
+function touchIdJL(code, date, m) {
+  return (m.t === 's' ? 'stouch|' : 'touch|') + code + '|' + date + '|' + m.t + '|' + (+m.p).toFixed(2);
+}
+window.touchIdJL = touchIdJL;
 function touchOkJL(RD) {
   if (RD && RD.mk) window.__RDJL = { code: STK && STK.code, mk: RD.mk };   /* 11-13晚: 给提醒通道取「下一步 卖/买 价」 */
   if (!RD || !RD.mk || RPL || !LIVE.ts || !liveToday() || !STK || !STK.code) return;
-  var ph = phaseNow(), live = ph === 'am' || ph === 'pm', ck = STK.code + '|' + (LIVE.sessDate || '') + '|' + (thrOfJL() || 0).toFixed(4), S0 = window.__touchSeenJL;   /* 11-17: 14:19「①卖20.53」= 切到回落1.8%的周期后整天重算出来的10:33旧单(ball_alert_replay_1117.js), 不是新发生的 → 阈值变了就重新定基线, 只记不响 */
+  var ph = phaseNow(), live = ph === 'am' || ph === 'pm', ck = STK.code + '|' + (LIVE.sessDate || '') + '|' + (thrOfJL() || 0).toFixed(4), S0 = window.__touchSeenJL,
+    halted = zpLimitDownJL();
   if (!S0 || S0.ck !== ck) S0 = window.__touchSeenJL = { ck: ck, k: {}, seeded: false };
   RD.mk.forEach(function (m) {
     if (!m.ok || m.proj || !(m.p > 0)) return;
-    var id = (m.t === 's' ? 'stouch|' : 'touch|') + ck + '|' + (m.n || '') + '|' + m.p.toFixed(2);
+    /* 身份只看股票+交易日+方向+成交价，不随阈值、轮次变化；jl_sigonce_v1跨重开防重 */
+    var id = touchIdJL(STK.code, LIVE.sessDate || '', m), onceKey = 'zpTouch|' + id;
     if (S0.k[id]) return; S0.k[id] = 1;
-    if (!S0.seeded || !live || LIVE.keys[id]) return;
-    if (m.hm && /^\d{4}$/.test(m.hm)) { var nd = new Date(), nm = nd.getHours() * 60 + nd.getMinutes(), mm = +m.hm.slice(0, 2) * 60 + +m.hm.slice(2); if (nm - mm > 5) return; }   /* 带成交时刻的(尺子腿): 5分钟以前的不补响 */
+    if (m.t === 'b' && halted) { jlSigOnceJL(onceKey, 36 * 3600e3); return; }
+    var old = false;
+    if (m.hm && /^\d{4}$/.test(m.hm)) { var nd = new Date(), nm = nd.getHours() * 60 + nd.getMinutes(), mm = +m.hm.slice(0, 2) * 60 + +m.hm.slice(2); old = nm - mm > 5; }
+    if (!S0.seeded || !live || old || LIVE.keys[id]) { jlSigOnceJL(onceKey, 36 * 3600e3); return; }
+    if (!jlSigOnceJL(onceKey, 36 * 3600e3)) return;
     LIVE.keys[id] = { t: Date.now(), a: 1, txt: ((STK.name || STK.code) + ' · ') + (m.n || '') + (m.t === 's' ? '卖 ' : '买回 ') + m.p.toFixed(2), lbl: m.t === 's' ? '卖' : '买' };
     jlLedgerAdd(m.t === 's' ? '卖' : '买', (m.n || '') + (m.t === 's' ? '卖 ' : '买回 ') + m.p.toFixed(2));
   });
@@ -7650,14 +7710,14 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
 
   /* ---------- 规则草稿（契约 §2.2） ---------- */
   function mutedOf(store, ln) {
-    if (store === K.hline) { if (!ln.pn || ln.pn === 'ch' || ln.pn === 'wk') return ln.al === false; return !(ln.al === true); }   /* 主图/周线价格线默认提醒；副图上的线要用户开铃铛 */
+    if (store === K.hline) return ln.al === false;   /* v0.91.15：主图与副图手画水平线都默认提醒；显式点铃铛关闭(al=false)才不响 */
     return !(ln.al === true);
   }
   function legacyOf(store, ln) {
     if (store === K.draw) return fin(ln.av) && fin(ln.bv) ? null : 'pixel';
     if (!ln.pn || ln.pn === 'ch' || ln.pn === 'wk') return fin(ln.p) && ln.p > 0 ? null : 'pixel';
-    if (ln.pn === 'rso') return fin(ln.v) ? null : 'pixel';
-    return 'pixel';   /* 成交量/主力/副图上的旧横线只有屏幕 y，没有指标值 */
+    if (ln.pn === 'rso' || ln.vv === 1) return fin(ln.v) ? null : 'pixel';
+    return 'pixel';   /* 旧副图横线只有屏幕y时，提醒运行态按当前副图比例尺换算；新线直接存指标值 */
   }
   function ruleOf(store, code_, key, idx, ln, lid, src) {
     var price = store === K.hline && (!ln.pn || ln.pn === 'ch' || ln.pn === 'wk');
@@ -8049,21 +8109,35 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
   }
   function paint() { var L = load(); svgs().forEach(function (x) { try { paintLines(x[0], x[1], L); } catch (e) { } }); paintBar(L); try { lposSync(L); } catch (eP) { } }   /* 11-18: 面板跟选中的多头仓位同步(拖动/改价都经 paint 刷新) */
   window.zpDrawPaint = paint;
+  function paneCrossJL(a, b, v) { return a < v && b >= v ? 'u' : a > v && b <= v ? 'd' : ''; }
+  window.zpPaneCrossJL = paneCrossJL;
   window.zpDrawTrendAlert = function () {
     var d = paneScale(); if (!d || !d.P || !d.snaps || d.P.length < 3 || typeof jlSigPush !== 'function') return;
     var P = d.P, j = P.length - 2, L = load(), pk = typeof perNmJL === 'function' ? perNmJL(window.zpPerOf ? zpPerOf() : 0) : '';
     function valAt(k) { var a = d.snaps(k); if (!a || !a.length || !isFinite(a[0][1])) return null; return +a[0][1]; }
     var a = valAt(j - 1), b = valAt(j); if (a == null || b == null) return;
     var tm = String(P[j].e || P[j].hm || '').slice(-4), ts = tm.length === 4 ? tm.slice(0, 2) + ':' + tm.slice(2) : '', id = ((window.STK && STK.code) || '') + '|' + (LIVE.sessDate || '') + '|' + tm;
+    /* 副图“水平线”存在zp_hline_v1，不是趋势线：按指标值穿越；默认开启，al=false才是用户明确关闭 */
+    loadH().forEach(function (ln, i) {
+      if (ln.pn !== 'pane' || ln._h || ln.al === false || (ln.sm && ln.sm !== window.__zpPaneModeJL)) return;
+      var v = ln.vv === 1 && isFinite(ln.v) ? +ln.v : paneVal(ln.y), dir = paneCrossJL(a, b, v);
+      if (!isFinite(v) || !dir) return;
+      var txt = (pk ? pk + ' · ' : '') + (dir === 'u' ? '上穿' : '跌破') + '你的副图水平线 ' + (d.fmt ? d.fmt(v) : v.toFixed(2)) + (ts ? ' ' + ts : ''),
+        sid = 'zphl|' + pk + '|' + (ln.lid || geoSha(ln) || i) + '|' + dir + '|' + id;
+      if (!jlSigOnceJL(sid, 36 * 3600e3)) return;
+      jlSigPush('副图画线', txt, sid);
+    });
     L.forEach(function (ln, i) {
       if (ln.pn !== 'pane' || ln._h || !ln.al || ln.k === 'fib' || ln.k === 'long') return;
       var av = ln.vv === 1 && isFinite(ln.av) ? ln.av : paneVal(ln.ay), bv = ln.vv === 1 && isFinite(ln.bv) ? ln.bv : paneVal(ln.by), dx = ln.bx - ln.ax;
       if (!isFinite(av) || !isFinite(bv) || Math.abs(dx) < .5) return;
       var x0 = P[j - 1].x, x1 = P[j].x, lo = Math.min(ln.ax, ln.bx) - .1, hi = Math.max(ln.ax, ln.bx) + .1; if (x0 < lo || x0 > hi || x1 < lo || x1 > hi) return;
       var la = av + (bv - av) * (x0 - ln.ax) / dx, lb = av + (bv - av) * (x1 - ln.ax) / dx, up = a < la && b >= lb, dn = a > la && b <= lb; if (!up && !dn) return;
-      var txt = (pk ? pk + ' · ' : '') + (up ? '上穿' : '跌破') + '你的副图趋势线 ' + (d.fmt ? d.fmt(lb) : lb.toFixed(2)) + (ts ? ' ' + ts : '');
-      /* 手画线由用户显式开启，不受自动指标“1分提醒全停”连坐；仍走原 jlSigPush → LIVE.keys → 外层浮动球。 */
-      jlSigPush('副图画线', txt, 'zptl|' + pk + '|' + i + '|' + (up ? 'u' : 'd') + '|' + id);
+      var txt = (pk ? pk + ' · ' : '') + (up ? '上穿' : '跌破') + '你的副图趋势线 ' + (d.fmt ? d.fmt(lb) : lb.toFixed(2)) + (ts ? ' ' + ts : ''),
+        sid = 'zptl|' + pk + '|' + (ln.lid || geoSha(ln) || i) + '|' + (up ? 'u' : 'd') + '|' + id;
+      /* 趋势线仍由用户显式开启；按稳定线ID+K线时刻+方向跨重开防重。 */
+      if (!jlSigOnceJL(sid, 36 * 3600e3)) return;
+      jlSigPush('副图画线', txt, sid);
     });
   };
   window.zpHlApi = {
@@ -8097,8 +8171,9 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     var lk = bar.querySelector('.zd-lk'); lk.innerHTML = lock ? IC.lk : IC.ulk; lk.className = 'zd-lk' + (lock ? ' on' : ''); lk.title = lock ? '已锁定 · 点一下解锁' : '锁定画线'; lk.style.display = L.length || nH ? 'flex' : 'none';
     var ey = bar.querySelector('.zd-eye'); ey.classList.toggle('off', hid); ey.style.display = L.length || nH ? 'flex' : 'none';
     var dl = bar.querySelector('.zd-del'); dl.style.display = L.length || nH || meas ? 'flex' : 'none'; dl.title = sel >= 0 || selH >= 0 ? '删除选中' : meas && tool === 'meas' ? '清除测量' : '删除全部';
-    var ab = bar.querySelector('.zd-al'), SL = sel >= 0 ? L[sel] : null, canAl = SL && SL.pn === 'pane' && !SL._h && SL.k !== 'fib' && SL.k !== 'long';
-    ab.style.display = canAl ? 'flex' : 'none'; ab.classList.toggle('on', !!(canAl && SL.al)); ab.title = canAl && SL.al ? '提醒已开：已收完K线上穿或跌破这条线时提醒；点一下关闭' : '提醒已关：点一下开启上穿/跌破提醒'; ab.setAttribute('aria-pressed', String(!!(canAl && SL.al)));
+    var ab = bar.querySelector('.zd-al'), SL = sel >= 0 ? L[sel] : null, SH = selH >= 0 ? loadH()[selH] : null,
+      canAl = (SL && SL.pn === 'pane' && !SL._h && SL.k !== 'fib' && SL.k !== 'long') || (SH && SH.pn === 'pane'), alOn = SL ? !!SL.al : !!(SH && SH.al !== false);
+    ab.style.display = canAl ? 'flex' : 'none'; ab.classList.toggle('on', !!(canAl && alOn)); ab.title = canAl && alOn ? '提醒已开：已收完K线上穿或跌破这条线时提醒；点一下关闭' : '提醒已关：点一下开启上穿/跌破提醒'; ab.setAttribute('aria-pressed', String(!!(canAl && alOn)));
     var tg = bar.querySelector('.zd-tg'); tg.innerHTML = mini ? IC.pen : IC.fold; tg.title = mini ? '展开画线工具' : '收起';
     window.zpDrawOn = !!tool && !mini;
     svgs().forEach(function (x) { x[1].style.touchAction = window.zpDrawOn ? 'none' : 'pan-y'; x[1].style.cursor = window.zpDrawOn ? 'crosshair' : ''; });
@@ -8192,7 +8267,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
       var b = ev.target.closest ? ev.target.closest('button') : null; if (!b) return;
       if (b.classList.contains('zd-tg')) { mini = !mini; if (mini) { tool = ''; meas = null; sel = -1; } saveUI(); paint(); return; }
       if (b.classList.contains('zd-lk')) { lock = !lock; if (lock) { tool = ''; sel = -1; drag = null; } saveUI(); paint(); return; }
-      if (b.classList.contains('zd-al')) { var LA = load(), la = sel >= 0 ? LA[sel] : null; if (la && la.pn === 'pane') { la.al = !la.al; save(LA); paint(); } return; }
+      if (b.classList.contains('zd-al')) { var LA = load(), la = sel >= 0 ? LA[sel] : null; if (la && la.pn === 'pane') { la.al = !la.al; save(LA); paint(); } else { var LH = loadH(), lh = selH >= 0 ? LH[selH] : null; if (lh && lh.pn === 'pane') { lh.al = lh.al === false; saveH(LH); paint(); } } return; }
       if (b.classList.contains('zd-eye')) { hid = !hid; sel = -1; saveUI(); paint(); return; }
       if (b.classList.contains('zd-del')) {
         var L = load();
@@ -8258,7 +8333,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     if (!hit && (tool === 'meas' || tool === 'fib' || tool === 'long') && pn !== 'ch') return;
     e.preventDefault(); e.stopPropagation();
     if (hit && hit.k === 'hbody') { selH = hit.h; sel = -1; drag = { k: 'h', i: hit.h, svg: svg }; window.zpDrawBusy = true; paint(); return; }
-    if (!hit && tool === 'hl') { var HN = loadH(); HN.push(pn === 'ch' ? { p: +pOfY(q.y).toFixed(3), lk: false } : pn === 'wk' ? { pn: 'wk', p: +pOfYwk(q.y).toFixed(3), lk: false } : pn === 'rso' && window.zpRsoV ? { pn: 'rso', y: +q.y.toFixed(1), v: zpRsoV.vOf(q.y), rp: window.zpPerOf ? zpPerOf() : 0, p: 0, lk: false, al: false } : { pn: pn, y: +q.y.toFixed(1), p: 0, lk: false }); saveH(HN); selH = HN.length - 1; sel = -1; drag = { k: 'h', i: selH, svg: svg }; window.zpDrawBusy = true; paint(); return; }
+    if (!hit && tool === 'hl') { var HN = loadH(); HN.push(pn === 'ch' ? { p: +pOfY(q.y).toFixed(3), lk: false } : pn === 'wk' ? { pn: 'wk', p: +pOfYwk(q.y).toFixed(3), lk: false } : pn === 'rso' && window.zpRsoV ? { pn: 'rso', y: +q.y.toFixed(1), v: zpRsoV.vOf(q.y), rp: window.zpPerOf ? zpPerOf() : 0, p: 0, lk: false, al: false } : { pn: pn, y: +q.y.toFixed(1), v: paneVal(q.y), vv: 1, sm: window.__zpPaneModeJL || 'zz', p: 0, lk: false, al: true }); saveH(HN); selH = HN.length - 1; sel = -1; drag = { k: 'h', i: selH, svg: svg }; window.zpDrawBusy = true; paint(); return; }
     selH = -1;
     if (!hit && tool === 'meas') { var p0 = pOfY(q.y); meas = { ax: q.x, ap: p0, bx: q.x, bp: p0 }; drag = { k: 'meas', svg: svg }; paint(); return; }
     var L = load();
@@ -8284,7 +8359,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     if (!drag) return;
     var q = toS(drag.svg, e.clientX, e.clientY); if (!q) return;
     e.preventDefault();
-    if (drag.k === 'h') { var HM = loadH(); var hm0 = HM[drag.i]; if (hm0) { if (hm0.pn === 'rso' && window.zpRsoV) { hm0.y = +Math.max(2, Math.min(vbH(drag.svg) - 2, q.y)).toFixed(1); hm0.v = zpRsoV.vOf(hm0.y); } else if (hm0.pn === 'wk') hm0.p = +pOfYwk(Math.max(wkG().Y0, Math.min(wkG().Y0 + wkG().H, q.y))).toFixed(3); else if (hm0.pn && hm0.pn !== 'ch') hm0.y = +Math.max(2, Math.min(vbH(drag.svg) - 2, q.y)).toFixed(1); else hm0.p = +pOfY(Math.max(PY0, Math.min(PY0 + PH, q.y))).toFixed(3); saveH(HM); } paint(); return; }
+    if (drag.k === 'h') { var HM = loadH(); var hm0 = HM[drag.i]; if (hm0) { if (hm0.pn === 'rso' && window.zpRsoV) { hm0.y = +Math.max(2, Math.min(vbH(drag.svg) - 2, q.y)).toFixed(1); hm0.v = zpRsoV.vOf(hm0.y); } else if (hm0.pn === 'wk') hm0.p = +pOfYwk(Math.max(wkG().Y0, Math.min(wkG().Y0 + wkG().H, q.y))).toFixed(3); else if (hm0.pn && hm0.pn !== 'ch') { hm0.y = +Math.max(2, Math.min(vbH(drag.svg) - 2, q.y)).toFixed(1); hm0.v = paneVal(q.y); hm0.vv = 1; } else hm0.p = +pOfY(Math.max(PY0, Math.min(PY0 + PH, q.y))).toFixed(3); saveH(HM); } paint(); return; }
     var pn = drag.pn, cx = Math.max(PX0, Math.min(LX - 6, q.x));
     if (drag.k === 'meas') { meas.bx = cx; meas.bp = pOfY(Math.max(PY0, Math.min(PY0 + PH, q.y))); paint(); return; }
     var L = load(), ln = L[drag.i]; if (!ln) return;
@@ -8582,14 +8657,26 @@ setRange = function (lo, hi) {
   }
   window.zpTvLiq = tvLiq;
 
+  function zpVisibleIV(sh, px) {
+    if (!sh || sh.stale || !sh.R || !Array.isArray(sh.R.grp) || !(px > 0)) return [];
+    var valid = sh.R.grp.filter(function (z) { return z && +z.hi > +z.lo; }),
+      dist = function (z) { return px < +z.lo ? +z.lo / px - 1 : px > +z.hi ? px / +z.hi - 1 : 0; },
+      near = function (a, b) { return dist(a) - dist(b) || (+b.N || 0) - (+a.N || 0); },
+      up = valid.filter(function (z) { return !z.bull && +z.hi >= px * .998; }).sort(near)[0],
+      dn = valid.filter(function (z) { return z.bull && +z.lo <= px * 1.002; }).sort(near)[0];
+    return [up, dn].filter(function (z, i, a) { return z && a.indexOf(z) === i; });
+  }
+  window.zpVisibleIV = zpVisibleIV;
   function paintVI(svg, A) {
     if (!window.JLIVShare || !STK || !STK.code) return;
     var sh; try { sh = JLIVShare.read(STK.code, LIVE.sessDate); } catch (e) { return; }
     if (!sh || !sh.R || !Array.isArray(sh.R.grp)) return;
-    var g = E('g', { id: 'zpVI', 'pointer-events': 'none', opacity: sh.stale ? .38 : .92 });
+    var px = +STK.base || (A.length && +A[A.length - 1].c) || 0,
+      groups = zpVisibleIV(sh, px);
+    var g = E('g', { id: 'zpVI', 'pointer-events': 'none', opacity: .92 });
     var cp = E('clipPath', { id: 'zpVIclip' }); cp.appendChild(E('rect', { x: PX0, y: PY0, width: LX - 6 - PX0, height: PH })); g.appendChild(cp);
     var gg = E('g', { 'clip-path': 'url(#zpVIclip)' }); g.appendChild(gg); var any = false;
-    sh.R.grp.forEach(function (z, i) {
+    groups.forEach(function (z, i) {
       if (!z || !(+z.hi > +z.lo)) return;
       var yT = Y(Math.min(+z.hi, YHI)), yB = Y(Math.max(+z.lo, YLO));
       if (yB < PY0 || yT > PY0 + PH) return;

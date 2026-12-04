@@ -25,13 +25,17 @@ function load(opts) {
     document: doc, Date: D2, Math, JSON, Promise, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
     navigator: {}, console, Number, String, Object, Array, isFinite, parseFloat, RegExp, Error,
-    fetch: opts.fetch || (() => new Promise(() => {}))
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; },
+    fetch: opts.fetch || (() => new Promise(() => {})),
+    AbortController: class { constructor() { this.signal = {}; } abort() {} },
   };
   win.window = win; win.self = win;
   win.parent = opts.parent || win;
   const ctx = vm.createContext(win);
   const html = fs.readFileSync(path.join(__dirname, '..', opts.file || 'jl_zp_war.html'), 'utf8');
-  const js = html.split('<script>')[1].split('</script>')[0];
+  const blocks = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
+  const js = blocks.find(s => /\bvar\s+LIVE\s*=/.test(s));
+  if (!js) throw new Error('找不到含 LIVE 初始化的作战屏主脚本');
   vm.runInContext(js + '\n;this.__G={LIVE:LIVE,runEngine:runEngine,liveKeys:liveKeys,liveCompute:liveCompute,zonesForLive:zonesForLive,applyStockJL:typeof applyStockJL!=="undefined"?applyStockJL:null};', ctx, { filename: 'zp' });
   ctx.__els = els; ctx.__store = store; ctx.__setNow = t => { NOW = new Date(t).getTime(); };
   return ctx;
