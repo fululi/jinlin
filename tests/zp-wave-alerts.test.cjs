@@ -38,7 +38,7 @@ test('97.3 line uses latest data while panned, accepts exact touches and dedupli
   assert.deepEqual(notices, []);
   values[1] = 97.3; check(); check();
   assert.equal(notices.length, 1);
-  assert.match(notices[0], /永鼎股份.*1分.*上穿画线 97.3/);
+  assert.equal(notices[0], '永鼎股份 · 1分上穿上方高位97.3');
   values[1] = 99; check(); values[1] = 96; check(); values[1] = 99; check();
   assert.equal(notices.length, 2); assert.match(notices[1], /跌破/);
   bars[1].t = '202612041001'; values[1] = null; check(); values[1] = undefined; check();
@@ -46,6 +46,15 @@ test('97.3 line uses latest data while panned, accepts exact touches and dedupli
   values[1] = 97; check(); assert.equal(notices.length, 3);
   bars[1].t = '202612041000'; values[1] = 99; check(); assert.equal(notices.length, 3);
   host.__lv = '5分'; check(); assert.equal(notices.length, 3);
+});
+
+test('wave popup names only the touched line and uses the actual direction', () => {
+  const { c, notices } = setup();
+  const host = { __ind: '波段位置', __lv: '1分', __CB: [{ t: '202612041000' }] };
+  const lines = [93, 7].map(v => ({ id: '波段位置|ssx', lv: '1分', v }));
+  const el = { className: 'ssx', classList: { contains: () => false } };
+  for (const v of [95, 93, 9, 7, 5, 8]) c.JLHuo._checkHL(host, el, { pv: () => v }, lines);
+  assert.deepEqual(notices, ['永鼎股份 · 1分跌破上方高位93', '永鼎股份 · 1分跌破下方低位7', '永鼎股份 · 1分上穿下方低位7']);
 });
 
 test('wave data arriving after first paint restores overlays and evaluates the new curve', async () => {

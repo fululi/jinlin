@@ -159,7 +159,14 @@
       var threshold = ind === '波段位置' ? +fmtV(+h.v) : +h.v;
       var dir = crossDir(old.v, cur, threshold); if (!dir) return;
       var sid = ['huohl', codeOf(), lineId, lv, dir, tm].join('|');
-      var txt = lv + ' · ' + ind + (dir === 'u' ? ' 上穿' : ' 跌破') + '画线 ' + fmtV(+h.v) + ' · 当前 ' + fmtV(cur);
+      var action = dir === 'u' ? '上穿' : '跌破';
+      var txt;
+      if (ind === '波段位置') {
+        var zone = threshold >= 80 ? '上方高位' : threshold <= 20 ? '下方低位' : '画线';
+        txt = lv + action + zone + threshold;
+      } else {
+        txt = lv + ' · ' + ind + ' ' + action + '画线 ' + fmtV(+h.v) + ' · 当前 ' + fmtV(cur);
+      }
       try { if (W.jlSigPush) W.jlSigPush(ind + '画线', txt, sid); } catch (eS) { }
     });
   }
