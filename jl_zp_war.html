@@ -3,7 +3,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=4" data-src="zp"></script>
+<!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=6" data-src="zp"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>做T作战屏</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1520'/%3E%3Cpath d='M12 42L25 29l10 8 17-20' fill='none' stroke='%23ffc654' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -835,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=2"></script><script src="jl_ivshare.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=7"></script>
+<script src="jl_tri.js?v=2"></script><script src="jl_ivshare.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=7"></script><script src="jl_atr_band.js?v=1"></script>   /* 12-04 Z2: 日级S/B共享算法, 缺口白标同源 */
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -1204,13 +1204,25 @@ function atrBandJL() {
     var pc = D[D.length - 1].c, key = STK.code + '|' + sd + '|' + D.length + '|' + pc + (done ? '|n' : '');
     if (!done && LIVE.pc > 0 && Math.abs(pc / LIVE.pc - 1) > 0.003) return null;
     var C = window.__ATRBJL; if (C && C.key === key) return C.v;
-    var tr = [], i, atr = 0;
-    for (i = 1; i < D.length; i++) { var p0 = D[i - 1].c; tr.push(Math.max(D[i].h - D[i].l, Math.abs(D[i].h - p0), Math.abs(D[i].l - p0))); }
-    for (i = 0; i < 14; i++) atr += tr[i]; atr /= 14;
-    for (i = 14; i < tr.length; i++) atr = (atr * 13 + tr[i]) / 14;
-    var tk = pc >= 1 ? 100 : 1000, up = function (v) { return Math.ceil(Math.round(v * tk * 1e4) / 1e4) / tk; }, dn = function (v) { return Math.floor(Math.round(v * tk * 1e4) / 1e4) / tk; };
-    var v = atr > 0 ? { next: done ? 1 : 0, d: dg(D[D.length - 1].t).slice(0, 8), pc: pc, atr: atr, S2: up(pc + atr), S1: up(pc + 0.5 * atr), B1: dn(pc - 0.5 * atr), B2: dn(pc - atr) } : null;
+    var v = null;
+    if (window.jlAtrBandD) {   /* 12-04 Z2: 共享算法 jl_atr_band.js(与缺口白标同源), 无模块时走内联兜底 */
+      var r0 = window.jlAtrBandD(D);
+      if (r0) v = { next: done ? 1 : 0, d: dg(D[D.length - 1].t).slice(0, 8), pc: r0.pc, atr: r0.atr, S2: r0.S2, S1: r0.S1, B1: r0.B1, B2: r0.B2 };
+    } else {
+      var tr = [], i, atr = 0;
+      for (i = 1; i < D.length; i++) { var p0 = D[i - 1].c; tr.push(Math.max(D[i].h - D[i].l, Math.abs(D[i].h - p0), Math.abs(D[i].l - p0))); }
+      for (i = 0; i < 14; i++) atr += tr[i]; atr /= 14;
+      for (i = 14; i < tr.length; i++) atr = (atr * 13 + tr[i]) / 14;
+      var tk = pc >= 1 ? 100 : 1000, up = function (x) { return Math.ceil(Math.round(x * tk * 1e4) / 1e4) / tk; }, dn = function (x) { return Math.floor(Math.round(x * tk * 1e4) / 1e4) / tk; };
+      v = atr > 0 ? { next: done ? 1 : 0, d: dg(D[D.length - 1].t).slice(0, 8), pc: pc, atr: atr, S2: up(pc + atr), S1: up(pc + 0.5 * atr), B1: dn(pc - 0.5 * atr), B2: dn(pc - atr) } : null;
+    }
     window.__ATRBJL = { key: key, v: v };
+    if (v) try {   /* 12-04 Z2: 写共享缓存 jl_atrb_v2, 缺口白标(jl_gapiv v18)直接读同源真值, 不再抓本页抽表; 只留40只 */
+      var M = JSON.parse(localStorage.getItem('jl_atrb_v2') || '{}') || {};
+      M[STK.code] = { d: v.d, pc: v.pc, atr: +v.atr.toFixed(4), S2: v.S2, S1: v.S1, B1: v.B1, B2: v.B2, at: Date.now() };
+      var ks2 = Object.keys(M); while (ks2.length > 40) delete M[ks2.shift()];
+      localStorage.setItem('jl_atrb_v2', JSON.stringify(M));
+    } catch (eW) { }
     return v;
   } catch (e) { return null; }
 }
@@ -8429,12 +8441,11 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
   function E(n, a, t) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; }
   function mins(hm) { hm = +hm; return Math.floor(hm / 100) * 60 + hm % 100; }
   function hmS(m) { return String(Math.floor(m / 60) * 100 + m % 60).padStart(4, '0'); }
-  function src() {   /* 当天1分K优先, 否则分时点当1分K用 */
-    var m1 = (LIVE.m1sess || []).map(function (b) { return { hm: String(hmOf(b.t)).padStart(4, '0'), o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }; }).filter(function (b) { return +b.hm >= 931 && b.c > 0; });
-    if (!m1.length) {
-      var P = LIVE.pts || [];
-      P.forEach(function (q, i) { if (+q.hm < 931 || !(q.p > 0)) return; var op = i ? P[i - 1].p : q.p; m1.push({ hm: String(q.hm).padStart(4, '0'), o: op, h: Math.max(q.h || q.p, op), l: Math.min(q.l || q.p, op), c: q.p, v: q.v || 0 }); });
-    }
+  function src() {   /* 12-04 N-new: 当天1分K与分时点按分钟并集(同分钟真1分K优先; 分时点只补空缺分钟、标 pt=1 不冒充真1分K), 不再二选一 */
+    var m1 = [], seen = {};
+    (LIVE.m1sess || []).forEach(function (b) { var hm = String(hmOf(b.t)).padStart(4, '0'); if (+hm < 931 || !(b.c > 0)) return; seen[hm] = 1; m1.push({ hm: hm, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 }); });
+    (function () { var P = LIVE.pts || []; P.forEach(function (q, i) { var hm = String(q.hm).padStart(4, '0'); if (+hm < 931 || !(q.p > 0) || seen[hm]) return; var op = i ? P[i - 1].p : q.p; seen[hm] = 1; m1.push({ hm: hm, o: op, h: Math.max(q.h || q.p, op), l: Math.min(q.l || q.p, op), c: q.p, v: q.v || 0, pt: 1 }); }); })();
+    m1.sort(function (a, b) { return +a.hm - +b.hm; });
     /* 11-17晚 用户「1分/5分/15分/日 最低19.75也没画出来, 蜡烛!」: 上面只要 ≥09:31 的K, 09:30 那一分钟(分时点 0930 / 1分K 0930)的高低量被整根丢掉, 开盘那下的 19.75 就没了
        → 把 09:30 那分钟的高/低/量并进当天第一根K(开盘价也算进高低); 只改K线显示, 振幅/小球/引擎不读这里 */
     try {
@@ -8456,6 +8467,16 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     try {
       if (RPL || !liveToday()) return m1;
       var ph = phaseNow(), hm = clockHmJL(), op = LIVE.open > 0 ? LIVE.open : (LIVE.auc && LIVE.auc.last) || 0, c = LIVE.last > 0 ? LIVE.last : op;
+      /* 12-04 A3 收盘冻结: 15:05 后正式日K已含今天这根且收盘≈现价(≤0.3%, 验货通过) → 今日分钟K冻结不再补尾;
+         未验货(日K没出/对不上) → LIVE.closedPending=1 + 亮「收盘补数中」角标, 继续按现价补 */
+      if (hm >= 1505) {
+        var dkA = (LIVE.hist && LIVE.hist.day) || [], lbD = dkA[dkA.length - 1], sdD = LIVE.sessDate || '';
+        var okD = !!(lbD && dg(lbD.t).slice(0, 8) === sdD && LIVE.last > 0 && Math.abs(lbD.c / LIVE.last - 1) <= 0.003);
+        LIVE.dayClosed = okD ? 1 : 0; LIVE.closedPending = okD ? 0 : 1;
+        try { var od = document.getElementById('zpClosedPd'); if (okD && od) od.remove(); } catch (eR) { }
+        if (okD) return m1;
+        try { if (!document.getElementById('zpClosedPd')) { var dv = document.createElement('div'); dv.id = 'zpClosedPd'; dv.textContent = '收盘补数中'; dv.style.cssText = 'position:fixed;right:8px;top:8px;z-index:9999;background:#4a3800;color:#ffd66e;font:600 11px/1 sans-serif;padding:4px 8px;border-radius:8px;opacity:.9'; (document.body || document.documentElement).appendChild(dv); } } catch (eB) { }
+      } else { LIVE.dayClosed = 0; LIVE.closedPending = 0; try { var od2 = document.getElementById('zpClosedPd'); if (od2) od2.remove(); } catch (eR2) { } }
       if (!m1.length) {
         if (op > 0 && hm >= 925 && (ph === 'auction' || ph === 'preOpen' || ph === 'am')) m1.push({ hm: '0930', o: op, h: Math.max(op, c), l: Math.min(op, c), c: c, v: 0, auc: 1 });
         if (!(ph === 'am' && hm >= 930)) return m1;

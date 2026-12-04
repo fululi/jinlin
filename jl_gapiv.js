@@ -6,8 +6,8 @@
    ===== 以下为 v3 原注释(相对 v2 的差异说明, 仍有效) =====
    jl_gapiv.js v3 (2026-11-14, 缺口重点跟进版式——1:1 复刻用户效果图「缺口重点跟进_效果图.html」)
    持仓卡「缺口/iv」整版重排: 重点跟进(红框脉冲, 上/下各取距现价最近的未补) + 今日iv宫格(分钟级当日事件: 出现/已补/未补+补回时刻) + ↑iv(现价上方·按补满价降序·最近4行+远的折叠) + 现价分割线 + ↓iv(镜像)。
-   =S2/=S1/=B1/=B2 白标: 链作战屏 jl_zp_war.html 的固定价位表 ATRB_TAB(台账口径: 中心=当日收盘, S2=带上沿, S1=中心与上沿中间, B1=中心与下沿中间, B2=带下沿);
-   取法=同源 fetch 作战屏页抽出 var ATRB_TAB={...}, localStorage jl_atrb_v1 缓存12h, 失败静默不标(不影响主功能); 作战屏表一更新这里自动跟。原 v2 的 jlTierPxJL(持仓卡动态档)口径不再使用(11-14 用户指正: 必须链作战屏真值)。
+   =S2/=S1/=B1/=B2 白标: 12-04 v18 起改共享算法 jl_atr_band.js(与作战屏 atrBandJL 同口径: 中心=基准日收盘, ±0.5/±1×ATR14 Wilder);
+   取法=①作战屏算完写的 localStorage jl_atrb_v2(同源真值, 优先) ②没有就用本卡日K就地算(tierTag 内); 旧 ATRB_TAB 已从作战屏删除(11-16), 旧 jl_atrb_v1 缓存作废防错标。原 jlTierPxJL(持仓卡动态档)口径不再使用(11-14 用户指正: 必须链作战屏真值)。
    相对 v2 的全部差异(数据层/扫描口径/VI/补回判定零改动, 仅渲染层+以下4处):
    ① dk 80→400根日K(远端历史缺口进「远的」折叠; 台账喂的仍是最后80根, 与线上一致) ② 未补缺口距现价窗口 8%→40%(远的折叠显示而非整段消失)
    ③ compute 追加输出 R.ev(当日分钟级事件)与 g.pr(回补率数值), 原字段一个不动 ④ 取数失败时回退显示 localStorage 缓存的上次成功结果(带⚠角标, 3.5天内)——手机弱网也能看到内容。
@@ -240,25 +240,32 @@ dgp.forEach((g) => {
   }
 
 
-  /* ===== =S2/=S1/=B1/=B2 白标数据源: 作战屏固定价位表 ATRB_TAB (11-14 用户定: 必须链作战屏真值, 不再用持仓卡动态档) =====
-     同源 fetch jl_zp_war.html 抽出 var ATRB_TAB={...}; localStorage jl_atrb_v1 缓存12h; 失败静默(不标, 不影响缺口主功能); 拿到后重刷已画的卡。
+  /* ===== =S2/=S1/=B1/=B2 白标数据源: 12-04 v18 共享算法 jl_atr_band.js(作战屏同口径) =====
+     ①作战屏 atrBandJL 算完会写 localStorage jl_atrb_v2(同源真值, 优先读) ②缓存没有就在 tierTag 里用本卡日K(_dk)就地算;
+     不再 fetch 作战屏页抽 ATRB_TAB——该表 11-16 已从作战屏删除, 旧抓法静默空转、旧 jl_atrb_v1 缓存还可能错标, 一并作废。
      撞标规则(沿用 v2 的0.15%容差): 档价落在缺口区间[lo,hi]±0.15%内 → 档价压在缺口沿上、或补缺口途中必过档价, 都算撞上。 */
-  let ATRB = null, ATRBfly = 0;
+  let ATRB = null;
   function atrbKick() {
-    if (ATRB || ATRBfly) return;
-    try { const c = JSON.parse(localStorage.getItem("jl_atrb_v1") || "null"); if (c && c.at && Date.now() - c.at < 43200000 && c.t) { ATRB = c.t; return; } } catch (e) { }
-    ATRBfly = 1;
-    fetch("jl_zp_war.html", { cache: "no-store" }).then((r) => (r.ok ? r.text() : Promise.reject())).then((txt) => {
-      let t = null;
-      const m = txt.match(/var\s+ATRB_TAB\s*=\s*\{[\s\S]*?\};/);
-      if (m) { try { t = (new Function("return (" + m[0].replace(/^var\s+ATRB_TAB\s*=\s*/, "").replace(/;\s*$/, "") + ")"))(); } catch (e) { } }
-      ATRB = t || {}; ATRBfly = 0;
-      try { if (t && Object.keys(t).length) localStorage.setItem("jl_atrb_v1", JSON.stringify({ at: Date.now(), t: t })); } catch (e) { }
-      document.querySelectorAll(".hldGapRowJL[data-gv]").forEach((h) => paint(h, h.getAttribute("data-gv")));
-    }).catch(() => { ATRBfly = 0; });
+    if (ATRB) return;
+    try { localStorage.removeItem("jl_atrb_v1"); } catch (e) { }   /* v18: 旧 ATRB_TAB 缓存作废(作战屏表已删, 防错标) */
+    try { const c = JSON.parse(localStorage.getItem("jl_atrb_v2") || "null"); if (c && typeof c === "object") { ATRB = c; return; } } catch (e) { }
+    ATRB = {};
   }
   function tierTag(code, lo, hi) {
-    const T = ATRB && ATRB[String(code).replace(/\D/g, "")]; if (!T) return "";
+    const k6 = String(code).replace(/\D/g, "");
+    let T = ATRB && ATRB[k6];
+    if (!T) {   /* v18: 缓存没有就用本卡日K就地算(共享算法, 与作战屏同口径); 基准=今天之前的日K, 不足30根不标 */
+      try {
+        const s = ST[k6], D0 = s && s._dk;
+        if (D0 && D0.length && window.jlAtrBandD) {
+          const td8 = new Date().toLocaleDateString("sv-SE").replace(/\D/g, "");
+          const dd = D0.filter(function (b) { return String(b.t).replace(/\D/g, "").slice(0, 8) < td8; });
+          const r = window.jlAtrBandD(dd);
+          if (r) { T = { S2: r.S2, S1: r.S1, B1: r.B1, B2: r.B2 }; (ATRB = ATRB || {})[k6] = T; }
+        }
+      } catch (e) { }
+    }
+    if (!T) return "";
     const hits = [];
     [["S2", T.S2], ["S1", T.S1], ["B1", T.B1], ["B2", T.B2]].forEach(function (p) {
       const v = Number(p[1]);
@@ -381,7 +388,7 @@ dgp.forEach((g) => {
     s.fly = 1;
     const c = px || pf(code);
     getAll(c).then((g) => {
-      s.R = compute(code, ...g.r); s.src = g.src; s.stale = null; s.err = ""; s.at = Date.now(); s.fly = 0;
+      s.R = compute(code, ...g.r); s.src = g.src; s.stale = null; s.err = ""; s.at = Date.now(); s.fly = 0; s._dk = g.r[0];   /* v18: 日K留底, tierTag 就地算 ATR 白标用 */
       try { localStorage.setItem("jl_gapR_" + code, JSON.stringify({ at: Date.now(), R: s.R })); } catch (e) { }   /* v3: 弱网回退缓存 */
       if (!px && g.src === "tx" && window.jlCollectGapsJL) { try { window.jlCollectGapsJL(code, [["日", g.r[0].slice(-80)], ["30分", g.r[1]], ["15分", g.r[2]], ["5分", g.r[3]], ["1分", g.r[4]]]); } catch (eL) { } }   /* jl-gapfix: 台账与卡片同源同口径; v3: 日线400根仅供显示, 台账仍喂最后80根=原口径 */
       document.querySelectorAll('.hldGapRowJL[data-gv="' + code + '"]').forEach((el) => paint(el, code));

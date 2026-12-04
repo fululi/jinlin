@@ -16,6 +16,7 @@
  *   子页面的请求「只登记不排队」: 立刻原样发出(不等队、不快速判失败、不换备口——push2delay 是延时口, 作战屏不能用),
  *   只把 在途数/成败 记进首页这一份 → 首页/板块强度排队时给它们让名额, 它们连错就让首页这边熔断停打.
  *   子页面单独打开(没有首页)或首页还是旧版 v3 → 什么都不拦, 和原来一样. 统计 jl_req_day_v1 每主机多记 hi / n_zp·n_ks·n_zt.
+ * v6 12-04: __jlLate 迟到响应标记——卡死保护(12s)还名额后才回来的响应不再记成败(迟到失败曾冤判熔断), 只 window.__jlLate 计数 + 每接口 st.late + 每日 late。
  */
 (function () {
   /* v4 子页面模式(见文件头) */
@@ -129,7 +130,16 @@
       var r = route(src);
       if (r.fail) { rel(); fireErr(el); return; }
       if (r.go !== src) el.src = r.go;
-      var fin = function (ok, why) { el.removeEventListener('load', onL); el.removeEventListener('error', onE); result(r.s, ok, why); rel(); };
+      var t0 = Date.now();
+      var fin = function (ok, why) {
+        el.removeEventListener('load', onL); el.removeEventListener('error', onE);
+        if (Date.now() - t0 > STALL) {   /* v6 __jlLate(12-04 交接⑤): 卡死保护已还名额后才回来的迟到响应——不记成败不冤熔断, 只计数标记 */
+          try { window.__jlLate = (window.__jlLate || 0) + 1; } catch (eL) { }
+          if (r.s) r.s.st.late = (r.s.st.late || 0) + 1;
+          bump(host, 'late'); rel(); return;
+        }
+        result(r.s, ok, why); rel();
+      };
       var onL = function () { fin(true); }, onE = function () { fin(false, 'script error'); };
       el.addEventListener('load', onL); el.addEventListener('error', onE);
       try { ref ? oInsert.call(parent, el, ref) : oAppend.call(parent, el); } catch (e) { fin(false, 'append'); }

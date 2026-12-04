@@ -771,8 +771,9 @@
         var per = end - last.mn <= 10 ? "live" : (end - last.mn <= CFG.persistMin ? "warn" : "dead");
         if (per !== "dead") nI++;
         S.idxEvLast.push({ name: ix[1], dir: last.dir, ago: end - last.mn, m1: last.m1, m5: last.m5, per: per });
-        var amp = last.m5 != null ? "5分钟" + (last.m5 >= 0 ? "+" : "") + last.m5.toFixed(2) + "%" : "1分钟" + (last.m1 >= 0 ? "+" : "") + last.m1.toFixed(2) + "%";
-        var sub = "自 " + hhmm(fromMin(last.start)) + " 起" + (last.m5 != null ? " · 近1分钟" + (last.m1 >= 0 ? "+" : "") + last.m1.toFixed(2) + "%" : "") + " · 1分" + cf.idx1m + "%/5分" + cf.idx5m + "%触发";
+        var m1n = last.m1 != null && isFinite(last.m1), m5n = last.m5 != null && isFinite(last.m5);   /* v27: 缺分钟不崩(TypeError 裸 toFixed), 空值显"—" */
+        var amp = m5n ? "5分钟" + (last.m5 >= 0 ? "+" : "") + last.m5.toFixed(2) + "%" : (m1n ? "1分钟" + (last.m1 >= 0 ? "+" : "") + last.m1.toFixed(2) + "%" : "分钟 —");
+        var sub = "自 " + hhmm(fromMin(last.start)) + " 起" + (m5n ? " · 近1分钟" + (m1n ? (last.m1 >= 0 ? "+" : "") + last.m1.toFixed(2) + "%" : "—") : "") + " · 1分" + cf.idx1m + "%/5分" + cf.idx5m + "%触发";
         rowsI += '<div class="ev"><span class="tm">' + hhmm(fromMin(last.mn)) + '</span><span class="tt"><b>' + ix[1] + (last.dir > 0 ? " 快拉" : " 快跳水") + ' · ' + amp + '</b><small>' + sub + '</small></span><span class="tags">' + tags(last.dir, per) + '</span></div>';
       });
       if (rowsI) groups.push({ t: "指数异动", n: nI, html: rowsI });

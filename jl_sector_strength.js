@@ -272,7 +272,7 @@
     },
     /* ===== jl-surge(1104): 盘中急拉——板块平均涨幅在最近30个交易分钟里抬了多少(午休不算时间) ===== */
     SURGE: { WIN: 30, MIN_AGE: 12, D: 1.5, AVG: 1.0, UPR: 0.6, MIN_N: 8 }, /* 初值, 未回测: 30分钟内+1.5个点·现平均≥+1%·上涨率≥60%·样本≥8只 */
-    tradeMin: function (at) { var d = new Date(+at), m = d.getHours() * 60 + d.getMinutes(); return m < 570 ? 0 : (m <= 690 ? m - 570 : Math.max(120, m - 660)); }, /* 9:30=0, 11:30=120, 13:00=120; 12-04: 盘前钳0, 竞价样本不得当30分钟前基准 */
+    tradeMin: function (at) { var d = new Date(+at), m = d.getHours() * 60 + d.getMinutes(); return m < 570 ? 0 : (m <= 690 ? m - 570 : Math.max(120, m - 660)); }, /* 9:30=0, 11:30=120, 13:00=120; 12-04: 盘前钳0, 竞价样本不得当30分钟前基准。竞价口径澄清: 09:15起样本只采集留档(first/last/n 元信息)不参与任何基准比较; 09:25 竞价撮合价出来后资金方向可参考但仍不进窗; 09:35 后样本按 tradeMin 正常计时、年龄够 MIN_AGE 才进急拉比较(12-04 交接⑦) */
     /* hist: [{t, m:{sec:{a,u,n,z}}}] 时间升序(不含当前); cur: {t, m}; 返回 [{sec, d, base, a, u, n, z, age}] 按d降序 */
     surgeScan: function (hist, cur, th) {
       th = th || CORE.SURGE;
@@ -402,7 +402,7 @@
     var rollback = function () { fresh.forEach(function (r) { try { S.keys.delete(r.k); } catch (e) {} }); };
     try {
       var tx = S.db.transaction("snap", "readwrite"), st = tx.objectStore("snap");
-      fresh.forEach(function (r) { try { st.add(r); } catch (e) {} });
+      fresh.forEach(function (r) { try { st.put(r); } catch (e) {} });   /* v43: add→put, 多标签同键幂等覆盖, 不再 ConstraintError 整桶 abort(12-04 交接④) */
       tx.onabort = rollback;
       tx.onerror = function () {}; /* abort时统一回滚键集, 下轮重试; 12-04: 每桶一个事务替代数百个 */
     } catch (e) { rollback(); }
