@@ -4286,8 +4286,8 @@ function ampBallJL(A) {
   else if (st === 'B') stTxt = (CN[n] || '') + (cur >= w0 - 1e-9 ? ' 已超卖价' + w0.toFixed(2) + ' · 按现价卖' : ' 等卖 ' + w0.toFixed(2));
   else if (blk && hiZx) stTxt = (CN[n] || '') + ' 强档 · 10点前先不卖';
   else stTxt = (CN[n] || '') + (hiZx
-    ? (cur >= cs - 1e-9 ? ' 已回落够 · 按现价卖' : ' 等回落到 ' + cs.toFixed(2) + ' 确认卖')
-    : (cur <= cb + 1e-9 ? ' 已反弹够 · 按现价接' : ' 等反弹到 ' + cb.toFixed(2) + ' 确认接'));
+    ? (cur <= cs + 1e-9 ? ' 已回落够 · 按现价卖' : ' 等回落到 ' + cs.toFixed(2) + ' 确认卖')
+    : (cur >= cb - 1e-9 ? ' 已反弹够 · 按现价接' : ' 等反弹到 ' + cb.toFixed(2) + ' 确认接'));
   var tr = '小球 · ' + lab + ' · ' + stTxt;
   return { mode: 'ball', ty: ty, mk: mk, tr: tr, R: n, nx: nx, done: done, need: need / pc * 100, th: thE };
 }
@@ -4311,8 +4311,9 @@ function ampNextHtmlJL(RD, A) {
   /* 11-12 用户: "已经超出提醒卖价了还显示要跌到这个价卖, 有病吧" —— 现价已经越过卖价(或已经跌破接价)时,
      不许再写"还差 -x%", 改成「已越过 · 按现价 24.40 卖」, 并用 .near 高亮提醒现在就做 */
   var big = function (n, t, p, le, sub) {
-    var past = cur > 0 && (t === 's' ? cur >= p - 1e-9 : cur <= p + 1e-9);
-    var lbl = t === 's' ? ('卖' + (le ? ' ' + le : '') + ' ' + p.toFixed(2)) : (isBall && !past ? '反弹到 ' + p.toFixed(2) + ' 接' : '接' + (le ? ' ' + le : '') + ' ' + p.toFixed(2));   /* 11-12 用户: 价已在接价下方时不再写"反弹到"免得自相矛盾 */
+    var cfm = isBall && !le;   /* 12-05修: 确认型腿(无le)反向—卖=回落到价cur≤p 接=反弹到价cur≥p; 目标型(带≤/≥)维持原方向 */
+    var past = cur > 0 && (cfm ? (t === 's' ? cur <= p + 1e-9 : cur >= p - 1e-9) : (t === 's' ? cur >= p - 1e-9 : cur <= p + 1e-9));
+    var lbl = t === 's' ? ('卖' + (le ? ' ' + le : '') + ' ' + p.toFixed(2)) : (isBall && p > cur ? '反弹到 ' + p.toFixed(2) + ' 接' : '接' + (le ? ' ' + le : '') + ' ' + p.toFixed(2));   /* 11-12 用户: 价已在接价下方时不再写"反弹到"免得自相矛盾 */
     var side = past ? '<span class="ns past">已越过 · 按现价 ' + cur.toFixed(2) + (t === 's' ? ' 卖' : ' 接') + '</span>'
       : (cur > 0 ? '<span class="ns">还差 ' + ((p - cur) >= 0 ? '+' : '−') + Math.abs((p - cur) / cur * 100).toFixed(1) + '%</span>' : '');
     return '<div class="acNx"><span class="nn">' + n + '</span><b class="np ' + t + ((past || near(p)) ? ' near' : '') + '"><i class="nd"></i>' + lbl + '</b>' + side + '</div>' + (sub ? '<div class="acNxSub">' + sub + '</div>' : ''); /* 11-12 早(d6d62da补回): 卖价后「最高xx回落x%」单独一行不被截断 */
@@ -4323,7 +4324,7 @@ function ampNextHtmlJL(RD, A) {
     var x = RD.nx;
     if (!x) h = '<div class="acNx"><b class="np">做完</b><span class="ns">两轮</span></div>';
     else if (x.idle) {   /* 11-12 用户: 振幅没走够先不动 —— 但价如果已经越过等待价, 也要写"已越过", 别让人去等一个更差的价 */
-      var pastS = cur > 0 && cur >= x.cs - 1e-9, pastB = cur > 0 && cur <= x.cb + 1e-9;
+      var pastS = cur > 0 && cur <= x.cs + 1e-9, pastB = cur > 0 && cur >= x.cb - 1e-9   /* 12-05修: 先卖=回落到cs确认(cur≤cs) 先接=反弹到cb确认(cur≥cb) */;
       h = '<div class="acNx"><span class="nn">' + x.n + '</span>' + (x.strong ? '<b class="grS">强</b>' : '<b class="np">先不动</b>') + '<span class="ns">' + (x.strong ? '<b style="color:#ff9a3c">10点前不先卖</b>' : '振幅还差 ' + (x.need < 0.1 ? x.need.toFixed(2) : x.need.toFixed(1)) + '%') + '</span><span class="nq">' + (x.hiZ === false ? '先接 <em class="b">' + x.cb.toFixed(2) + '</em>' + (pastB ? ' <em class="s">已越过</em>' : '') + '<br>再卖≥ <em class="s">' + x.cs.toFixed(2) + '</em>' : '先卖 <em class="s">' + x.cs.toFixed(2) + '</em>' + (pastS ? ' <em class="s">已越过</em>' : '') + '<br>再接≤ <em class="b">' + x.cb.toFixed(2) + '</em>') + '</span></div>';   /* 口径表 T2 */
     }
     else h = big(x.n, x.t, x.p, x.le, x.sub);
