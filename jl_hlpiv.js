@@ -180,5 +180,5 @@
     for (var i = 0; i < ts.length; i++) { while (j + 1 < B.length && B[j + 1].t <= ts[i]) j++; out[i] = (B[j] && B[j].t <= ts[i] && B[j].t.slice(0, 8) === String(ts[i]).slice(0, 8)) ? R.pos[j] : undefined; }
     return out;
   }
-  W.JLHL = { LV: LV, NAME: NAME, HOLD: HOLD, compute: compute, fetchAll: fetchAll, draw: draw, progText: progText, posOf: posOf, dc: dc, atrMap: atrMap, pfx: pfx, V: 2 };
+  W.JLHL = { LV: LV, NAME: NAME, HOLD: HOLD, compute: compute, fetchAll: fetchAll, getJ: getJ, rowsM: rowsM, toBar: toBar, draw: draw, progText: progText, posOf: posOf, dc: dc, atrMap: atrMap, pfx: pfx, V: 2 };
 })(window);
