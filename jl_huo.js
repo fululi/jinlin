@@ -1,3 +1,4 @@
+/* 12-04 三副图手画线越线提醒：乖离/三线/波段位置，1/5/15分/日；首次记基准不补报。 */
 /* jl_huo.js v6.8 (11-25c 用户「做T屏…副图你画到哪里去了」: 指标钮加「波段位置」= jl_bw.js, 口径表 HL3) · v6.7 (11-25) 用户「把穿越 趋势庄控 阴阳删掉吧从zp html副图里…多空留着」: 页面设 window.ZP_HUO_INDS 就只出这几个钮(作战屏=乖离|三线|多空|DK), 多空=jl_zd 的多空窗单独成钮; ks/副图体检不设=照旧.
    以下为 v6.6 ——
    jl_huo.js v6.6 (11-24 晚) 用户「1/5/15/日各自对齐 能展开折叠… 十字线图里和副图没打通… 上拖下展… 横线在副图上体现」(选: 跟主图走/一次一个/横线两种都要):
@@ -139,18 +140,37 @@
   function hlOn() { return !!document.querySelector('.zd-bar button[data-t="hl"].on'); }
   function hlAll() { try { return JSON.parse(localStorage.getItem(HLK) || '{}') || {}; } catch (e) { return {}; } }
   function hlId(host, el) { return (host.__ind || indOf()) + '|' + (el.classList.contains('hb') ? 'hb' : el.className); }
+  function crossDir(a, b, v) { return a < v && b >= v ? 'u' : a > v && b <= v ? 'd' : ''; }
+  function checkHL(host, el, G, L) {
+    /* 12-04 三个副图手画线越线提醒：首次只记基准，不补报历史；每根K最多按方向报一次。 */
+    var ii = G.i0 + G.N - 1, cur = +(G.pv && G.pv(ii)); if (!isFinite(cur)) return;
+    var id = hlId(host, el), ind = id.split('|')[0], lv = host.__lv, CB = host.__CB || [], tm = String(CB[ii] && CB[ii].t || '');
+    var prev = host.__hlPrev || (host.__hlPrev = {});
+    L.forEach(function (h, hi) {
+      if (h.id !== id || h.lv !== lv || !isFinite(+h.v)) return;
+      var key = [codeOf(), h.hid || id, lv, h.hid ? '' : hi].join('|'), old = prev[key];
+      prev[key] = { v: cur, t: tm };
+      if (!old || !isFinite(+old.v)) return;
+      var dir = crossDir(+old.v, cur, +h.v); if (!dir) return;
+      var sid = ['huohl', codeOf(), h.hid || id + '|' + hi, lv, dir, tm].join('|');
+      try { if (W.jlSigOnceJL && !W.jlSigOnceJL(sid, 36 * 3600e3)) return; } catch (eO) { }
+      var txt = lv + ' · ' + ind + (dir === 'u' ? ' 上穿' : ' 跌破') + '画线 ' + fmtV(+h.v) + ' · 当前 ' + fmtV(cur);
+      try { if (W.jlSigPush) W.jlSigPush(ind + '画线', txt, sid); } catch (eS) { }
+    });
+  }
   function paintHL(host) {
     var A = hlAll(), L = A[codeOf()] || [];
     secs(host).forEach(function (el) {
       var G = el.__ax, id = hlId(host, el), g = layer(el.querySelector('svg'), 'hhl'), o = [];
       L.forEach(function (h) { if (h.id !== id || h.lv !== host.__lv) return; var y = G.Y(h.v); if (y < G.T - 1 || y > G.Bt + 1) return; o.push(tagSVG(y, fmtV(h.v), '#7ab8ff', '7 3')); });
       g.innerHTML = o.join('');
+      checkHL(host, el, G, L);
     });
   }
   function hlTap(host, S, cx, cy) {
     var G = S.el.__ax, q = ptOf(S, cx, cy), A = hlAll(), c = codeOf(), L = A[c] = A[c] || [], id = hlId(host, S.el), j;
     for (j = L.length - 1; j >= 0; j--) if (L[j].id === id && L[j].lv === host.__lv && Math.abs(G.Y(L[j].v) - q.y) <= 7) { L.splice(j, 1); break; }   /* 点在已有那条上 = 删 */
-    if (j < 0) L.push({ id: id, lv: host.__lv, v: +vOfY(G, Math.max(G.T, Math.min(G.Bt, q.y))).toPrecision(6) });
+    if (j < 0) L.push({ id: id, lv: host.__lv, v: +vOfY(G, Math.max(G.T, Math.min(G.Bt, q.y))).toPrecision(6), hid: 'h' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36) });
     try { localStorage.setItem(HLK, JSON.stringify(A)); } catch (e) { }
     paintHL(host); try { navigator.vibrate && navigator.vibrate(8); } catch (_) { }
   }
@@ -382,7 +402,7 @@
       dk.onerror = function () { host.__dkSt = { node: null, ready: false }; };
       document.head.appendChild(dk);
       host.__bwSt = { node: null, s1: null, ready: false, code: '', which: '波段位置', bars: null, lv: null };   /* v6.8 */
-      var bw = document.createElement('script'); bw.src = 'jl_bw.js?v=1';
+      var bw = document.createElement('script'); bw.src = 'jl_bw.js?v=2';
       bw.onload = function () { try { if (!W.JLBw) return; var nb = W.JLBw.embedNode({ code: codeOf() }); host.__bwSt.node = nb.node; host.__bwSt.s1 = nb.s1; host.__bwSt.ready = true; host.__bwSt.code = nb.code; } catch (eb) { } };
       bw.onerror = function () { host.__bwSt = { node: null, ready: false }; };
       document.head.appendChild(bw);
@@ -469,5 +489,5 @@
     var hbE = host.querySelector('.hb'); if (hbE) hbE.__ax = { on: !!AX, X: X, Y: Y, T: T, Bt: Bt, i0: i0, N: N, lo: vmin, hi: vmax, pv: function (ii) { return R.H1[ii]; } };
     if (AX) paintHL(host);   /* 11-24: ✎ 横线 */
   }
-  W.JLHuo = { calc: calc, state: state, mount: mount, render: render, _labels: labels, _hx: hxSVG };
+  W.JLHuo = { calc: calc, state: state, mount: mount, render: render, _labels: labels, _hx: hxSVG, _cross: crossDir, _checkHL: checkHL };
 })(window);

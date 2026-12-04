@@ -1,3 +1,4 @@
+/* 12-04 v2：补日线0~100位置（近20日高低区间）；分钟级JLHL原算法不动。 */
 /* jl_bw.js ?v=1 (11-25) 作战屏副图「波段位置」· 用户「做T屏 我没看到 图上的高低 和副图你画到哪里去了？」
    由 jl_huo.js 指标钮动态加载(和 DK/三线 同一排, 同一套 embedNode/feed 接口); 横轴跟主图 W.__zpSubAx(同一批K同一个x)
    数值/点 全部来自 jl_hlpiv.js(口径表 HL1/HL3), 和 K线表/持仓卡/hl.html 同一份; 这里只画
@@ -25,8 +26,9 @@
     }
     return c;
   }
-  function lvOf(lv) { lv = String(lv || ''); return /^(5分|5)$/.test(lv) ? 'm5' : /^(15分|30分|60分|15|30|60)$/.test(lv) ? 'm15' : /^(1分|分时|1|0)$/.test(lv) ? 'm1' : null; }
+  function lvOf(lv) { lv = String(lv || ''); return /^(日|日线|101)$/.test(lv) ? 'day' : /^(5分|5)$/.test(lv) ? 'm5' : /^(15分|30分|60分|15|30|60)$/.test(lv) ? 'm15' : /^(1分|分时|1|0)$/.test(lv) ? 'm1' : null; }
   function tOf(b) { return String((b && (b.key || b.t)) || '').replace(/\D/g, '').slice(0, 12); }
+  function dayPos(bars) { return bars.map(function (b, k) { var a = Math.max(0, k - 19), hi = -Infinity, lo = Infinity; for (var j = a; j <= k; j++) { hi = Math.max(hi, +bars[j].h); lo = Math.min(lo, +bars[j].l); } return hi > lo ? Math.max(0, Math.min(100, (+b.c - lo) / (hi - lo) * 100)) : 50; }); }
   var CSS = '.bwIn .ssl{display:flex;gap:8px;font:400 10px -apple-system,"PingFang SC",sans-serif;color:#fff;white-space:nowrap;overflow:hidden;padding:0 2px}.bwIn svg{display:block;width:100%;height:auto;touch-action:pan-y}';
   function embedNode(opts) {
     if (!document.getElementById('bwCss')) { var st0 = document.createElement('style'); st0.id = 'bwCss'; st0.textContent = CSS; document.head.appendChild(st0); }
@@ -35,17 +37,21 @@
   }
   function draw(st) {
     var el = st.s1, bars = st.bars, own = lvOf(st.lv), code = String(st.code || '').replace(/\D/g, '');
-    if (!own) { el.innerHTML = '<div class="ssl"><span>波段位置 只在 分时/1分/5分/15分</span></div>'; return; }
+    if (!own) { el.innerHTML = '<div class="ssl"><span>波段位置 支持 分时/1分/5分/15分/日线</span></div>'; return; }
     if (!/^\d{6}$/.test(code)) { el.innerHTML = '<div class="ssl"><span>拿不到代码</span></div>'; return; }
-    var c = get(code, function () { if (st.node && st.node.isConnected) draw(st); }), res = c.res;
+    var c = own === 'day' ? { res: null, err: '', ok: 0 } : get(code, function () { if (st.node && st.node.isConnected) draw(st); }), res = c.res;
     var A = W.__zpSubAx; A = A && A.bars === bars && A.N > 0 ? A : null;
     var WD = A ? 360 : 380, PL = A ? A.PL : 24, PR = A ? 360 - A.PR : 3, Hh = A ? A.H : 90, T = 5, Bt = Hh - 4;
     var N = A ? A.N : Math.min(90, bars.length), i0 = A ? A.i0 : bars.length - N, cw = A ? A.cw : (WD - PL - PR) / N;
     var X = A ? function (i) { return A.x(i); } : function (i) { return PL + cw * (i - i0 + 0.5); };
     var Y = function (p) { return T + (100 - p) / 100 * (Bt - T); };
     var warn = c.err && (!c.ok || Date.now() - c.ok > 30e3) ? '⚠ 断流' + (c.ok ? ' ' + Math.round((Date.now() - c.ok) / 1e3) + '秒' : '') + ' · ' + c.err : '';
-    if (!res) { el.innerHTML = '<div class="ssl"><span' + (warn ? ' style="color:#ffb3b3"' : '') + '>' + (warn || '波段位置 加载中…') + '</span></div>'; return; }
-    var ts = bars.map(tOf), pos = W.JLHL.posOf(res, own, ts), g = [], i;
+    if (own !== 'day' && !res) { el.innerHTML = '<div class="ssl"><span' + (warn ? ' style="color:#ffb3b3"' : '') + '>' + (warn || '波段位置 加载中…') + '</span></div>'; return; }
+    var ts = bars.map(tOf), pos, g = [], i;
+    if (own === 'day') {
+      /* 日线沿用0~100位置语义：收盘价在近20日最高/最低区间中的位置；分钟级原JLHL算法不动。 */
+      pos = dayPos(bars);
+    } else pos = W.JLHL.posOf(res, own, ts);
     [[80, 'rgba(255,92,92,.6)'], [20, 'rgba(61,220,132,.6)']].forEach(function (a) { g.push('<line x1="' + PL + '" x2="' + (WD - PR) + '" y1="' + Y(a[0]).toFixed(1) + '" y2="' + Y(a[0]).toFixed(1) + '" stroke="' + a[1] + '" stroke-width=".7" stroke-dasharray="3 3"/>'); });
     var bw = Math.max(0.8, cw).toFixed(2);
     for (i = i0; i < i0 + N; i++) { var p = pos[i]; if (p == null) continue;
@@ -55,8 +61,8 @@
     for (i = i0; i < i0 + N; i++) { if (pos[i] == null) { if (s.length > 1) seg.push(s); s = []; continue; } s.push(X(i).toFixed(1) + ',' + Y(pos[i]).toFixed(1)); }
     if (s.length > 1) seg.push(s);
     seg.forEach(function (a) { g.push('<polyline fill="none" stroke="#8ab4ff" stroke-width=".9" points="' + a.join(' ') + '"/>'); });
-    var R = res.lv[own], from = ts[i0] || '', pts = R.piv.filter(function (q) { return q.t >= from; });
-    if (R.cand && R.cand.t >= from) pts = pts.concat([{ t: R.cand.t, k: R.cand.k, cand: 1 }]);
+    var R = own === 'day' ? null : res.lv[own], from = ts[i0] || '', pts = R ? R.piv.filter(function (q) { return q.t >= from; }) : [];
+    if (R && R.cand && R.cand.t >= from) pts = pts.concat([{ t: R.cand.t, k: R.cand.k, cand: 1 }]);
     pts.forEach(function (q) {   /* 点落在包含这一分钟的那根K上; 画在 100(高)/0(低) —— 那根K的最高/最低就是这段的端点 */
       var lo = i0, hi = i0 + N - 1; if (!ts[hi] || q.t > ts[hi]) { if (!(q.cand && ts[hi] && q.t.slice(0, 8) === ts[hi].slice(0, 8))) return; }
       while (lo < hi) { var md = (lo + hi) >> 1; if (ts[md] < q.t) lo = md + 1; else hi = md; }
@@ -66,7 +72,7 @@
     });
     g.push('<g class="hx"></g>');
     var lv = pos[i0 + N - 1];
-    el.innerHTML = '<div class="ssl"><span style="color:#8ab4ff">波段位置·' + W.JLHL.NAME[own] + ' ' + (lv == null ? '—' : lv.toFixed(0)) + '</span>' + (warn ? '<span style="color:#ffb3b3">' + warn + '</span>' : '') + '</div><svg viewBox="0 0 ' + WD + ' ' + Hh + '">' + g.join('') + '</svg>';
+    el.innerHTML = '<div class="ssl"><span style="color:#8ab4ff">波段位置·' + (own === 'day' ? '日·20日区间' : W.JLHL.NAME[own]) + ' ' + (lv == null ? '—' : lv.toFixed(0)) + '</span>' + (warn ? '<span style="color:#ffb3b3">' + warn + '</span>' : '') + '</div><svg viewBox="0 0 ' + WD + ' ' + Hh + '">' + g.join('') + '</svg>';
     el.__ax = { on: !!A, X: function (k) { return X(i0 + k); }, Y: Y, T: T, Bt: Bt, i0: i0, N: N, lo: 0, hi: 100, pv: function (ii) { return pos[ii] == null ? 50 : pos[ii]; } };
   }
   function feed(st, bars, lv, which, code) {
@@ -76,5 +82,5 @@
     if (ACT.indexOf(st) < 0) ACT.push(st);
   }
   function xhKey() { }
-  W.JLBw = { version: 'v1', embedNode: embedNode, feed: feed, xhKey: xhKey };
+  W.JLBw = { version: 'v2', embedNode: embedNode, feed: feed, xhKey: xhKey, _dayPos: dayPos };
 })(window);
