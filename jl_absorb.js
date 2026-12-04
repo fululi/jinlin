@@ -1,8 +1,9 @@
-/* 东财波段走势。
+/* 日级波段走势：行情来自腾讯，资金按同源快照或东财缓存计算。
  * 价量条件逐项移植 ~/金粼量化工具/脚本/吸筹资金名单.py (V0 / FILTER15)。
  * 退出: absorb_exit_1118.py E7 (5日净占比<=0 且 收盘<MA20)，跟踪最多20交易日。
- * 原回测是新浪 ratioamount；这里仅用东财 mainPct，禁止引用原回测收益。
- * 缺占比: 实际成交额优先，否则 F-EXP2 量(手)*100*OHLC/4，显式标估。
+ * Wind 快照只采用同一历史序列的主力净流入金额，不采用其占比字段，也不与东财按日混拼。
+ * 缺占比: 实际成交额优先，否则 F-EXP2 量(手)*100*OHLC/4，仅占比显式标估；金额不估算。
+ * 原回测是新浪 ratioamount；这里禁止引用原回测收益，也不回接新浪资金。
  * 日级信号仅收盘后确认；进/出三角用下一交易日已出现的开盘价，绝不前移。
  */
 (function (root, factory) {
@@ -11,7 +12,7 @@
   else root.JLAbsorb = api;
 })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
-  var VERSION = 'em-v0-e7-1', RED = '#ff666e', GREEN = '#38d5a3', YELLOW = '#ffe16b', CYAN = '#54d9ee';
+  var VERSION = 'mixed-v0-e7-2', RED = '#ff666e', GREEN = '#38d5a3', YELLOW = '#ffe16b', CYAN = '#54d9ee';
   function num(v) { return v == null || String(v).trim() === '' || v === '-' ? null : Number.isFinite(+v) ? +v : null; }
   function day(v) { var s = String(v || '').replace(/\D/g, '').slice(0, 8); return s.length === 8 ? s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6) : ''; }
   function clock(now) { var d = new Date((now == null ? Date.now() : +now) + 8 * 3600000); return { d: d.toISOString().slice(0,10), m: d.getUTCHours()*60+d.getUTCMinutes(), w:d.getUTCDay() }; }
@@ -23,10 +24,10 @@
       if (b.d && b.o>0 && b.c>0 && b.h>=Math.max(b.o,b.c) && b.l<=Math.min(b.o,b.c) && b.l>0 && b.v>0) m[b.d]=b;
     }); return Object.keys(m).sort().map(function(k){return m[k];});
   }
-  function flows(rows) {
+  function flows(rows, source) {
     var m={}; (rows||[]).forEach(function(r){
       var a=typeof r==='string'?r.split(','):null;
-      var f=a?{d:day(a[0]),main:num(a[1]),mainPct:num(a[6]),estimated:a[7]==='估'}:{d:day(r.d),main:num(r.main),mainPct:num(r.mainPct),estimated:!!r.estimated};
+      var f=a?{d:day(a[0]),main:num(a[1]),mainPct:num(a[6]),estimated:a[7]==='估',source:source||'东财'}:{d:day(r.d),main:num(r.main),mainPct:num(r.mainPct),estimated:!!r.estimated,source:r.source||source||'东财'};
       if(f.d && (f.main!=null || f.mainPct!=null)) m[f.d]=f;
     });return Object.keys(m).sort().map(function(k){return m[k];});
   }
@@ -36,12 +37,12 @@
     var cs=[];
     function ma(n,i){ if(i+1<n)return null; var s=0;for(var j=i-n+1;j<=i;j++)s+=cs[j];return s/n; }
     B.forEach(function(b,i){
-      cs.push(b.c);var f=F[b.d], pct=f?f.mainPct:null, est=!!(f&&f.estimated), via=est?'估':'东财原值';
-      if(pct==null && f && f.main!=null){var amount=b.a>0?b.a:b.v*100*(b.o+b.c+b.h+b.l)/4;if(amount>0){pct=f.main/amount*100;est=true;via=b.a>0?'成交额算':'F-EXP2估';}}
+      cs.push(b.c);var f=F[b.d], pct=f?f.mainPct:null, est=!!(f&&f.estimated), fundSource=f&&f.source||'东财',via=f?(est?fundSource+'估算':fundSource+'原值'):'无资金';
+      if(pct==null && f && f.main!=null){var amount=b.a>0?b.a:b.v*100*(b.o+b.c+b.h+b.l)/4;if(amount>0){pct=f.main/amount*100;est=true;via=(b.a>0?'成交额算':'F-EXP2估')+' · 仅占比估算';}}
       prev12=prev12==null?b.c:prev12+(b.c-prev12)*2/13;
       prev26=prev26==null?b.c:prev26+(b.c-prev26)*2/27;
       var dif=prev12-prev26; prev9=prev9==null?dif:prev9+(dif-prev9)*2/10;
-      var r=Object.assign({},b,{pct:pct,estimated:est,via:via,main:f?f.main:null,m5:ma(5,i),m10:ma(10,i),m20:ma(20,i),m30:ma(30,i),m60:ma(60,i),dif:dif,dea:prev9,flow5:null,flowEstimated:false,confirmed:closed(b.d,options.now),signal:false,entry:[],exit:[]});
+      var r=Object.assign({},b,{pct:pct,estimated:est,via:via,source:f?fundSource:null,main:f?f.main:null,m5:ma(5,i),m10:ma(10,i),m20:ma(20,i),m30:ma(30,i),m60:ma(60,i),dif:dif,dea:prev9,flow5:null,flowEstimated:false,confirmed:closed(b.d,options.now),signal:false,entry:[],exit:[]});
       rows.push(r);
       if(i>=4){var five=rows.slice(i-4,i+1);if(five.every(function(x){return x.pct!=null;})){r.flow5=five.reduce(function(a,x){return a+x.pct;},0);r.flowEstimated=five.some(function(x){return x.estimated;});}}
       r.flowWeak=r.flow5==null?null:r.flow5<=0;r.priceWeak=r.m20==null?null:r.c<r.m20;
@@ -58,7 +59,7 @@
         {key:'compact',label:'五条均线间距 < 5%',ok:spread==null?null:spread<.05,value:spread==null?'均线不足':(spread*100).toFixed(2)+'%'},
         {key:'volume',label:'成交量 > 昨日1.5倍',ok:p?b.v>p.v*1.5:null,value:p?(b.v/p.v).toFixed(2)+'倍':'无前值'},
         {key:'slope',label:'5日均线向上',ok:p&&p.m5!=null?r.m5>p.m5:null,value:p&&p.m5!=null?(r.m5-p.m5).toFixed(4):'均线不足'},
-        {key:'fund',label:'近5日主力占比之和 > 0',ok:r.flow5==null?null:r.flow5>0,value:r.flow5==null?'资金不完整':r.flow5.toFixed(2)+'个百分点'+(r.flowEstimated?' · 含估算':'')},
+        {key:'fund',label:r.flowEstimated?'近5日主力占比之和 > 0（仅占比估算）':'近5日主力占比之和 > 0',ok:r.flow5==null?null:r.flow5>0,value:r.flow5==null?'资金不完整':r.flow5.toFixed(2)+'个百分点'+(r.flowEstimated?' · 含估算':'')},
         {key:'cooldown',label:'距上次原始触发 > 15日',ok:i-lastSignal>15,value:lastSignal<0?'无前次触发':(i-lastSignal)+'个交易日'}
       ];
       if(r.confirmed && base && r.flow5>0 && i-lastSignal>15){lastSignal=i;if(i>=60){r.signal=true;trades.push({signal:i,entry:null,exitSignal:null,exit:null,expiry:null,reason:''});}}
@@ -74,7 +75,8 @@
     });
     var confirmed=rows.filter(function(r){return r.confirmed;}), last=confirmed[confirmed.length-1]||null, latestTrade=trades.length?trades[trades.length-1]:null;
     var state=!last?'日线暂缺':last.flow5==null?'资金暂缺':last.signal?'波段候选':latestTrade && latestTrade.expiry===rows.indexOf(last)?'跟踪到期':latestTrade && latestTrade.exitSignal===rows.indexOf(last)?'退出观察':last.flowWeak && last.priceWeak?'双项转弱':last.flowWeak || last.priceWeak?'注意':latestTrade && latestTrade.exit==null?'跟踪中':'观察';
-    return {version:VERSION,source:'东财',rows:rows,trades:trades,last:last,state:state};
+    var sources=[];rows.forEach(function(r){if(r.source&&sources.indexOf(r.source)<0)sources.push(r.source);});
+    return {version:VERSION,source:sources.join(' / ')||'无资金',rows:rows,trades:trades,last:last,state:state};
   }
   function eventOf(result) {
     var r=result.last;if(!r || r.flow5==null)return null;
@@ -132,6 +134,11 @@
   function stored(code){return db('jl_absorb_v1','r',function(d,cb){var q=d.transaction('r').objectStore('r').get(code);q.onsuccess=function(){cb(q.result||null);};q.onerror=function(){cb(null);};});}
   function persist(code,data){return db('jl_absorb_v1','r',function(d,cb){var t=d.transaction('r','readwrite');t.objectStore('r').put(data,code);t.oncomplete=function(){cb(true);};t.onerror=t.onabort=function(){cb(false);};});}
   function exported(code){return db('ks_ffexp','r',function(d,cb){var q=d.transaction('r').objectStore('r').get(code.slice(-6));q.onsuccess=function(){var v=q.result;cb(v&&v.ff?v.ff.map(function(s){return s.split(',').slice(2).join(',');}):[]);};q.onerror=function(){cb([]);};});}
+  function fundSnapshot(code){
+    var all=window.JL_FUNDS_SNAPSHOTS||{},s=all[code];if(!s||!Array.isArray(s.rows)||!s.rows.length)return null;
+    var source=s.source||'Wind 历史资金',rows=flows(s.rows.map(function(r){return Array.isArray(r)?{d:r[0],main:r[1],mainPct:null,estimated:false,source:source}:{d:r.d,main:r.main,mainPct:null,estimated:false,source:source};}),source);
+    if(!rows.length)return null;return{source:source,rows:rows,asOf:s.asOf||rows[rows.length-1].d,note:s.note||''};
+  }
   var seq=0;
   function jsonp(url,param){return new Promise(function(resolve,reject){
     var done=false,name='__jlAbs'+Date.now()+'_'+(++seq),s=document.createElement('script'),t=setTimeout(function(){end(new Error('数据接口超时'));},8500);
@@ -147,7 +154,7 @@
     }throw Error('日线暂缺：'+(last&&last.message||'请求超时'));
   }
   function fetchFunds(code){var sec=(code.slice(0,2)==='sh'?'1.':code.slice(0,2)==='bj'?'0.':'0.')+code.slice(-6),q='?secid='+sec+'&ut=7eea3edcaed734bea9cbfc24409ed989&lmt=320&fields1=f1,f2,f3,f7&fields2=f51,f52,f53,f54,f55,f56,f57';
-    function parse(d){var a=d&&d.data&&d.data.klines;if(!a||!a.length)throw Error('东财日级资金暂缺');return flows(a);}
+    function parse(d){var a=d&&d.data&&d.data.klines;if(!a||!a.length)throw Error('东财日级资金暂缺');return flows(a,'东财');}
     return firstGood([jsonp('https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get'+q+'&end=20500101').then(parse),jsonp('https://push2his.eastmoney.com/api/qt/stock/fflow/kline/get'+q+'&klt=101').then(function(d){var a=d&&d.data&&d.data.klines;if(!a||!a.length)throw Error('东财日级资金暂缺');return flows(a.map(function(s){return s.split(',').slice(0,6).join(',');}));})]);
   }
   function mergeFunds(a,b){var m={};flows(a).concat(flows(b)).forEach(function(f){var old=m[f.d];if(old && old.mainPct!=null && (f.mainPct==null || !old.estimated && f.estimated))f=Object.assign({},f,{mainPct:old.mainPct,estimated:old.estimated});if(old && f.main==null)f=Object.assign({},f,{main:old.main});m[f.d]=f;});return Object.keys(m).sort().map(function(k){return m[k];});}
@@ -162,15 +169,17 @@
     if(memory[code]&&!options.force&&Date.now()-(attempt[code]||0)<60000)return supplement(memory[code],options);
     attempt[code]=Date.now();
     pending[code]=(async function(){
-      var saved=memory[code]||await stored(code)||{bars:[],funds:[]},cache=read('ks_ff_v1',{}),cf=cache[code]||cache[code.slice(-6)],f=mergeFunds(saved.funds,cf&&cf.rows||[]);
+      var saved=memory[code]||await stored(code)||{bars:[],funds:[]},cache=read('ks_ff_v1',{}),cf=cache[code]||cache[code.slice(-6)],f=mergeFunds(saved.funds,cf&&cf.rows||[]),snap=fundSnapshot(code);
       f=mergeFunds(f,await exported(code));var b=bars(options.bars||[]);if(!b.length)b=saved.bars||[];
+      // 12-05 改回线上口径：东财日级资金照常拉取并优先；Wind 快照只补东财没有的日期。
+      if(snap)f=mergeFunds(f,snap.rows);
       if(options.funds)f=mergeFunds(f,options.funds);
       var requestedAt=Date.now(),values=await Promise.allSettled([options.bars&&b.length>=300&&b[b.length-1].d===clock().d?Promise.resolve(b):fetchBars(code),fetchFunds(code)]);
       if(values[0].status==='fulfilled')b=values[0].value;
       if(values[1].status==='fulfilled')f=mergeFunds(f,values[1].value);
       var requestedDay=clock(requestedAt).d;
       function hasRequestedDay(v){return v.status==='fulfilled' && v.value.some(function(r){return r.d===requestedDay;});}
-      var data=supplement({bars:b,funds:f,at:Date.now(),barsAt:hasRequestedDay(values[0])?requestedAt:saved.barsAt,fundsAt:hasRequestedDay(values[1])?requestedAt:saved.fundsAt,error:values.filter(function(v){return v.status==='rejected';}).map(function(v){return v.reason.message;}).join('；')},options);
+      var data=supplement({bars:b,funds:f,at:Date.now(),barsAt:hasRequestedDay(values[0])?requestedAt:saved.barsAt,fundsAt:hasRequestedDay(values[1])?requestedAt:saved.fundsAt,fundSource:snap?snap.source:(f.length&&f[f.length-1].source||'东财'),fundsAsOf:f.length?f[f.length-1].d:'',fundNote:'',error:values.filter(function(v){return v.status==='rejected';}).map(function(v){return v.reason.message;}).join('；')},options);
       memory[code]=data;await persist(code,data);return data;
     })().finally(function(){delete pending[code];});return pending[code];
   }
@@ -235,7 +244,7 @@
       var ts=data.trades.filter(function(t){return t.signal<=end;});host.querySelector('[data-trades] summary').textContent='历史进出记录 · '+ts.length+'轮规则参考';
       host.querySelector('.jlAbsTrades').innerHTML=ts.length?'<table><thead><tr><th>信号</th><th>进 · 开盘</th><th>出／到期</th><th>涨跌</th></tr></thead><tbody>'+ts.slice().reverse().map(function(t){var s=at({rows:R,trades:[t]},end);return '<tr><td>'+esc(R[t.signal].d)+'</td><td>'+esc(s.bi==null?'待开盘':R[s.bi].d+' '+s.entry.toFixed(2))+'</td><td>'+esc(s.ei==null?'未结束':R[s.ei].d+' '+s.exit.toFixed(2)+(s.expired?' 收':' 开'))+'</td><td style="color:'+tone(s.pnl)+'">'+(s.pnl==null?'—':signed(s.pnl)+'%')+'</td></tr>';}).join('')+'</tbody></table>':'截至所选日期没有原规则信号。';
       var fundsDate=raw&&raw.funds&&raw.funds.length?flows(raw.funds).slice(-1)[0].d:'无';
-      host.querySelector('.jlAbsStatus').textContent='东财资金截至 '+fundsDate+' · '+(r.flowEstimated?'当前5日含估算；':'')+'此模块为价量／资金规则观察，未接入筹码分布；进出为参考，未验证交易优势。'+(raw&&raw.error?' '+raw.error+'，已有日期可查看。':'');
+      host.querySelector('.jlAbsStatus').textContent=(raw&&raw.fundSource||data.source||'资金')+'截至 '+fundsDate+' · '+(r.flowEstimated?'金额不估算，当前5日占比含估算；':'')+'此模块为价量／资金规则观察，未接入筹码分布；进出为参考，未验证交易优势。'+(raw&&raw.error?' '+raw.error+'，已有日期可查看。':'');
       slider.max=n-1;slider.value=end;slider.setAttribute('aria-valuetext',r.d+' '+state.label);host.querySelector('[data-prev]').disabled=end===0;host.querySelector('[data-next]').disabled=end===n-1;host.querySelector('[data-latest]').disabled=!hist;host.querySelector('[data-fav]').textContent=isFavorite(code)?'★':'☆';
       if(config.onDate)config.onDate(r.d);
     }
