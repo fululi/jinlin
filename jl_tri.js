@@ -1,4 +1,4 @@
-/* jl_tri.js v1 (2026-11-21) —— 平底/平顶三角识别（口径B），K线表(ks.html triDetect)用；以后首页/作战屏同口径也读这里。
+/* jl_tri.js v2 (2026-12-04) —— 平底/平顶三角识别（口径B），K线表(ks.html triDetect)用；以后首页/作战屏同口径也读这里。
    来源 tools/bt/tri_1121/det2.js（回测/小图同一套），用户 11-21 定：
    · 口径B：影线刺出平底不到容差(日3%，分钟按幅度缩放)、收盘收回的不算破
    · 突破/跌破(BOS)只当「位置提醒」，不是买卖信号（回测：比随便一根K线没优势，结果_1121.txt）
@@ -26,8 +26,8 @@ function triV2(kl,W,opt){
         let best=null;
         for(let i=a+1;i<=e;i++){ const v=Q(i); const tc=[], ig=[]; let bad=false;
           for(let k=a+1;k<=e;k++){ const q=Q(k);
-            if(q>=v&&q<=v*(1+FLAT)) tc.push(k);
-            else if(q<v){ if(q>=v*(1-tol)&&CC(k)>=v) ig.push(k); else {bad=true;break;} } }
+            if(q>=v&&q-v<=Math.abs(v)*FLAT) tc.push(k);
+            else if(q<v){ if(v-q<=Math.abs(v)*tol&&CC(k)>=v) ig.push(k); else {bad=true;break;} } }
           if(bad||tc.length<2||tc[tc.length-1]-tc[0]<2) continue;
           if(!best||tc.length>best.tc.length||(tc.length===best.tc.length&&v<best.v)) best={v,tc,ig}; }
         if(!best) return null;
@@ -43,7 +43,7 @@ function triV2(kl,W,opt){
         const apex=a+(P(a)-med)/(-m); if(apex<e) continue;
         // 突破：e 之后第一根收盘出线
         let brk=0, at=-1;
-        for(let i=e+1;i<n;i++){ if(CC(i)<vmin*0.999){brk=-1;at=i;break;} if(CC(i)>U(i)*1.001){brk=1;at=i;break;} }
+        for(let i=e+1;i<n;i++){ if(CC(i)<vmin-Math.abs(vmin)*0.001){brk=-1;at=i;break;} if(CC(i)>U(i)+Math.abs(U(i))*0.001){brk=1;at=i;break;} }
         // e 本身要是形态里最后一根（e+1 已经开始出线或者 e 就是最新一根）
         if(e<n-1&&brk===0) continue;
         if(e<n-1&&at!==e+1) continue;

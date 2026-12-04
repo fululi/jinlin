@@ -835,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=6"></script>
+<script src="jl_tri.js?v=2"></script><script src="jl_ivshare.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=6"></script>
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -8582,6 +8582,26 @@ setRange = function (lo, hi) {
   }
   window.zpTvLiq = tvLiq;
 
+  function paintVI(svg, A) {
+    if (!window.JLIVShare || !STK || !STK.code) return;
+    var sh; try { sh = JLIVShare.read(STK.code, LIVE.sessDate); } catch (e) { return; }
+    if (!sh || !sh.R || !Array.isArray(sh.R.grp)) return;
+    var g = E('g', { id: 'zpVI', 'pointer-events': 'none', opacity: sh.stale ? .38 : .92 });
+    var cp = E('clipPath', { id: 'zpVIclip' }); cp.appendChild(E('rect', { x: PX0, y: PY0, width: LX - 6 - PX0, height: PH })); g.appendChild(cp);
+    var gg = E('g', { 'clip-path': 'url(#zpVIclip)' }); g.appendChild(gg); var any = false;
+    sh.R.grp.forEach(function (z, i) {
+      if (!z || !(+z.hi > +z.lo)) return;
+      var yT = Y(Math.min(+z.hi, YHI)), yB = Y(Math.max(+z.lo, YLO));
+      if (yB < PY0 || yT > PY0 + PH) return;
+      yT = Math.max(PY0, yT); yB = Math.min(PY0 + PH, yB); if (!(yB > yT)) return;
+      var col = z.bull ? '#00f0ff' : '#ffe600', x0 = PX0, x1 = LX - 6;
+      gg.appendChild(E('rect', { x: x0, y: yT, width: x1 - x0, height: Math.max(1, yB - yT), fill: col, 'fill-opacity': .13, stroke: col, 'stroke-width': .8, 'stroke-opacity': .72 }));
+      gg.appendChild(E('text', { x: x0 + 3, y: Math.min(PY0 + PH - 2, yT + 8), fill: col, 'font-size': 7.5, 'font-weight': 600 }, 'IV' + (i + 1)));
+      any = true;
+    });
+    if (any) svg.appendChild(g);
+  }
+
   function paintLiq(svg, K, xOf) {
     var Q = tvLiq(K), g = E('g', { id: 'zpLiq', 'pointer-events': 'none' }), R = LX - 6, slot = K.length > 1 ? Math.abs(xOf(K.length - 1) - xOf(K.length - 2)) || 1 : 1;
     var xi = function (i) { return i < K.length ? xOf(i) : xOf(K.length - 1) + (i - K.length + 1) * slot; };
@@ -8714,6 +8734,7 @@ setRange = function (lo, hi) {
       axisK(svg, A, F);
       if (liqOn) paintLiq(svg, A, function (i) { return A[i].cx; });
       paintOB(svg, A);   /* 12-03 用户: OB指标加到作战屏 */
+      paintVI(svg, A);   /* 12-04 IV共享只读图层 */
     } else {   /* 分时：LIQ 与 OB 共用当日1分K；12-04 补上原漏掉的 OB 绘制 */
       var T = agg(src(), 1).map(function (k) { k.cx = (X0F(k.s) + X0F(k.hm)) / 2; return k; }).filter(function (k) { return isFinite(k.cx); });
       if (liqOn) {   /* 11-10：等高/等低点常跨几天，最多接前4天计算，图上只画今天 */
@@ -8724,6 +8745,7 @@ setRange = function (lo, hi) {
         if (T.length) paintLiq(svg, TT, function (i) { return i < nH ? PX0 - 2 : TT[i].cx; });
       }
       paintOB(svg, T);
+      paintVI(svg, T);
     }
     try { window.zpVolInJL && zpVolInJL(); } catch (eVi) { }   /* 11-17晚: 主图底部量柱(蜡烛/分时都跟着视窗) */
     if (!window.zpPanning) try { declutter(svg); } catch (e) { }   /* 11-07: 手势中每帧对全图文字 getBBox 防叠, 手机上很卡 → 手势中跳过, 松手整套重画时再排 */

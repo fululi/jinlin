@@ -840,22 +840,34 @@ function card5DdxAmounts(raw) {
         $("info").textContent = "五日分时加载中…";
         load();
       },
-      tick() { if (!code || loading || pd || fibMode || fibDraft || Date.now() < retryAt) return; load(!!S); }
+      tick() { if (!code || loading || pd || fibMode || fibDraft || Date.now() < retryAt) return; load(!!S); },
+      own(c) {
+        c = String(c || "").replace(/\D/g, "");
+        if (c !== code || !S || !S.days.length) return null;
+        const q = seqLevels(true); if (!q) return null;
+        const L = S.days[S.days.length - 1]; let log = [];
+        try {
+          const all = JSON.parse(localStorage.getItem("jl5d_seq_log_v1") || "{}"), o = all && all[c];
+          if (o && o.d === L.date && Array.isArray(o.L)) log = o.L;
+        } catch (e) { }
+        const same = (a, b) => a && b && a.s === b.side && Math.abs(+a.v - +b.v) < 0.005;
+        const today = log.filter(z => z && +z.v > 0).map(z => ({ v: +z.v, sc: 1, lab: "今日已出现", side: z.s, t0: z.t0 || "", hit: z.hit || "", done: !!z.hit, routeDay: "today" }));
+        const raw = seqPath(q, seqMode), routeDay = q.done ? "tomorrow" : "today";
+        const path = raw.map(z => {
+          const h = q.done ? null : today.find(x => same(x, z));
+          return { v: z.v, sc: z.sc, lab: z.lab, side: z.side, t0: h ? h.t0 : "", hit: h ? h.hit : "", done: !!(h && h.hit), routeDay };
+        });
+        return { code: c, P: q.P, done: q.done, atr: q.atr,
+          cl: q.cl.map(z => ({ v: z.v, sc: z.sc, lab: z.lab })), path, today };
+      }
     };
   }
   window.JLCard5D = {
     show(code, name, live) { try { code = String(code || "").replace(/\D/g, ""); if (!code || !mount()) return; api.set(code, name, live); } catch (e) { if (window.console) console.warn("[card5d]", e); } },
-    /* 给做T面板的只读自身簇：skipZt=1，绝不把做T回传档再算一遍。 */
+    /* 给做T面板的只读自身簇：真正的 own 在 boot 闭包内，外层只委托。 */
     own(c) {
-      try {
-        c = String(c || "").replace(/\D/g, "");
-        if (!api || c !== code || !S || !S.days.length) return null;
-        const q = seqLevels(true);
-        const path = q ? seqPath(q, seqMode) : [];
-        return q && { code: c, P: q.P, done: q.done, atr: q.atr,
-          cl: q.cl.map(z => ({ v: z.v, sc: z.sc, lab: z.lab })),
-          path: path.map(z => ({ v: z.v, sc: z.sc, lab: z.lab, side: z.side })) };
-      } catch (e) { return null; }
+      try { return api && typeof api.own === "function" ? api.own(c) : null; }
+      catch (e) { return null; }
     }
   };
 })();

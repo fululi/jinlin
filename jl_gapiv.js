@@ -109,7 +109,11 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
   function agg(m1, k) { const out = []; let cur = null; m1.forEach((x) => { const d = x.t.slice(0, 8), mm = +x.t.slice(8, 10) * 60 + +x.t.slice(10, 12); let i = mm <= 690 ? mm - 570 : 120 + mm - 780; if (i < 1) i = 1; const e = Math.ceil(i / k) * k, em = e <= 120 ? 570 + e : 780 + e - 120, key = d + em, t = d + String(Math.floor(em / 60)).padStart(2, "0") + String(em % 60).padStart(2, "0"); if (!cur || cur.key !== key) { cur = { key, t, o: x.o, c: x.c, h: x.h, l: x.l, v: x.v }; out.push(cur); } else { cur.c = x.c; cur.h = Math.max(cur.h, x.h); cur.l = Math.min(cur.l, x.l); cur.v += x.v; } }); return out.map((b) => ({ t: b.t, o: b.o, c: b.c, h: b.h, l: b.l, v: b.v })); }
   function mnFrom(m1) { const d = m1[m1.length - 1].t.slice(0, 8); return { date: d, pts: m1.filter((x) => x.t.slice(0, 8) === d && x.t.slice(8, 12) >= "0930").map((x) => ({ t: x.t.slice(8, 12), p: x.c, v: x.v })) }; }
   async function getAll(c) {
-    const tx = () => Promise.all([dk(c), mk(c, 30), mk(c, 15), mk(c, 5), mk1(c), mn(c).catch(() => null)]).then((r) => { if (!r[5] || !r[5].pts || !r[5].pts.length) r[5] = mnFrom(r[4]); return r; });   /* jl-gapfix: 分时接口(web.ifzq)单独被风控501时用1分K拼当日分时, 不再整块"取不到" */
+    const tx = () => Promise.all([dk(c), mk1(c), mn(c).catch(() => null)]).then((a) => {
+      const m1 = a[1], r = [a[0], agg(m1, 30), agg(m1, 15), agg(m1, 5), m1, a[2]];
+      if (!r[5] || !r[5].pts || !r[5].pts.length) r[5] = mnFrom(m1);
+      return r;
+    });   /* G2：5/15/30分不再各发请求，统一由同一轮1分K派生；分时失败仍用1分K兜底 */
     let e1;
     try { return { r: await tx(), src: "tx" }; } catch (e) { e1 = e; }
     try { return { r: await tx(), src: "tx" }; } catch (e) { e1 = e; }
@@ -187,7 +191,7 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
       if (!m) grp.push({ bull: g.bull, lo: z[0], hi: z[1], mem: [g] });
       else { m.mem.push(g); m.lo = Math.min(m.lo, z[0]); m.hi = Math.max(m.hi, z[1]); }
     });
-    const ck = (() => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), w = d.getDay(); return (w === 0 || w === 6 || m < 570 || m >= 900) ? 3 : m < 630 ? null : m < 810 ? 0 : m < 870 ? 1 : m < 900 ? 2 : 3; })(); /* null=10:30前，尚无“到10:30仍未补”条件样本 */
+    const ck = (() => { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), w = d.getDay(); return (w === 0 || w === 6 || m < 570 || m >= 900) ? 3 : m < 630 ? -1 : m < 810 ? 0 : m < 870 ? 1 : m < 900 ? 2 : 3; })(); /* -1=10:30检查点未到，不伪装成ck0 */
     const rt = RT[code];
     const m1d = m1.map((x) => ({ t: dg(x.t), h: x.h, l: x.l }));
     grp.forEach((g) => {
@@ -204,9 +208,9 @@ const fmt = (m) => { const s = bst(m); return md(s) + (hm(s) ? " " + hm(s) : "")
         if (td && age >= 0) { const r = td[g.bull ? "u" : "d"][1 + Math.min(age, 5)]; g.rt = md(bd) + "起·已挂" + (age + 1) + "天 · 下一交易日补 " + r[1] + "% · 3日内补 " + r[2] + "%（样本" + r[0] + "）"; g.pr = [null, r[1], r[2]]; }
         else if (td && age < 0) { const r = td[g.bull ? "u" : "d"][0]; g.rt = "今日形成 · 当天补 " + r[1] + "% · 次日前补 " + r[2] + "% · 3日内补 " + r[3] + "%"; g.pr = [r[1], r[2], r[3]]; }
       } else if (bd === today) {   /* 今天形成的分钟缺口: 本地重算表(该时点仍未补) */
-        const r = ck == null ? null : MT[code] && MT[code][L] ? (MT[code][L][ck] || [])[g.bull ? 0 : 1] : null;
-        g.rt = ck == null ? "10:30后出同条件概率" : !r ? "" : r[0] < 5 ? "样本不足（" + r[0] + "个）" : (ck < 3 ? "当天补 " + r[1] + "% · " : "") + "次日前 " + r[2] + "% · 3日内 " + r[3] + "%（" + r[0] + "个）";
-        g.pr = ck == null || !r || r[0] < 5 ? null : (ck < 3 ? [r[1], r[2], r[3]] : [null, r[2], r[3]]);
+        const r = ck < 0 ? null : MT[code] && MT[code][L] ? (MT[code][L][ck] || [])[g.bull ? 0 : 1] : null;
+        g.rt = ck < 0 ? "10:30检查点未到" : !r ? "" : r[0] < 5 ? "样本不足（" + r[0] + "个）" : (ck < 3 ? "当天补 " + r[1] + "% · " : "") + "次日前 " + r[2] + "% · 3日内 " + r[3] + "%（" + r[0] + "个）";
+        g.pr = ck < 0 || !r || r[0] < 5 ? null : (ck < 3 ? [r[1], r[2], r[3]] : [null, r[2], r[3]]);
       } else g.rt = md(bd) + "起的分钟缺口 · 隔日无统计";   /* jl-gapfix: 原拿"今天形成"的概率套到往天缺口上, 偏高, 不再显示 */
       g.born = g.mem.slice().sort((a, b) => dg(a.t) - dg(b.t)).map((m) => ({ lv: m.lv, t: dg(m.t) }));
       const t0 = g.born[0].t.padEnd(12, "9").slice(0, 12), segs = []; let on = false;

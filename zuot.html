@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset="utf-8"><!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=4" data-src="zt"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<!doctype html><html><head><meta charset="utf-8"><!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=4" data-src="zt"></script><script src="jl_tri.js?v=2"></script><script src="jl_ivshare.js?v=1"></script><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>做T面板</title>
 <script>
 /* 11-23 桥模式引导: ?emb=1 或已在iframe → html加ztEmb类(整页透明+点击只留给球/窗; 主机页其余区域零遮挡) */
@@ -728,68 +728,10 @@ function drawFib(){
   drawTri();
 }
 
-/* ---- 三角（口径B，搬自 三角_5分15分日_设计稿_1121，TRI_D/triV2 原样） ---- */
+/* ---- 三角（统一调共享 window.JLTri；本页不再维护内联副本） ---- */
 const TRI_D={"5分":{"kl":[],"W":96,"mb":8},"15分":{"kl":[],"W":64,"mb":6},"日":{"kl":[],"W":30,"mb":4}};   /* 11-23q 删写死的11-18 K线，K只来自实时(lkLoad) */
-/* 三角识别 v2（口径B）—— 为画小图用，同一套函数以后放进 K表
-   kl: [[时间,开,高,低,收],...]。只看最近 W 根。
-   下降三角：窗口里最高点 → 上沿＝从最高点往后、压在所有高点上面、最贴的那条斜线（至少碰到第二个高点）；
-            下沿＝最高点之后的低点里，挨在一起（相差≤0.6%）的那几个，取中位数做「平底」，至少碰 2 次；
-            影线刺出平底不到 tol、收盘又收回平底上方的，不算破（口径B）；收盘跌破平底×0.999 ＝跌破。
-   上升三角：镜像（窗口最低点 → 下沿斜线往上，平顶）。
-   tol：日K 3%；分钟K 按这个周期每根K线幅度缩放（0.45×中位幅度，夹在 0.3%–3%）。 */
-function triV2(kl,W,opt){
-  opt=opt||{}; const n=kl.length, s0=Math.max(0,n-W), H=i=>kl[i][2], L=i=>kl[i][3], C=i=>kl[i][4];
-  const rg=[]; for(let i=s0;i<n;i++) rg.push((H(i)-L(i))/C(i)); rg.sort((a,b)=>a-b);
-  const tol=opt.tol!=null?opt.tol:Math.min(0.03,Math.max(0.003,0.45*rg[rg.length>>1]));
-  const FLAT=opt.flat||0.006;
-  const out=[];
-  // 找「突破那根」之前形成的形态：e = 形态最后一根，往回试几根
-  for(let e=n-1;e>=Math.max(s0+8,n-12);e--){
-    for(const dir of [-1,1]){ // -1 下降三角(平底)  1 上升三角(平顶)
-      const P=i=>dir<0?H(i):-L(i), Q=i=>dir<0?L(i):-H(i), CC=i=>dir<0?C(i):-C(i); // 镜像后都按「下降三角」算
-      // 起点 a：从最近往前试每个「左右各2根都比它低」的高点，且它是 a..e 里最高的；先要碰 ≥3 次的，没有再要 2 次
-      const MINB=opt.minBars||8; const cands=[]; for(let i=e-MINB;i>=s0+2;i--){ if(!(P(i)>P(i-1)&&P(i)>P(i-2)&&P(i)>=P(i+1)&&P(i)>=P(i+2))) continue;
-        let top=true; for(let k=i+1;k<=e;k++) if(P(k)>P(i)){top=false;break;} if(top) cands.push(i); }
-      let pick=null;
-      for(const need of [3,2]){ for(const a of cands){ const r=tryA(a); if(r&&r.best.tc.length>=need){pick=r;break;} } if(pick) break; }
-      if(!pick) continue;
-      const {a,m,j,U,best}=pick;
-      function tryA(a){
-      let m=-Infinity, j=-1; for(let i=a+2;i<=e;i++){ const k=(P(i)-P(a))/(i-a); if(k>m){m=k;j=i;} }
-      if(j<0||!(m<0)) return null;
-      const U=i=>P(a)+m*(i-a);
-      // 平底：a 之后的低点挨在一起的一组
-      let best=null;
-      for(let i=a+1;i<=e;i++){ const v=Q(i); const tc=[], ig=[]; let bad=false;
-        for(let k=a+1;k<=e;k++){ const q=Q(k);
-          if(q>=v&&q<=v*(1+FLAT)) tc.push(k);
-          else if(q<v){ if(q>=v*(1-tol)&&CC(k)>=v) ig.push(k); else {bad=true;break;} } }
-        if(bad||tc.length<2||tc[tc.length-1]-tc[0]<2) continue;
-        if(!best||tc.length>best.tc.length||(tc.length===best.tc.length&&v<best.v)) best={v,tc,ig}; }
-      if(!best) return null;
-      const lv0=best.tc.map(Q).sort((x,y)=>x-y); if(!(U(e)>lv0[lv0.length>>1])) return null;
-      return {a,m,j,U,best}; }
-      const lv=best.tc.map(Q).sort((x,y)=>x-y), med=lv[lv.length>>1], vmin=lv[0];
-      if(!(U(e)>med)) continue;                       // 收敛：上沿在末端还在平底上方
-      const apex=a+(P(a)-med)/(-m); if(apex<e) continue;
-      // 突破：e 之后第一根收盘出线
-      let brk=0, at=-1;
-      for(let i=e+1;i<n;i++){ if(CC(i)<vmin*0.999){brk=-1;at=i;break;} if(CC(i)>U(i)*1.001){brk=1;at=i;break;} }
-      // e 本身要是形态里最后一根（e+1 已经开始出线或者 e 就是最新一根）
-      if(e<n-1&&brk===0) continue;
-      if(e<n-1&&at!==e+1) continue;
-      const height=P(a)-med;
-      const un=v=>dir<0?v:-v;
-      out.push({kind:dir<0?'下降三角':'上升三角',dir,a,j,e,touch:best.tc,ign:best.ig,tol,
-        top:[a,un(P(a))],top2:[j,un(P(j))],slope:dir<0?m:-m,flat:un(med),flatMin:un(vmin),
-        brk:brk*(dir<0?1:-1)*(dir<0?1:1), brkDir:brk===0?0:(dir<0?(brk<0?-1:1):(brk<0?1:-1)), at,
-        height, target:brk===-1?un(med-height):brk===1?un(U(at)+height):null});
-    }
-    if(out.length) break;
-  }
-  if(!out.length) return {kind:'none',tol};
-  return out.sort((x,y)=>y.a-x.a)[0];
-}
+/* 三角识别由 jl_tri.js?v=2 提供，薄包装保留本页既有调用签名。 */
+function triV2(kl,W,opt){ return window.JLTri(kl,W,opt); }
 let triNm='日';
 const TRI_NMS=['日','15分','5分'];
 function triRes(){ const o={}; TRI_NMS.forEach(nm=>{ const d=TRI_D[nm]; o[nm]={kl:d.kl,r:triV2(d.kl,d.W,{minBars:d.mb})}; }); return o; }
@@ -1118,10 +1060,17 @@ document.addEventListener('click',e=>{ const r0=e.target.closest&&e.target.close
   const b=e.target.closest&&e.target.closest('[data-w5c]'); if(!b) return; const k=b.dataset.w5c;
   W5CAT[k]=W5CAT[k]?0:1; if(W5CAT[k]&&/^(尺A|尺B|下拉)$/.test(k)) W5CAT._r='今日';   /* 尺只给今天，开尺自动切今日 */ try{ localStorage.setItem(W5CK,JSON.stringify(W5CAT)); }catch(x){} w5Chart(); });
 function w5Gaps(){ const out=[], code=st.code;
+  /* 第一来源=JLGapIV 当前会话只读结果；grp=[] 也是真实状态，不回退旧台账。 */
+  try{ const sh=window.JLIVShare&&JLIVShare.read(code,TODAY);
+    if(sh&&sh.R&&Array.isArray(sh.R.grp)) return sh.R.grp.filter(g=>g&&+g.hi>+g.lo&&+g.lo>0).map(g=>{
+      const b=g.born&&g.born[0]&&g.born[0].t||g.mem&&g.mem[0]&&g.mem[0].t||'';
+      return {lo:+g.lo,hi:+g.hi,d:String(b).length>=8?String(b).slice(4,6)+'-'+String(b).slice(6,8):'IV',bull:!!g.bull,stale:!!sh.stale,src:'JLGapIV'};
+    });
+  }catch(e){}
   try{ const lim=new Date(Date.now()-30*864e5).toISOString().slice(0,10), log=JSON.parse(localStorage.getItem('jl_gaplog_v1')||'{}')||{};
     Object.keys(log).forEach(k=>{ const g=log[k]; if(g&&String(g.c).replace(/\D/g,'')===code&&(g.lv==='日'||g.lv==='开')&&!g.ft&&String(g.ct)>=lim&&g.lo>0&&(g.hi-g.lo)/g.lo>=0.01) out.push({lo:+g.lo,hi:+g.hi,d:String(g.ct).slice(5,10),src:'首页缺口'}); }); }catch(e){}
   if(out.length) return out;
-  const d=lkSettled().slice(-31);   /* 首页没记录时：日K现算，30天内跳空≥1%且后面没完全回补(回补一部分就缩小) */
+  const d=lkSettled().slice(-31);
   for(let i=1;i<d.length;i++){ let lo,hi; if(d[i][3]>d[i-1][2]){ lo=d[i-1][2]; hi=d[i][3]; } else if(d[i][2]<d[i-1][3]){ lo=d[i][2]; hi=d[i-1][3]; } else continue;
     const up=d[i][3]>d[i-1][2];
     for(let k=i+1;k<d.length&&hi>lo;k++){ if(up) hi=Math.min(hi,d[k][3]); else lo=Math.max(lo,d[k][2]); }
@@ -1150,11 +1099,14 @@ function w5Chart(){ const box=$('w5cv'); if(!box) return; d5Load();
   else dates.forEach((d,i)=>{ const x=L+i/nd*(R-L); if(i) sv+='<line x1="'+x.toFixed(1)+'" x2="'+x.toFixed(1)+'" y1="'+TOP+'" y2="'+BOT+'" stroke="rgba(255,255,255,.14)"/>';
     sv+='<text x="'+(x+(R-L)/nd/2).toFixed(1)+'" y="'+(H-4)+'" font-size="8.5" fill="#fff" text-anchor="middle">'+d.slice(4,6)+'-'+d.slice(6)+'</text>'; });
   if(pc>0&&inR(pc)){ const y=Y(pc); sv+='<line x1="'+L+'" x2="'+R+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="rgba(255,255,255,.35)" stroke-dasharray="1 3"/>'; lab.push({y,col:'#fff',txt:f(pc)+' 昨收',sm:1}); }
-  const hline=(p,col,txt,dash,x0)=>{ if(!inR(p)) return; const y=Y(p), xs=(x0!=null&&x0>L?x0:L); sv+='<line x1="'+xs.toFixed(1)+'" x2="'+R+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="'+col+'" stroke-width=".9" stroke-dasharray="'+(dash||'4 3')+'" opacity=".9"/>'; lab.push({y,col,txt:f(p)+' '+txt}); };
+  const hline=(p,col,txt,dash,x0)=>{
+    if(!inR(p)){ const up=p>=hi, y=up?TOP+9:BOT-2; sv+='<text x="'+(R-2)+'" y="'+y+'" font-size="8" fill="'+col+'" text-anchor="end">'+(up?'↑':'↓')+f(p)+' '+txt+'</text>'; return; }
+    const y=Y(p), xs=(x0!=null&&x0>L?x0:L); sv+='<line x1="'+xs.toFixed(1)+'" x2="'+R+'" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="'+col+'" stroke-width=".9" stroke-dasharray="'+(dash||'4 3')+'" opacity=".9"/>'; lab.push({y,col,txt:f(p)+' '+txt}); };
   const sideCol=p=>p>=N?'#ff4d57':'#2fe39b';
-  if(W5CAT.IV) w5Gaps().forEach(g=>{ const a=Math.max(g.lo,lo), b=Math.min(g.hi,hi); if(b<=a) return;
-    sv+='<rect x="'+L+'" width="'+(R-L)+'" y="'+Y(b).toFixed(1)+'" height="'+(Y(a)-Y(b)).toFixed(1)+'" fill="#ffd66e" fill-opacity=".13"/>';
-    hline(g.hi,'#ffd66e','IV上 '+g.d,'2 3'); hline(g.lo,'#ffd66e','IV下 '+g.d,'2 3'); });
+  if(W5CAT.IV) w5Gaps().forEach(g=>{ const a=Math.max(g.lo,lo), b=Math.min(g.hi,hi), col=g.bull===false?'#ffe600':'#00f0ff';
+    if(b<=a){ hline(g.lo>=hi?g.lo:g.hi,col,'IV '+g.d,'2 3'); return; }
+    sv+='<rect x="'+L+'" width="'+(R-L)+'" y="'+Y(b).toFixed(1)+'" height="'+(Y(a)-Y(b)).toFixed(1)+'" fill="'+col+'" fill-opacity="'+(g.stale?'.06':'.13')+'"/>';
+    hline(g.hi,col,'IV上 '+g.d,'2 3'); hline(g.lo,col,'IV下 '+g.d,'2 3'); });
   if(W5CAT.BOLL&&LK.m15.length>=21){ const m=LK.m15, pts=[[],[],[]]; let last=null;
     for(let i=19;i<m.length;i++){ const x=xOfT(m[i][0]); if(x==null) continue; let s1=0,s2=0; for(let k=i-19;k<=i;k++){ s1+=m[k][4]; s2+=m[k][4]*m[k][4]; }
       const mu=s1/20, sd=Math.sqrt(Math.max(0,s2/20-mu*mu)); [mu+2*sd,mu,mu-2*sd].forEach((v,j)=>pts[j].push(x.toFixed(1)+','+Y(Math.max(lo,Math.min(hi,v))).toFixed(1))); last=[mu+2*sd,mu,mu-2*sd]; }
@@ -1392,16 +1344,21 @@ function scoreToday(items){
   const day=((db[code]=db[code]||{})[td]=db[code][td]||{}); let ch=false;
   const bars=(LK.m5||[]).filter(b=>String(b[0]).slice(0,10)===td), N=NOW(), T0=T();
   /* 11-23o: 卖/接按「价给出那一刻」的价分(开盘前的价=今天开盘价，15分新组=确认那根收盘)；上方=卖、下方=接；同价同卡留最早那次 */
-  items.forEach(x=>{ x.role=x.p>=x.ref?'卖':'接'; const key=x.c+'|'+x.role+'|'+x.p.toFixed(2); if(day[key]&&x.s<day[key].s){ day[key].s=x.s; ch=true; } if(!day[key]){ day[key]={c:x.c,k:x.k,p:+x.p.toFixed(2),role:x.role,s:x.s}; ch=true; } });
+  items.forEach(x=>{ x.role=x.role||(x.p>=x.ref?'卖':'接'); const key=x.c+'|'+x.role+'|'+x.p.toFixed(2), old=day[key];
+    if(old&&x.s<old.s){ old.s=x.s; ch=true; }
+    if(old){ ['routeHit','routeDay','routeT0'].forEach(k=>{ if(x[k]&&old[k]!==x[k]){ old[k]=x[k]; ch=true; } }); }
+    if(!old){ day[key]={c:x.c,k:x.k,p:+x.p.toFixed(2),role:x.role,s:x.s,routeHit:x.routeHit||'',routeDay:x.routeDay||'',routeT0:x.routeT0||''}; ch=true; } });
   /* 11-25s 清掉错记的明日价(不在今天共振里的)：比如 11-25 收盘后进来的 20.24(=今天最高20.25+ATR上沿+斐波，是明天的价) */
   const okM=window.__ztMrOk; if(okM) Object.keys(day).forEach(k=>{ const r=day[k]; if(r&&r.c==='明日'&&!okM.has(Number(r.p).toFixed(2))){ delete day[k]; ch=true; } });
   if(ch) try{ localStorage.setItem(SC_K,JSON.stringify(db)); }catch(e){}
   const hm=new Date().getHours()*100+new Date().getMinutes(), fin=hm>=1500;
   const rows=Object.values(day).map(r=>{ const sell=r.role==='卖', p=r.p;
-    /* 11-23o: 只认价给出(s)之后的5分K碰价；之前碰过的不算(那时这个价还没给) */
-    const s0=r.s||'09:30', k=bars.findIndex(b=>String(b[0]).slice(11,16)>s0&&(sell?b[2]>=p-1e-9:b[3]<=p+1e-9)); let t='';
-    if(k<0) return Object.assign({},r,{hit:0});
-    let ext=N; t=String(bars[k][0]).slice(11,16); for(let i=k+1;i<bars.length;i++) ext=sell?Math.min(ext,bars[i][3]):Math.max(ext,bars[i][2]);
+    /* 只认路线出现之后；有routeHit直接采用，不再扫K线重推。 */
+    let k=-1, t=String(r.routeHit||''); if(t&&t.indexOf(':')<0) t=t.slice(0,2)+':'+t.slice(2,4);
+    if(t) k=bars.findIndex(b=>String(b[0]).slice(11,16)>=t);
+    else { const s0=r.s||'09:30'; k=bars.findIndex(b=>String(b[0]).slice(11,16)>s0&&(sell?b[2]>=p-1e-9:b[3]<=p+1e-9)); if(k>=0) t=String(bars[k][0]).slice(11,16); }
+    if(k<0&&!r.routeHit) return Object.assign({},r,{hit:0});
+    let ext=k<0?p:N; for(let i=k+1;k>=0&&i<bars.length;i++) ext=sell?Math.min(ext,bars[i][3]):Math.max(ext,bars[i][2]);
     const mv=sell?(p-ext)/p:(ext-p)/p;
     const judge=mv>=SC_TH?'准':fin?(mv>=SC_SMALL?'小回':'不准'):'观察中';
     return Object.assign({},r,{hit:1,t,mv,judge}); });
@@ -1421,7 +1378,7 @@ function scoreToday(items){
     hit.forEach(r=>{ h+='<tr><td>'+(r.s&&r.s>'09:30'?r.s+'给':'盘前')+'</td><td style="color:'+(r.role==='卖'?'#ff6b73':'#4dffb4')+'">'+r.role+' '+r.p.toFixed(2)+'</td><td>'+(r.t||'到过')+'</td><td>'+(r.role==='卖'?'回落 ':'反弹 ')+(r.mv*100).toFixed(1)+'%</td><td style="color:'+C(r.judge)+'">'+r.judge+'</td></tr>'; }); });
   el.className='slide';
   el.innerHTML='<div class="fh"><div class="l"><div class="ft">今日成绩</div><div class="fs">'+T().name+' '+td.slice(5)+' · 准 '+tot.ok+'/'+tot.n+(fin?' · 已收盘':' · 盘中')+'</div></div></div>'
-    +'<div class="cbody sc"><div class="scr">准＝到价后当天往回走 ≥2.7%（你做T接回幅度）· 1~2.7% 小回 · 不到 1% 不准 · 盘中没满 2.7% 写观察中 · 只算开盘前就定好的价，和15分本段确认之后的新组；跟着行情变的价不算</div>'
+    +'<div class="cbody sc"><div class="scr">准＝到价后当天往回走 ≥2.7%（你做T接回幅度）· 1~2.7% 小回 · 不到 1% 不准 · 盘中没满 2.7% 写观察中 · 开盘前价、15分确认组与五日路线分开计时；五日路线只算t0之后，有routeHit直接采用</div>'
     +(h?'<table class="sct">'+h+'</table>':'<div class="empty">今天价位带里的价还没有一个到过</div>')
     +'<div class="scr">今天出现过的价都记在本机(只增不删)，收盘后可在复盘里看</div></div>';
 }
@@ -1484,12 +1441,17 @@ function card5OwnJL(){
   if(!P||!P.JLCard5D||typeof P.JLCard5D.own!=='function') return [];
   let q=null; try{ q=P.JLCard5D.own(st.code); }catch(e){ return []; }
   if(!q||!Array.isArray(q.cl)) return [];
-  /* 12-04 做T浮球只要五日图屏上那条路线价：原价保留、不被0.3%并档；到过仍划线，15点后进汇总。无路线时仍退回完整簇。 */
-  const path=Array.isArray(q.path)&&q.path.length?q.path:null, src=path||q.cl;
-  return src.filter(z=>z&&+z.v>0).map((z,i)=>{
-    const side=z.side==='s'?'卖':(z.side==='b'?'接':''), when=q.done?'明日':'今日';
-    return {c:'五日重合',k:(side?when+side+' ':'')+(z.lab||'重合'+(i+1)),p:+z.v,w:Math.max(1,+z.sc||1),done:false,route:!!path,exact:!!path,src:'五日图 '+(side?when+side+' ':'')+(z.lab||'重合'+(i+1))};
-  });
+  const path=Array.isArray(q.path)&&q.path.length?q.path:null;
+  const cv=(z,i,isRoute,hist)=>{
+    const side=z.side==='s'?'卖':(z.side==='b'?'接':''), rd=z.routeDay||(q.done?'tomorrow':'today'), when=rd==='tomorrow'?'明日':'今日', hit=z.hit||'';
+    return {c:'五日重合',k:(side?when+side+' ':'')+(z.lab||(hist?'今日已出现':'重合'+(i+1))),p:+z.v,w:Math.max(1,+z.sc||1),done:!!hit,force:isRoute,route:isRoute,exact:isRoute,routeDay:isRoute?rd:'',routeRole:side,routeT0:z.t0||'',routeHit:hit,src:'五日图 '+(side?when+side+' ':'')+(z.lab||(hist?'今日已出现':'重合'+(i+1)))};
+  };
+  const hist=(Array.isArray(q.today)?q.today:[]).filter(z=>z&&+z.v>0).map((z,i)=>cv(z,i,true,true));
+  const active=(path||q.cl).filter(z=>z&&+z.v>0).map((z,i)=>cv(z,i,!!path,false));
+  /* hist 先、active 后：同键时 active 的 w/lab/src 升级，历史 t0/hit 不丢。 */
+  const M={}, order=[]; hist.concat(active).forEach(x=>{ const k=x.routeDay+'@'+x.p.toFixed(2); if(!M[k]) order.push(k); const o=M[k];
+    M[k]=o?Object.assign({},o,x,{routeT0:x.routeT0||o.routeT0||'',routeHit:x.routeHit||o.routeHit||'',done:!!(x.done||o.done)}):x; });
+  return order.map(k=>M[k]);
 }
 window.__ztConfluenceSources=function(code){ return String(code)===String(st.code)?(BAND.unique||[]).map(x=>Object.assign({},x)):[]; };
 window.__ztBandRefresh=function(){ if(!window.__ztSnap) try{ drawBand(); }catch(e){ console.warn('[做T面板] 五日共享重画',e&&e.message); } };
@@ -1518,9 +1480,10 @@ function drawBand(){
   /* 11-24mrg 口径表 Q4 用户「0.3% 可以」: 差 ≤0.3% 的价并成一个(用先进来那个价)，来源数相加 */
   const addTo=(map,x)=>{ if(!(x.p>0)) return;
     /* 五日路线价只挡“近似价被吞”；同价仍合并，避免 meta 按价格键互相盖状态。 */
-    const key=x.exact?(Object.keys(map).find(k=>Math.abs(map[k].p-x.p)<1e-9)||('W5@'+(+x.p).toFixed(2))):(Object.keys(map).find(k=>Math.abs(+k/x.p-1)<=0.003)||(+x.p).toFixed(2));
-    const m=map[key]||(map[key]={p:x.exact?+x.p:+key,cards:{},ks:{},srcs:{},t:0,done:false,force:false,route:false});
+    const key=x.exact?(Object.keys(map).find(k=>map[k].routeDay===x.routeDay&&Math.abs(map[k].p-x.p)<1e-9)||('W5@'+(x.routeDay||'today')+'@'+(+x.p).toFixed(2))):(Object.keys(map).find(k=>Math.abs(+k/x.p-1)<=0.003)||(+x.p).toFixed(2));
+    const m=map[key]||(map[key]={p:x.exact?+x.p:+key,cards:{},ks:{},srcs:{},t:0,done:false,force:false,route:false,routeDay:'',routeRole:'',routeT0:'',routeHit:''});
     m.cards[x.c]=1; m.t+=(x.w||1); if(x.done) m.done=true; if(x.force) m.force=true; if(x.route) m.route=true; if(x.t) m.tt=x.t;
+    if(x.routeDay) m.routeDay=x.routeDay; if(x.routeRole) m.routeRole=x.routeRole; if(x.routeT0) m.routeT0=x.routeT0; if(x.routeHit) m.routeHit=x.routeHit;
     (m.ks[x.c]=m.ks[x.c]||[]); if(m.ks[x.c].indexOf(x.k)<0) m.ks[x.c].push(x.k);
     if(x.src) m.srcs[x.c]=x.src; };
   LIST.concat(TRIR).concat(HAS5?[]:W5P).concat(MRP).concat(TSBP).concat(SWL).concat(W5SEQ).forEach(x=>addTo(map,x));
@@ -1533,10 +1496,10 @@ function drawBand(){
   const meta={};
   const metaOf=m=>{
     const allk0=Object.keys(m.ks).map(c=>m.ks[c].join('/')).join('/'), RB=(SESS&&T().pc>0)?T().pc:N;   /* 11-25ra 口径表 Q5: 按价分卖接(原按字，「下沿」=接 致 20.29×2 判接沉底) */
-    const role=/买回/.test(allk0)?'接':(/清仓/.test(allk0)?'卖':(m.p>=RB?'卖':'接'));
+    const role=m.routeRole||(/买回/.test(allk0)?'接':(/清仓/.test(allk0)?'卖':(m.p>=RB?'卖':'接')));
     const isStopBuy0=/买回|清仓/.test(Object.keys(m.ks).map(c=>m.ks[c].join('/')).join('/'));
     const gray=!m.done&&(role==='卖'?m.p<N:(m.p>N&&!isStopBuy0));   // 涨透/跌破=不对了→灰（买回/清仓是上方触发线不算跌破）
-    const dn=m.done||(!m.force&&Math.abs(m.p-N)>1e-9&&realTouch(m.p,role,N));   // 真数据判定：已发生＝K线真实触及过
+    const dn=m.done||(m.route?!!m.routeHit:(!m.force&&Math.abs(m.p-N)>1e-9&&realTouch(m.p,role,N)));   // 今日路线只信自身routeHit；明日路线不借今日hit
     const col=dn?'#8fa0b3':(role==='接'?'#4dffb4':'#ff5459');   // 蜡烛同款亮红亮绿
     return {col:col,gray:gray,role:role,dn:dn}; };
   /* 11-24lim 口径表 Q3: 盘中=按昨收、盘外=按现价(收盘后=明天的基准) 算涨跌停；30/68开头20%、8/4/92开头30%、名字带ST 5%、其余10%。只改显示 */
@@ -1549,7 +1512,7 @@ function drawBand(){
     const allk=Object.keys(m.ks).map(c=>m.ks[c].join('/')).join('/');
     const lab=/买回/.test(allk)?'买回':(/清仓/.test(allk)?'清仓':(role==='卖'?'卖':'接'));
     const srcText=Object.keys(m.ks).map(c=>c+'：'+(m.srcs[c]||m.ks[c].join('/'))).join('\u3000');
-    return '<span class="pb'+(hot?' hot':'')+'" style="color:'+col+'" data-role="'+(role==='接'?'b':'s')+'" data-p="'+m.p.toFixed(2)+'" title="'+lab+' '+m.p.toFixed(2)+' · '+srcText+'">'
+    return '<span class="pb'+(hot?' hot':'')+'" style="color:'+col+'" data-role="'+(role==='接'?'b':'s')+'" data-rday="'+(m.routeDay||'')+'" data-p="'+m.p.toFixed(2)+'" title="'+lab+' '+m.p.toFixed(2)+' · '+srcText+'">'
       +(lab==='卖'||lab==='接'?'':'<span class="rl2">'+lab+'</span>')
       +'<b'+((gray||dn)?' style="text-decoration:line-through"':'')+'>'+m.p.toFixed(2)+'</b>'
       +'<span class="xn2">×'+m.t+'</span>'+(overL(m)?'<span class="xn2">'+overL(m)+'</span>':'')+'</span>';
@@ -1569,9 +1532,9 @@ function drawBand(){
   if(sells.length<2) sells=sells.concat(one.filter(m=>m.p>N&&meta[m.p].role==='卖').sort((a,b)=>ov(a)-ov(b)||a.p-b.p).slice(0,2-sells.length));
   if(buys.length<2) buys=buys.concat(one.filter(m=>m.p<N&&meta[m.p].role==='接').sort((a,b)=>ov(a)-ov(b)||b.p-a.p).slice(0,2-buys.length));
   sells.sort((a,b)=>ov(a)-ov(b)); buys.sort((a,b)=>ov(a)-ov(b));
-  BAND.res=show.filter(m=>!meta[m.p].dn&&!isTrig(m)).map(m=>({p:m.p,t:m.t,role:meta[m.p].role})); BAND.done=all0.filter(m=>meta[m.p]&&meta[m.p].dn).map(m=>({p:m.p}));
+  BAND.res=show.filter(m=>!meta[m.p].dn&&!isTrig(m)).map(m=>({p:m.p,t:m.t,role:meta[m.p].role,routeDay:m.routeDay,routeRole:m.routeRole,routeT0:m.routeT0,routeHit:m.routeHit})); BAND.done=all0.filter(m=>meta[m.p]&&meta[m.p].dn).map(m=>({p:m.p}));
   if(SESS){ const L=Object.values(mapL).map(m=>Object.assign(m,{mt:metaOf(m)}));   /* 五日图「共振/复盘」线也用实时 */
-    BAND.res=L.filter(m=>(m.t>=2||m.force)&&!m.mt.dn&&!isTrig(m)).map(m=>({p:m.p,t:m.t,role:m.mt.role})); BAND.done=L.filter(m=>m.mt.dn).map(m=>({p:m.p})); }
+    BAND.res=L.filter(m=>(m.t>=2||m.force)&&!m.mt.dn&&!isTrig(m)).map(m=>({p:m.p,t:m.t,role:m.mt.role,routeDay:m.routeDay,routeRole:m.routeRole,routeT0:m.routeT0,routeHit:m.routeHit})); BAND.done=L.filter(m=>m.mt.dn).map(m=>({p:m.p})); }
   /* 11-23 用户「波段收盘站上21.51买回这个就不用显示了，站到了或将要站上去那天出现」: 离现价≤1.5% 或今天高/低已碰到才出 */
   const TT0=T(), nearTrig=m=>{ const bk=/买回/.test(Object.keys(m.ks).map(c=>m.ks[c].join('/')).join('/')); return Math.abs(m.p/N-1)<=0.015||(bk?(TT0.dh>0&&TT0.dh>=m.p):(TT0.dl>0&&TT0.dl<=m.p)); };
   const trig=show.filter(m=>isTrig(m)&&!meta[m.p].dn&&nearTrig(m)).map(m=>{ const k=Object.keys(m.ks).map(c=>m.ks[c].join('/')).join('/'); const bk=/买回/.test(k);
@@ -1592,7 +1555,9 @@ function drawBand(){
     if(SN.key&&o0>0){
       const MRT=mrTodayLv(); window.__ztMrOk=MRT?new Set(MRT.map(x=>x.p.toFixed(2))):null;   /* 11-25s 明日组=今天白天卡上的共振，不用收盘后换出来的明天价 */
       const fin0=new Date().getHours()*100+new Date().getMinutes()>=1500;
-      SN.list.concat(SN.tri).concat(W5S).concat(MRT||[]).concat(fin0?[]:TSBP).concat(SN.sw).forEach(x=>{ if(!(x.p>0)||isT(x.k)) return; it.push({c:x.c,k:String(x.k),p:+x.p,s:'09:30',ref:o0}); });
+      SN.list.concat(SN.tri).concat(W5S).concat(MRT||[]).concat(fin0?[]:TSBP).concat(SN.sw).forEach(x=>{ if(!(x.p>0)||isT(x.k)||x.routeDay==='tomorrow') return;
+        const t0=String(x.routeT0||''), s0=t0?(t0.indexOf(':')>=0?t0:t0.slice(0,2)+':'+t0.slice(2,4)):'09:30';
+        it.push({c:x.c,k:String(x.k),p:+x.p,s:s0,ref:o0,role:x.routeRole||'',routeHit:x.routeHit||'',routeDay:x.routeDay||'',routeT0:x.routeT0||''}); });
       m15Groups().forEach(g=>g.rows.forEach(r=>it.push({c:'15分',k:r[0],p:Math.round(r[1]*100)/100,s:g.s,ref:g.ref}))); }
     scoreToday(it); }catch(e){ console.warn('[做T面板] 今日成绩',e&&e.message); }
   if(SESS){ [['20天大腿','f1'],['三角','f3']].forEach(([c,id])=>{ const a=BAND.list.concat(BAND.triRows||[]).filter(x=>x.c===c).map(x=>(+x.p).toFixed(2)).sort().join(), b=SS.list.concat(SS.tri).filter(x=>x.c===c).map(x=>(+x.p).toFixed(2)).sort().join();
