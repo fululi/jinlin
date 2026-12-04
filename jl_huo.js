@@ -130,7 +130,7 @@
     secs(host).forEach(function (el) {
       var G = el.__ax, g = layer(el.querySelector('svg'), 'hxh'), T = host.__touch, y, v;
       if (i == null || i < G.i0 || i >= G.i0 + G.N) { g.innerHTML = ''; return; }
-      if (T && T.el === el) { y = T.y; v = vOfY(G, y); } else { v = G.pv(i); if (!isFinite(v)) { g.innerHTML = ''; return; } y = G.Y(v); }
+      if (T && T.el === el) { y = T.y; v = vOfY(G, y); } else { v = G.pv(i); if (!Number.isFinite(v)) { g.innerHTML = ''; return; } y = G.Y(v); }
       g.innerHTML = tagSVG(y, fmtV(v), 'rgba(255,255,255,.6)', '2 2');
     });
     clearTimeout(host.__hxT); if (i != null) host.__hxT = setTimeout(function () { host.__touch = null; paintHx(host, null); }, 8000);
@@ -143,17 +143,22 @@
   function crossDir(a, b, v) { return a < v && b >= v ? 'u' : a > v && b <= v ? 'd' : ''; }
   function checkHL(host, el, G, L) {
     /* 12-04 三个副图手画线越线提醒：首次只记基准，不补报历史；每根K最多按方向报一次。 */
-    var ii = G.i0 + G.N - 1, cur = +(G.pv && G.pv(ii)); if (!isFinite(cur)) return;
-    var id = hlId(host, el), ind = id.split('|')[0], lv = host.__lv, CB = host.__CB || [], tm = String(CB[ii] && CB[ii].t || '');
+    var CB = host.__CB || [], ii = CB.length - 1;
+    if (ii < 0 || !CB[ii].t || !G.pv) return;
+    var cur = G.pv(ii), tm = String(CB[ii].t), session = host.__args && host.__args.sess;
+    if (!Number.isFinite(cur) || (session && tm.replace(/\D/g, '').slice(0, 8) !== session)) return;
+    var id = hlId(host, el), ind = id.split('|')[0], lv = host.__lv;
     var prev = host.__hlPrev || (host.__hlPrev = {});
-    L.forEach(function (h, hi) {
+    L.forEach(function (h) {
       if (h.id !== id || h.lv !== lv || !isFinite(+h.v)) return;
-      var key = [codeOf(), h.hid || id, lv, h.hid ? '' : hi].join('|'), old = prev[key];
-      prev[key] = { v: cur, t: tm };
-      if (!old || !isFinite(+old.v)) return;
-      var dir = crossDir(+old.v, cur, +h.v); if (!dir) return;
-      var sid = ['huohl', codeOf(), h.hid || id + '|' + hi, lv, dir, tm].join('|');
-      try { if (W.jlSigOnceJL && !W.jlSigOnceJL(sid, 36 * 3600e3)) return; } catch (eO) { }
+      var lineId = h.hid || id + '|' + h.v, key = [codeOf(), lineId, lv].join('|'), old = prev[key];
+      if (old && tm < old.t) return;
+      prev[key] = { v: cur, t: tm, session: session };
+      if (!old || old.session !== session) return;
+      // 波段位置按右侧价签显示的精度判线，包括以前保存的画线。
+      var threshold = ind === '波段位置' ? +fmtV(+h.v) : +h.v;
+      var dir = crossDir(old.v, cur, threshold); if (!dir) return;
+      var sid = ['huohl', codeOf(), lineId, lv, dir, tm].join('|');
       var txt = lv + ' · ' + ind + (dir === 'u' ? ' 上穿' : ' 跌破') + '画线 ' + fmtV(+h.v) + ' · 当前 ' + fmtV(cur);
       try { if (W.jlSigPush) W.jlSigPush(ind + '画线', txt, sid); } catch (eS) { }
     });
@@ -162,7 +167,7 @@
     var A = hlAll(), L = A[codeOf()] || [];
     secs(host).forEach(function (el) {
       var G = el.__ax, id = hlId(host, el), g = layer(el.querySelector('svg'), 'hhl'), o = [];
-      L.forEach(function (h) { if (h.id !== id || h.lv !== host.__lv) return; var y = G.Y(h.v); if (y < G.T - 1 || y > G.Bt + 1) return; o.push(tagSVG(y, fmtV(h.v), '#7ab8ff', '7 3')); });
+      L.forEach(function (h) { if (h.id !== id || h.lv !== host.__lv) return; var y = G.Y(host.__ind === '波段位置' ? +fmtV(+h.v) : h.v); if (y < G.T - 1 || y > G.Bt + 1) return; o.push(tagSVG(y, fmtV(h.v), '#7ab8ff', '7 3')); });
       g.innerHTML = o.join('');
       checkHL(host, el, G, L);
     });
@@ -402,8 +407,13 @@
       dk.onerror = function () { host.__dkSt = { node: null, ready: false }; };
       document.head.appendChild(dk);
       host.__bwSt = { node: null, s1: null, ready: false, code: '', which: '波段位置', bars: null, lv: null };   /* v6.8 */
-      var bw = document.createElement('script'); bw.src = 'jl_bw.js?v=2';
-      bw.onload = function () { try { if (!W.JLBw) return; var nb = W.JLBw.embedNode({ code: codeOf() }); host.__bwSt.node = nb.node; host.__bwSt.s1 = nb.s1; host.__bwSt.ready = true; host.__bwSt.code = nb.code; } catch (eb) { } };
+      var bw = document.createElement('script'); bw.src = 'jl_bw.js?v=3';
+      bw.onload = function () {
+        if (!W.JLBw) return;
+        Object.assign(host.__bwSt, W.JLBw.embedNode({ code: codeOf() }), { ready: true });
+        host.__bwSt.afterDraw = function () { if (host.__ax && host.__ind === '波段位置') paintHL(host); };
+        host.__key = ''; soon(host);
+      };
       bw.onerror = function () { host.__bwSt = { node: null, ready: false }; };
       document.head.appendChild(bw);
     }
@@ -443,7 +453,12 @@
       CB = mb.bars;
     }
     var key = (AX ? AX.i0 + ',' + AX.N + ',' + AX.x(AX.i0).toFixed(1) + ',' + AX.x(AX.i0 + AX.N - 1).toFixed(1) + ',' + AX.H + '|' : 'H' + hOf() + '|') + (host.__ind || indOf()) + '|' + lv + '|' + (CB && CB.length ? CB.length + '@' + CB[CB.length - 1].t + '@' + CB[CB.length - 1].c : '0') + '|' + sess + '|' + (B && B.length ? B.length + '@' + B[B.length - 1].c : '');
-    if (host.__key === key) return; host.__key = key;
+    key += '|' + codeOf() + '|' + (CB && CB.length ? CB[CB.length - 1].h + '|' + CB[CB.length - 1].l : '');
+    if (host.__key === key) {
+      if (host.__ind === '波段位置' && lv !== '日' && host.__bwSt.ready && host.__bwSt.bars && W.JLBw.refresh) W.JLBw.refresh(host.__bwSt);
+      return;
+    }
+    host.__key = key;
     if (!CB || CB.length < 40) { host.__g = null; host.innerHTML = '<div class="hh"><span class="ht">' + ((host.__ind || indOf()) === '乖离' ? '日线乖离' : (host.__ind || indOf()) + ' · ' + lv) + '</span>' + '<span class="hcs">' + indChips(host.__ind || indOf()) + CHP + '</span>' + '<span class="hs">日K还没到（一直这样=日K拉不到）</span></div><div class="sxbox"></div>'; var sxbK = host.querySelector('.sxbox'); ['sxSt', 'zdSt', 'hySt', 'dkSt', 'bwSt'].forEach(function (kn) { if (host['__' + kn] && host['__' + kn].node) sxbK.appendChild(host['__' + kn].node); }); return; }
     host.__CB = CB;   /* v6.2: 供 zpSubXH 十字线匹配 */
     var zb = CB[CB.length - 1], rk = CB.length + '|' + CB[0].t + '|' + zb.t + '|' + zb.c + '|' + zb.h + '|' + zb.l, R = host.__rk === rk && host.__R ? host.__R : (host.__R = calc(CB)); host.__rk = rk;   /* 11-24: 同一批K不重算 */

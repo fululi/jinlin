@@ -835,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=2"></script><script src="jl_ivshare.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=7"></script><script src="jl_atr_band.js?v=1"></script>   /* 12-04 Z2: 日级S/B共享算法, 缺口白标同源 */
+<script src="jl_tri.js?v=2"></script><script src="jl_ivshare.js?v=1"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=8"></script><script src="jl_atr_band.js?v=1"></script>   /* 12-04 Z2: 日级S/B共享算法, 缺口白标同源 */
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -2811,11 +2811,24 @@ setInterval(function () { try {
   var ph = phaseNow(); JLLedger.evalDay(STK.code, LIVE.sessDate, LIVE.pts, ph === 'end' || ph === 'closed');
   var F = window.__FFCUMJL; if (F && F.code === STK.code && F.rows && F.rows.length && (ph === 'pm' || ph === 'end' || ph === 'closed')) JLLedger.saveFF(STK.code, LIVE.sessDate, F.rows);
 } catch (e) { } }, 60000);
+function zpLinePopupJL(txt) {
+  var stack = document.getElementById('zpLinePopups');
+  if (!stack) {
+    stack = document.createElement('div'); stack.id = 'zpLinePopups';
+    stack.setAttribute('role', 'status');
+    document.body.appendChild(stack);
+  }
+  var notice = document.createElement('div'); notice.textContent = txt; stack.appendChild(notice);
+  setTimeout(function () { notice.remove(); if (!stack.childElementCount) stack.remove(); }, 5500);
+}
 function jlSigPush(lbl, txt, id) {
   try {
     if (/(^|[^\d])1分/.test(String(lbl))) return;   /* 11-23i 用户「把一分的提醒停掉吧」: 标签里带 1分 的一律不弹不记(原 /^控盘 1分/ 在改名「价格控盘 1分」后失效) */   /* 11-20 用户「一分关掉的关掉吧」: 控盘 1分 两天47条、不分买卖(台账全「没分」)→ 不弹、不进台账; 5/15分/日线控盘照旧 */
     if (!RPL) { if (!LIVE.ts || !liveToday()) return; var p = phaseNow(); if (p !== 'am' && p !== 'pm') return; }   /* 回放中放行(演练), 文字自动带【回放】前缀 */
+    var handLine = String(id).indexOf('huohl|') === 0;
+    if (handLine && !jlSigOnceJL((RPL ? 'rp|' : '') + id, 36 * 3600e3)) return;
     (window.__jlSigKeys = window.__jlSigKeys || []).push({ id: id, lbl: lbl, txt: txt, sub: lbl + '信号' });
+    if (handLine) zpLinePopupJL((RPL ? '【回放】' : '') + (STK.name || STK.code) + ' · ' + txt);
     try { if (window.JLAlertCore) JLAlertCore.adapter(id, lbl, txt); } catch (eAc) { }   /* 提醒中枢0B */
     /* 11-20 13:31 用户定案: 「盘中出现的共振价不用非要盘后出」— 共振类提醒(同在高位/低位合成·共振紫·共振字样)触发那一刻, 把现价+时间记进今日共振卡新段「盘中共振」, 实时出现;
        静态档位(开盘前算好的 S/B 阶梯)一数不动, 这条只加显示、不进任何算法, 两套逻辑互不干扰 */
@@ -8948,10 +8961,13 @@ setRange = function (lo, hi) {
     var nn = Math.max(12, Math.min(A.length, F.n * f)); setView(nn, F.end);   /* 11-05 用户: 缩放右端锚定(同K线表/捏合), 不再以鼠标位置为中心左右漂 */
   }
   var zpWhT = 0;
-  window.addEventListener('wheel', function (e) {   /* 11-06 用户: 上下滚动=滚页面(原来上下滚就缩放, 蜡烛往两边跑); 触控板捏合/按住Ctrl滚=缩放; 横向扫=左右平移 */
-    var s = zsvg(e.target); if (!s) return;
+  window.addEventListener('wheel', function (e) {   /* 绘图区拦住纵向滚轮，左侧滑动带翻页；Ctrl 滚轮缩放，横向扫平移 */
     var hz = Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2;
-    if (!e.ctrlKey && !hz) return;
+    if (!e.ctrlKey && !hz) {
+      if (e.target.closest && e.target.closest('#ch,#zpVol,#zpPane,#zpRso,#wkSvg,#zpHuoJL .hb svg,#zpHuoJL .sxbox svg')) e.preventDefault();
+      return;
+    }
+    var s = zsvg(e.target); if (!s) return;
     e.preventDefault(); e.stopPropagation(); window.zpPanning = true; clearTimeout(zpWhT); zpWhT = setTimeout(function () { window.zpPanning = false; redraw(); }, 200);
     if (hz) { var A = all(per); if (!A.length) return; var F = frame(A), u = unit(s); setView(F.n, F.end + e.deltaX * u.k / F.slot * (e.deltaMode ? 16 : 1)); return; }
     zoomAt(s, e.clientX, Math.exp(Math.max(-0.4, Math.min(0.4, e.deltaY * (e.deltaMode ? 0.06 : 0.012)))));
@@ -9744,7 +9760,9 @@ window.addEventListener('click', function (e) {
 
 <style>
 /* 11-05: 图区锁住触摸(拖动/十字线/缩放不再带着页面跑), 页面上下滑只在这条"滑动带"上做; 11-08 jl-zpyax: 滑动带从右边挪到左边, 右边让给价格轴拖动缩放 */
-#ch,#zpVol,#zpPane,#zpRso,#wkSvg{touch-action:none!important}
+#ch,#zpVol,#zpPane,#zpRso,#wkSvg,#zpHuoJL .hb svg,#zpHuoJL .sxbox svg{touch-action:none!important}
+#zpLinePopups{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99999;width:max-content;max-width:92%;pointer-events:none;display:grid;gap:4px}
+#zpLinePopups>div{background:#ffd66e;color:#1a1a1a;border-radius:8px;padding:8px 12px;box-shadow:0 4px 18px #0006;font:600 13px/1.45 system-ui}
 /* 11-18 用户「线再细点, 鼠标放上去才显示」: 现价虚线+右轴价签平时隐藏, 鼠标移到主图上才显示(红涨绿跌色不变) */
 #ch:not(:hover) #zpNowLn,#ch:not(:hover) #zpNowTg,#ch:not(:hover) #cnow{visibility:hidden}
 #zpScr{position:absolute;z-index:5;left:0;width:10px;display:none;align-items:center;justify-content:center;touch-action:pan-y;-webkit-user-select:none;user-select:none;background:transparent}   /* 11-15 用户: 滑带去掉色底收窄到10px, 不压左边0/-4%刻度 */
@@ -9759,7 +9777,7 @@ window.addEventListener('click', function (e) {
       var cb = document.querySelector('.chartbox'); if (!cb) return;
       if (!strip || !strip.isConnected) { strip = document.createElement('div'); strip.id = 'zpScr'; strip.setAttribute('aria-label', '上下滑动页面'); strip.innerHTML = '<b></b>'; cb.appendChild(strip); }
       var cr = cb.getBoundingClientRect(), t = 1e9, b = -1e9;
-      ['zpRsoW', 'ch', 'zpSub', 'wkBox'].forEach(function (id) { var e = document.getElementById(id); if (!vis(e)) return; var r = e.getBoundingClientRect(); if (r.top < t) t = r.top; if (r.bottom > b) b = r.bottom; });
+      ['zpRsoW', 'ch', 'zpHuoJL', 'zpSub', 'wkBox'].forEach(function (id) { var e = document.getElementById(id); if (!vis(e)) return; var r = e.getBoundingClientRect(); if (r.top < t) t = r.top; if (r.bottom > b) b = r.bottom; });
       if (!(b > t)) { strip.style.display = 'none'; return; }
       strip.style.display = 'flex'; strip.style.top = Math.round(t - cr.top) + 'px'; strip.style.height = Math.round(b - t) + 'px';
     } catch (e) { }
