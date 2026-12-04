@@ -602,7 +602,7 @@
       var last = out[out.length - 1];
       if (last && last.dir === e.dir && e.mn - last.mn <= cf.idxCool) {
         last.mn = e.mn;
-        if (e.m5 != null && (last.m5 == null || Math.abs(e.m5) > Math.abs(last.m5))) { last.m5 = e.m5; last.m1 = e.m1; }
+        if (e.m5 != null && (last.m5 == null || Math.abs(e.m5) > Math.abs(last.m5))) { last.m5 = e.m5; if (e.m1 != null) last.m1 = e.m1; }   /* v28: m5有效m1空时保留已有m1, 不抹成— */
         else if (e.m5 == null && last.m5 == null && Math.abs(e.m1) > Math.abs(last.m1)) last.m1 = e.m1;
       } else out.push(e);
     });
