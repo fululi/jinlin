@@ -653,7 +653,8 @@ function card5DdxAmounts(raw) {
       try { const all = JSON.parse(localStorage.getItem("jinlin_tier_memo_v1") || "{}"), m = all[code], dk = m ? String(m.dk || all.d || "").replace(/\D/g, "") : "";
         if (m && m.r && !(dk && dk < L.date)) { atr = +m.r.atr || 0; (m.r.sells || []).forEach((v, i) => add(+v, "S" + (i + 1), "梯")); (m.r.buys || []).forEach((v, i) => add(+v, "B" + (i + 1), "梯")); } } catch (e) { }
       if (atr > 0) { const c0 = done ? P : L.prec; [[1, "日S2"], [0.5, "日S1"], [-0.5, "日B1"], [-1, "日B2"]].forEach((z) => add(c0 + z[0] * atr, z[1], "日")); }   /* 口径表 D1: 中心±0.5/1×ATR14 */
-      try { const J5 = window.JLReso, R = J5 && ((done && J5.next && J5.next(code)) || J5.compute(code)); ((R && R.allLevels) || []).forEach((z) => add(+z.p, "共振" + (z.n >= 2 ? "×" + z.n : ""), "振", z.n || 1)); } catch (e) { }
+      let reso = [];   /* 12-04 用户「标出远档」: 明日共振里超出顺序窗口(0.75×ATR)的档, 单独标在顺序下面, 不进顺序链 */
+      try { const J5 = window.JLReso, R = J5 && ((done && J5.next && J5.next(code)) || J5.compute(code)); reso = ((R && R.allLevels) || []).filter((z) => z.n >= 2 && z.p > 0).map((z) => ({ v: +z.p, n: z.n })); ((R && R.allLevels) || []).forEach((z) => add(+z.p, "共振" + (z.n >= 2 ? "×" + z.n : ""), "振", z.n || 1)); } catch (e) { }
       const r = L._auto; if (r) { AR.forEach((q) => add(r.A.at(q), "斐波" + q, "A")); if (r.B) AB.forEach((q) => add(r.B.at(q), "小" + q, "B")); if (r.D) AD.forEach((q) => add(r.D.at(q), "↓" + q, "D")); }
       const bc = BC[S.code] || {}; [["m15", "15分"], ["m30", "30分"]].forEach((z) => { const b = bc[z[0]]; if (b) { add(b.up, z[1] + "上沿", z[0]); add(b.dn, z[1] + "下沿", z[0]); } });
       /* 12-04 做T/五日图漏源修：只收做T面板独有的本段/大腿/日线/三角/波段；
@@ -668,7 +669,7 @@ function card5DdxAmounts(raw) {
       lv.sort((a, b) => a.v - b.v);
       const Z = []; lv.forEach((l) => { const z = Z[Z.length - 1]; if (z && l.v <= z.last * 1.002 && l.v <= z.v0 * 1.005) { z.m.push(l); z.last = l.v; } else Z.push({ v0: l.v, last: l.v, m: [l] }); });
       const cl = Z.map((z) => { const ws = {}; z.m.forEach((m) => { ws[m.src] = Math.max(ws[m.src] || 0, m.w); }); return { v: z.m.reduce((a, b) => a + b.v, 0) / z.m.length, sc: Object.keys(ws).reduce((a, k) => a + ws[k], 0), lab: z.m.map((m) => m.t).join("·") }; });
-      return { P, done, atr: atr || P * 0.05, cl };
+      return { P, done, atr: atr || P * 0.05, cl, reso };
     }
     function seqPath(Q, mode) {
       const W = 0.75 * Q.atr, out = []; let ref = Q.P, side = mode, hiS = -Infinity, loB = Infinity;
@@ -710,6 +711,8 @@ function card5DdxAmounts(raw) {
         h += '<div class="sqt"><button type="button" data-sq="s"' + (seqMode === "s" ? ' class="on"' : "") + '>先卖</button><button type="button" data-sq="b"' + (seqMode === "b" ? ' class="on"' : "") + ">先接</button></div>";
         if (!path.length) h += '<div class="sqn">附近没有 ≥2 重合的价</div>';
         path.forEach((p, i) => { h += '<div class="sqr"><span class="n">' + NO[i] + '</span><span class="a ' + p.side + '">' + (p.side === "s" ? "卖" : "接") + '</span><span class="v">' + f2(p.v) + (hitOf(p) ? ' <b class="ok">✓' + hmT(hitOf(p)) + "</b>" : "") + "<em>×" + p.sc + "</em><small>" + p.lab + '</small></span><span class="p ' + (p.pc >= 0 ? "up" : "dn") + '">' + (i ? "离" + NO[i - 1] + (path[i - 1].side === "s" ? "卖价 " : "接价 ") : "离现价 ") + sg(p.pc) + "</span></div>"; });
+        const far = (Q && Q.done ? (Q.reso || []) : []).filter((z) => Q && Q.atr > 0 && !path.some((p) => Math.abs(p.v - z.v) < 0.005) && Math.abs(z.v - Q.P) > 0.75 * Q.atr);
+        if (far.length) h += '<div class="sqo"><b>远档</b> ' + far.slice(0, 6).map((z) => '<span class="' + (z.v > Q.P ? 's' : 'b') + '">' + (z.v > Q.P ? '卖' : '接') + f2(z.v) + '<em>×' + z.n + '</em></span><i>' + ((z.v / Q.P - 1) * 100 >= 0 ? '+' : '') + ((z.v / Q.P - 1) * 100).toFixed(1) + '%</i>').join(' · ') + ' <small>明日共振 · 超出顺序窗口，只标不排序</small></div>';
         const OLD = LOG.filter((x) => !path.some((p) => x.s === p.side && Math.abs(x.v - p.v) < 0.005));
         if (OLD.length) h += '<div class="sqo"><b>今天出现过</b> ' + OLD.slice(-8).map((x) => '<span class="' + x.s + '">' + (x.s === "s" ? "卖" : "接") + f2(x.v) + "</span>" + (x.hit ? '<b class="ok">✓' + hmT(x.hit) + "</b>" : '<i>没到</i>')).join(" · ") + "</div>";
         h += '<details class="sqn"><summary>口径与到价记录</summary>✓ = 今天分时收盘价到过这个价(卖≥/接≤)的时刻; ×几 = 几种算法落在同一价(0.2%内), 不是概率, 没回测; 斐波按当天高低画, 出新高/新低会变</details>';

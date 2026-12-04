@@ -587,6 +587,35 @@ function m15LegCalc(kl, atrD){
   }
   return null;
 }
+/* 12-04 用户「本票历史上0.786后到0.618/0.382、之后还回不回1.618」: 用本票近30天15分K复盘大腿回撤,
+   口径与 m15LegCalc 一致(同ATR14、同40根窗口); 只统计, 不是买卖建议. 样本<8 只报数字不报比例 */
+function legStatJL(m15, dk){
+  try{
+    if(!m15||m15.length<60) return null;
+    const bars=m15.map(b=>({t:String(b[0]),o:+b[1],h:+b[2],l:+b[3],c:+b[4]})).filter(b=>b.h>0&&b.l>0);
+    const days=[...new Set(bars.map(b=>b.t.slice(0,8)))].sort(), atrD=(function(){
+      if(!dk||dk.length<2) return 0; const tr=[];
+      for(let i=1;i<dk.length;i++){ const h=+dk[i][2],l=+dk[i][3],pc=+dk[i-1][4]; if(h>0&&l>0&&pc>0) tr.push(Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc))); }
+      const a=tr.slice(-14); return a.length?a.reduce((x,y)=>x+y,0)/a.length:0; })();
+    let n=0,c618=0,c50=0,c382=0,rAll=0,rOk=0;
+    for(let di=0; di<days.length-1; di++){
+      const d8=days[di], kl=bars.filter(b=>b.t.slice(0,8)<=d8).slice(-320);
+      if(kl.length<20) continue;
+      const lg=m15LegCalc(kl, atrD); if(!lg) continue;
+      const fwd=bars.filter(b=>b.t.slice(0,8)>d8).slice(0,40); if(!fwd.length) continue;
+      const up=lg.dir>0, rng=lg.b-lg.a; if(!(rng>0)) continue;
+      const at=r=>up?fwd.some(b=>b.l<=lg.b-rng*r+1e-9):fwd.some(b=>b.h>=lg.a+rng*r-1e-9);
+      const i786=fwd.findIndex(b=>up?b.l<=lg.b-rng*.786+1e-9:b.h>=lg.a+rng*.786-1e-9);
+      if(i786<0) continue;
+      n++; if(at(.618))c618++; if(at(.5))c50++;
+      if(at(.382)){ c382++; rAll++;
+        const ext=up?lg.b+rng*.618:lg.a-rng*.618, rest=fwd.slice(i786+1);
+        if(rest.some(b=>up?b.h>=ext-1e-9:b.l<=ext+1e-9)) rOk++; }
+    }
+    const pc=v=>Math.round(v/Math.max(n,1)*100)+'%';
+    return {n:n,p618:pc(c618),p50:pc(c50),p382:pc(c382),rAll:rAll,rOk:rOk};
+  }catch(e){ return null; }
+}
 function zigzagSegStart(rows, th){
   const n=rows.length; if(n<3) return n?String(rows[0][0]):'';
   const H=i=>+rows[i][3], L=i=>+rows[i][4];
@@ -702,9 +731,12 @@ function drawFib(){
       c:{'0.786':'#ff5459','0.618':'#ffb347','0.5':'#d7a8ff','0.382':'#6fb6ff'}[x[0]],gold:x[0]==='0.618'||x[0]==='0.5'?1:0,
       done:up?ex.lo<=x[1]+1e-9:ex.hi>=x[1]-1e-9}))
       .concat([{k:'起点',p:lg.a,c:up?G:R,anchor:1},{k:'终点',p:lg.b,c:up?R:G,anchor:1}]);
+    const st=legStatJL(m15, LK.d);
+    const statTxt=!st?'':(st.n<8?' · 本票历史样本不足(n='+st.n+')':
+      ' · 本票近30日 n='+st.n+'：触0.786后 0.618 '+st.p618+' · 0.5 '+st.p50+' · 0.382 '+st.p382+' · 到0.382后回1.618 '+st.rOk+'/'+st.rAll);
     fibCard('f1',{title:'15分 · 20天大腿',short:'20天大腿',tag:'波段',sub:f(lg.a)+' → '+f(lg.b)+' · 看'+(up?'回撤':'反弹回撤'),date:lkHM(lg.aT)+' → '+lkHM(lg.bT),base:N,
       path:[[lg.a,lkMD(lg.aT)],[lg.b,lkMD(lg.bT)],[N,'']],rows:rows,
-      rule:'最高/最低点之后没破起点＝腿还活着 · '+(up?'回撤':'反弹')+'先看 <b>0.5–0.618</b>（金底）'});
+      rule:'最高/最低点之后没破起点＝腿还活着 · '+(up?'回撤':'反弹')+'先看 <b>0.5–0.618</b>（金底）'+statTxt+'（只统计，不是建议）'});
   }
   /* ③ 日线·最近一段 = hq parseIfzq：zigzagSegStart(已确认日K, 12%) 起点之后的最高/最低（带日期），今天日K收盘后才进 */
   if(sdK.length<20){ $('f2').className='slide'; $('f2').innerHTML='<div class="empty">日K不够 20 根 · 不算日线段</div>'; }
@@ -1165,7 +1197,16 @@ const MR_DATA={date:'11-20',base:19.20,atr5:1.37,levels:[
 const MR_NM={atr:'ATR',prevHL:'昨高低',hl5:'五日高低',gap:'缺口',fib:'斐波'};
 function mrLive(){ let P=null; try{ P=window.parent&&window.parent!==window?window.parent:null; }catch(e){}
   if(!P||!P.JLReso) return {err:'单独打开时没有共振引擎 · 从金粼里点做T球打开才有'};
-  let e=null, kind='明日'; try{ e=P.JLReso.next?P.JLReso.next(st.code):null; if(!e){ kind='今日'; e=P.JLReso.ensure(st.code); } }catch(x){ return {err:'共振引擎出错：'+(x&&x.message)}; }
+  let e=null, kind='明日'; try{ e=P.JLReso.next?P.JLReso.next(st.code):null;
+    if(!e){ /* 12-04 用户「收盘后就该给明天的共振」: next()空时不再静默退回今日(会丢掉只有今天高低才有的档, 比如600547的24.92).
+               收盘后先按今天日K自己算明日; 日K还没刷出今天那根 → 明说待收盘数据, 不拿昨天的冒充明日 */
+      const hm=new Date().getHours()*100+new Date().getMinutes(), wd=new Date().getDay(), td=new Date().toLocaleDateString('sv-SE');
+      const afterClose = wd===0||wd===6 ? true : hm>=1500;
+      if(afterClose && P.JLReso.compute){ let c2=null; try{ c2=P.JLReso.compute(st.code, td); }catch(e2){}
+        if(c2 && String(c2.pd||'').replace(/\D/g,'')===td.replace(/\D/g,'')){ e=c2; kind='明日'; } }
+      if(!e && afterClose) return {err:'待收盘数据 · 日K还没刷出今天那根，稍后重开面板'};
+      if(!e){ kind='今日'; e=P.JLReso.ensure(st.code); }
+    } }catch(x){ return {err:'共振引擎出错：'+(x&&x.message)}; }
   if(!e||!e.levels) return {err:T().name+' 不在首页持仓/自选里，算不了共振'};
   const base=+e.pc, lv=e.levels.filter(q=>q.n>=2), S=lv.filter(q=>q.p>base).sort((a,b)=>a.p-b.p), B=lv.filter(q=>q.p<=base).sort((a,b)=>b.p-a.p);
   const mk=(q,no)=>({no:no,n:q.n,p:+q.p,src:(q.srcs||[]).map(k=>MR_NM[k]||k).join('·'),hit:!!q.hit});
@@ -1177,30 +1218,48 @@ function mrTodayLv(){ let P=null; try{ P=window.parent&&window.parent!==window?w
   const base=+e.pc; return e.levels.filter(q=>q.n>=2).map(q=>({c:'明日',k:(q.p>base?'S':'B'),p:+q.p,w:q.n})); }
 function drawNext(){
   const el=$('f5'), d=mrLive(), cur=T().p;   /* 11-23: 每次来价都重画(原来只画一次, 现价不动) */
-  if(d.err){ el.className='slide'; el.innerHTML='<div class="empty">明日共振：'+d.err+'</div>'; const had=(BAND.mr||[]).length; BAND.mr=[]; BAND.mrSig=''; if(had&&!window.__ztSnap) drawBand(); return; }
+  if(d.err){ el.className='slide'; el.innerHTML='<div class="empty">明日共振：'+d.err+'</div>'; const had=(BAND.mr||[]).length; BAND.mr=[]; BAND.mrSig=''; BAND.mrBase=0; BAND.mrAtr=0; if(had&&!window.__ztSnap) drawBand(); return; }
   /* 11-23 用户「日波段共振的 S 19.2 价格过了也没显示」: 盘中(今日共振)按今天最高/最低真碰到才算到过(和作战屏 11-19 ✓口径一样，严格不放宽)：
      S=今日最高≥价，B=今日最低≤价 → 行变淡、价划线、写「✓ 到过」，并进价位带的到过(→复盘)。收盘后显示的是明日的，不打✓ */
-  { const T0=T(); d.levels.forEach(x=>{ x.hit=d.kind==='今日'&&(x.no[0]==='S'?(T0.dh>0&&T0.dh>=x.p-1e-9):(T0.dl>0&&T0.dl<=x.p+1e-9)); }); }
+  let sells=[], buys=[];   /* 12-04: 按现价重分的卖/接(高开不再错位), 见下面那段 */
+  { const T0=T(), tol=(+d.atr5||0)*0.05; /* 12-04 用户「两处到过口径要统一」: 作战屏=严格碰到或差0.05×ATR5以内算到过.
+       这里统一成同一把尺: 真碰到=✓到过(进今日成绩), 只差容差没碰到=≈到过(只显示, 不进统计) */
+    /* 12-04 用户「永鼎大高开, 卖价却像从高位跌下来的」: 卖/接按现价分, 不再按基准(昨收)分. 高开后基准在下方,
+       卖价会全排到现价下面 → 看着像一路下滑. 现在 >现价=卖(由近到远 S1..), <=现价=接(由近到远 B1..) */
+    const ref=cur>0?cur:d.base;
+    sells=d.levels.filter(x=>x.p>ref).sort((a,b)=>a.p-b.p);
+    buys=d.levels.filter(x=>x.p<=ref).sort((a,b)=>b.p-a.p);
+    sells.forEach((x,i)=>x.no='S'+(i+1)); buys.forEach((x,i)=>x.no='B'+(i+1));
+    d.levels.forEach(x=>{ const up=x.no[0]==='S';
+      const strict=d.kind==='今日'&&(up?(T0.dh>0&&T0.dh>=x.p-1e-9):(T0.dl>0&&T0.dl<=x.p+1e-9));
+      const near=!strict&&d.kind==='今日'&&tol>0&&(up?(T0.dh>0&&T0.dh>=x.p-tol):(T0.dl>0&&T0.dl<=x.p+tol));
+      x.hit=strict; x.near=near; }); }
   const mrSig=JSON.stringify(d.levels.map(x=>[x.no,x.p,x.n,x.hit])), mrChanged=mrSig!==BAND.mrSig; BAND.mrSig=mrSig;
-  BAND.mr=d.levels;
+  BAND.mr=d.levels; BAND.mrBase=+d.base||0; BAND.mrAtr=+d.atr5||0;   /* 12-04 远档: 价位带要按基准+ATR判“超出顺序窗口” */
   const fold0=$('mrrows')&&$('mrrows').style.display==='none';
   const pct=v=>{ const q=(v-d.base)/d.base*100; return (q>=0?'+':'−')+Math.abs(q).toFixed(1)+'%'; };   /* 11-23: B档原来也写+ */
   /* zuot屏 1:1：S3/S2/S1 ＋ 现价行 ＋ B1；最强档(×N最大)红框；不加任何自创元素 */
-  const sls=d.levels.filter(x=>x.no[0]==='S').sort((a,b)=>b.p-a.p);
-  const buys=d.levels.filter(x=>x.no[0]!=='S');
-  const top=sls.reduce((m,x)=>x.n>m.n?x:m,sls[0]);
+  const sls=sells.slice().reverse();
+  const top=sls.length?sls.reduce((m,x)=>x.n>m.n?x:m,sls[0]):null;
+  /* 12-04 用户「出现过的价划掉并带时间」: 从今日成绩台账(tpanel_score_v2)取那一刻到的分钟; 台账没有就写「到过」 */
+  const hitAt=p=>{ try{ const db=JSON.parse(localStorage.getItem('tpanel_score_v2')||'{}'), o=(db[st.code]||{})[TODAY]||{};
+    for(const k in o){ const r=o[k]; if(r&&Math.abs(r.p-p)<0.005&&r.hit) return String(r.t||'').slice(0,5); } }catch(e){} return ''; };
   const row=x=>{
     const c=x.no[0]==='B'?'d':'u';
     return '<div class="mrrow'+(x===top&&!x.hit?' hl':'')+(x.hit?' dn':'')+'" data-fill="'+x.p.toFixed(2)+'" data-lab="明日 '+(x.no[0]==='B'?'接':'卖')+x.no+'">'
       +'<span class="mrno '+c+'">'+x.no+'</span><span class="ln"></span>'
       +'<span class="mrn">×'+x.n+'</span><b class="mrp '+c+'">'+x.p.toFixed(2)+'</b>'
-      +'<span class="mrpct '+c+'">'+(x.hit?'✓ 到过':pct(x.p))+'</span></div>';
+      +'<span class="mrpct '+c+'">'+(x.hit?'✓'+(hitAt(x.p)||'到过'):x.near?'≈ 到过':pct(x.p))+'</span></div>';
   };
   const nowRow='<div class="mrrow"><span class="mrno nl">现价</span><span class="ln"></span><b class="mrpill">'+f(cur)+'</b><span class="mrpct">'+((cur/d.base-1)*100>=0?'+':'−')+Math.abs((cur/d.base-1)*100).toFixed(1)+'%</span></div>';
+  /* 12-04 用户「别跟流水账一样, 得知道当天哪些价出现过、哪些没出现」: 卡片底部写今天给过的价总数/到过/没到, 明细在「今日成绩」 */
+  const dayRec=(()=>{try{const db=JSON.parse(localStorage.getItem('tpanel_score_v2')||'{}');return (db[st.code]||{})[TODAY]||{};}catch(e){return{};}})();
+  const dayArr=Object.values(dayRec), dayHit=dayArr.filter(r=>r.hit).length;
+  const sumLine=(d.kind==='今日'&&dayArr.length)?'<div class="mrfoot">今天出现过 '+dayArr.length+' 个价 · 到过 '+dayHit+' · 没到 '+(dayArr.length-dayHit)+'</div>':'';
   el.innerHTML='<div class="w5">'
     +'<div class="w5top"><div class="w5t">'+(d.kind==='明日'?'明日共振 <small>按'+d.date+'收盘 · 下一交易日挂</small>':'今日共振 <small>按'+d.date+'收盘 · 明日的收盘后出</small>')+(d.stale?'<small style="color:#ffcf70"> · '+d.stale+'</small>':'')+'</div><button class="fold" data-fold="f5">▾</button><span id="mrtri" class="w5tri">▾</span></div>'
     +'<div class="cbody" id="cb_f5"><div id="mrrows">'+sls.map(row).join('')+nowRow+buys.map(row).join('')
-    +'<div class="mrfoot">ATR5 '+d.atr5.toFixed(2)+' · 昨收 '+f(d.base)+'</div></div></div>'
+    +'<div class="mrfoot">ATR5 '+d.atr5.toFixed(2)+' · 昨收 '+f(d.base)+'</div>'+sumLine+'</div></div>'
     +'<div class="zhd" id="zhd_f5" title="上下拖：这张卡变大变小（字不变）"></div></div>';
   cardResize('f5');
   if(fold0){ $('mrrows').style.display='none'; $('mrtri').textContent='▸'; }
@@ -1470,6 +1529,8 @@ function drawBand(){
   /* 五日图自身的完整簇（含24.61路线候选和24.86明日共振）优先；拿到后不再重复塞五日尺/明日/梯子。 */
   const W5SEQ=card5OwnJL(), HAS5=!!W5SEQ.length, W5S=W5OLD?W5P:(HAS5?W5SEQ:w5Lv(false));
   const MRP=HAS5?[]:(BAND.mr||[]).map(x=>({c:'明日',k:x.no,p:x.p,w:x.n,done:!!x.hit,src:x.src+'×'+x.n}));
+  /* 12-04 用户「远档一起加」: 五日图自身簇优先时 MRP 会被丢掉(24.92 就是这样消失的); 这里把超出 0.75×ATR 的明日共振远档单独补一行, 权重记1不重复计来源 */
+  const FAR=HAS5?(BAND.mr||[]).filter(x=>BAND.mrBase>0&&BAND.mrAtr>0&&!x.hit&&Math.abs(x.p-BAND.mrBase)>0.75*BAND.mrAtr).map(x=>({c:'远档',k:x.no,p:x.p,w:1,done:false,src:'明日共振 '+x.src+'×'+x.n})):[];
   /* 11-23 交接：五日图买卖价=tierSB（做t面板以这个为准）；dk 旧于五日末 → 不挂线 */
   const w5End=(D5.code===st.code&&D5.days.length)?D5.days[D5.days.length-1].date:'';   /* 11-26z 用户「肯定要修」: 五日末=五日分时最后一天(和五日图 jl_card5d 同源)，原来写死 W5_DAY_END=11-20 → 11-21 以后旧梯子也照挂 */
   const tsb=(T().fib&&w5End)?tierSB(st.code,w5End):null;
@@ -1486,9 +1547,9 @@ function drawBand(){
     if(x.routeDay) m.routeDay=x.routeDay; if(x.routeRole) m.routeRole=x.routeRole; if(x.routeT0) m.routeT0=x.routeT0; if(x.routeHit) m.routeHit=x.routeHit;
     (m.ks[x.c]=m.ks[x.c]||[]); if(m.ks[x.c].indexOf(x.k)<0) m.ks[x.c].push(x.k);
     if(x.src) m.srcs[x.c]=x.src; };
-  LIST.concat(TRIR).concat(HAS5?[]:W5P).concat(MRP).concat(TSBP).concat(SWL).concat(W5SEQ).forEach(x=>addTo(map,x));
+  LIST.concat(TRIR).concat(HAS5?[]:W5P).concat(MRP).concat(FAR).concat(TSBP).concat(SWL).concat(W5SEQ).forEach(x=>addTo(map,x));
   /* 11-23p 用户「五日卡的实时要在他的页面显示」: 盘中另合一份实时的，给五日卡清单/共振线用；价位带/成绩仍用开盘前 */
-  const mapL={}; if(SESS) BAND.list.concat(BAND.triRows||[]).concat(HAS5?[]:W5P).concat(MRP).concat(TSBP).concat(BAND.sw||[]).concat(W5SEQ).forEach(x=>addTo(mapL,x));
+  const mapL={}; if(SESS) BAND.list.concat(BAND.triRows||[]).concat(HAS5?[]:W5P).concat(MRP).concat(FAR).concat(TSBP).concat(BAND.sw||[]).concat(W5SEQ).forEach(x=>addTo(mapL,x));
   const all0=Object.values(map); const all=all0.filter(m=>m.t>=2||m.force);   // 来源合计≥2；波段价强制上榜
   const A=all.filter(m=>!m.done).sort((a,b)=>b.t-a.t||a.p-b.p);   // 没发生：×N多的在前，同×N价低的在前（11-23 口径）
   const Bn=all.filter(m=>m.done).sort((a,b)=>b.t-a.t||a.p-b.p);                            // 已发生：沉底

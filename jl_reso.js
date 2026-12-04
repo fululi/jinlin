@@ -105,7 +105,11 @@ var levels = cluster(c, atr, 2);   // 原共振位：保持两来源门槛不变
     try {
       var inp = window.jlResoInputJL && window.jlResoInputJL(code); if (!inp || !inp.bars || !inp.bars.length) return null;
       var d = new Date(), hm = d.getHours() * 100 + d.getMinutes(), wd = d.getDay(), t = today(), lb = inp.bars[inp.bars.length - 1], ld = day(lb.t);
-      var done = ld === t ? hm >= 1500 : ld < t && (wd === 0 || wd === 6 || hm >= 1500 || hm < 915);
+      /* 12-04 用户「明日共振给了24.92但做T面板和五日图都没有」: 原来工作日15:00后日K还没刷出今天那根时,
+         `ld < t && hm>=1500` 仍算完成 → 拿昨天的K算出"明日共振"(其实是今天那套), 24.92(要今天的最高/最低)永远不出现。
+         改: 工作日过15:00必须含今天这根; 盘前/周末才允许用上一交易日。日K没刷出来就返回null由上层显示"待收盘数据" */
+      var trading = wd !== 0 && wd !== 6;
+      var done = ld === t ? hm >= 1500 : (!trading || hm < 915);
       if (!done || !(lb.c > 0) || (inp.cur > 0 && Math.abs(lb.c / inp.cur - 1) > 0.003)) return null;
       var e = build(code, ld, 1); if (!e) return null;
       e.next = 1; e.chk = 1; e.stale = ''; return e;
