@@ -99,6 +99,11 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
 .wavePane .wavePlot{background:#232733;border-radius:6px;padding:7px 4px 2px}.wavePane .waveValue{padding:0 7px;color:#9bc0ff;font-size:13px;font-variant-numeric:tabular-nums}.wavePane svg{width:100%;max-height:235px;display:block}.wavePane svg text{fill:#edf1f9;font:10px system-ui}.wavePane .guide{stroke:#566375;stroke-width:.7;stroke-dasharray:4 4;fill:none}.wavePane .trace{stroke:#8db4ff;stroke-width:1.35;fill:none;vector-effect:non-scaling-stroke}
 .wavePane footer{justify-content:space-between;font-size:11px;color:#c1c6d1;margin-top:6px}.wavePane footer i{font-style:normal}.wavePane .waveHigh{color:#ff777d}.wavePane .waveLow{color:#59d7a2}.wavePane .waveEmpty{font-size:13px;padding:14px 8px 18px}.poolMode .wavePane{display:none}
 @media(max-width:600px){.wavePane{padding:8px}.wavePane header button{min-height:40px}.wavePane svg{min-height:130px}}
+</style><style>
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}.vCell{display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left;background:var(--panel);border:1px solid var(--line);padding:10px;color:var(--text);font:inherit;cursor:pointer}div.vCell{cursor:default}.vCell small{font-size:11px;color:var(--muted)}.vCell b{font-size:28px;line-height:1.1;font-weight:650}.vCell span{font-size:11px;color:var(--muted);line-height:1.5}.vCell svg{width:100%;height:30px}.vCell .trace,.vCell .guide{fill:none;stroke:#8ab4ff;stroke-width:1.3;vector-effect:non-scaling-stroke}.vCell .guide{stroke:#ffffff48;stroke-width:.7;stroke-dasharray:3 2}.vBar{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px;font-size:11px}.vBar em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}.vBar i{display:block;height:8px;border-radius:2px;min-width:2px}.vBar i.into{background:var(--up)}.vBar i.out{background:var(--down)}.vWhy summary{cursor:pointer;font-size:11px;color:var(--muted);padding:4px 0}.cmpCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.cmpCards .divEvent{border:1px solid var(--line);padding:8px;border-top:1px solid var(--line)}.cmpCards .cmpRow{grid-template-columns:auto 1fr;max-width:none}.cmpCards .cmpRow b{grid-column:1/-1;text-align:left;font-size:11px}@media(max-width:520px){.vCell{padding:8px 6px}.vCell b{font-size:22px}.vBar{grid-template-columns:24px 1fr}.vBar em:last-child{display:none}}
+#inspectLayer{background:transparent;color:var(--text);border:1px solid var(--line);padding:4px 8px;cursor:pointer}.cmpDates{display:flex;gap:5px;flex-wrap:wrap}.cmpDates button,#inspectDlg button{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:6px 10px;cursor:pointer;font:inherit}.cmpDates button[aria-pressed="true"]{color:#a5ccff;border-color:#799ac0}
+.divEvent h3{font-size:17px;color:var(--text);margin:2px 0 5px}.cmpRow{display:grid;grid-template-columns:auto minmax(30px,1fr) minmax(104px,auto);align-items:center;gap:9px;max-width:510px}.cmpRow b{font-variant-numeric:tabular-nums;text-align:right}.cmpTrack{height:9px;background:#343943;border-radius:2px;overflow:hidden}.cmpTrack i{display:block;height:100%}.cmpTrack .into{background:#ff9086}.cmpTrack .out{background:#80bcf2}.cmpMath summary{cursor:pointer;font-size:11px;color:var(--muted)}.cmpMath p{margin:3px 0}.divEvent{padding:9px 0;gap:6px}#inspectDlg{width:min(610px,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:12px}#inspectDlg::backdrop{background:#080b12a8}#inspectDlg form{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}#inspectPlot svg{display:block;width:100%;height:auto}html:has(#inspectDlg[open]){overflow:hidden}#fmCard .fh{align-items:center}#fmCard.compactMap .fh{margin-bottom:4px}#fmCard.compactMap #fmT{margin:0}
+@media(max-width:650px){.cmpDates button,#inspectDlg button{min-height:44px}}
 </style></head>
 <body><div class="ph">
 <header class="shellHead">
@@ -114,21 +119,23 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
 <section class="command" aria-label="行情联动驾驶舱">
  <div class="stageWrap">
   <div class="instrument"><div><div class="eyebrow" id="dataMode">DEMO / 演示数据</div><h1 id="tName">副图体检</h1><div class="rngText" id="tRng"></div></div><div class="quote"><div class="quotePrice" id="qPrice">—</div><div class="quoteChange" id="qChange">—<small>等待数据</small></div></div></div>
-  <div class="recentRead" id="recentRead"></div><section class="wavePane" id="inlineWave" aria-label="分时波段位置副图" hidden><header><strong>波段位置 · 1分</strong><button type="button" data-expand-wave aria-label="放大分时波段位置">放大 ↗</button></header><div class="wavePlot"><div class="waveValue"></div><div class="waveGraph"></div></div><footer><span class="waveSource"></span><span><i class="waveHigh">● 高点</i>　<i class="waveLow">● 低点</i>　○ 候选</span></footer></section><section id="waveOverview" hidden aria-label="波段与资金">
+  <div class="recentRead" id="recentRead"></div><section id="waveOverview" hidden aria-label="波段与资金">
   <div id="waveOverviewBody"></div>
   <details><summary id="waveRule"></summary><p id="waveRuleDetail"></p></details>
-  <div class="readingChecks"><details><summary id="qualityTitle">数据体检</summary><p id="qualityBody"></p></details><details><summary id="divTitle">量价背离</summary><div id="divRows"></div><small>资金比较两个位置各自最近5根的净额合计。</small></details></div><nav aria-label="打开副图"><button data-inspect="主力资金">主力资金 ↗</button><button data-inspect="三线">三线 ↗</button><button data-inspect="趋势">趋势 ↗</button><button data-inspect="DK">DK ↗</button></nav>
+  <div class="readingChecks"><details><summary id="qualityTitle">数据体检</summary><p id="qualityBody"></p></details><details><summary id="divTitle">量价背离</summary><div id="divRows"></div><small>资金比较两个位置各自最近5根的净额合计。</small></details></div>
   </section>
   <div class="stageToolbar"><div class="seg" id="viewSeg"><button data-view="2d" class="on">K线 · 资金</button><button data-view="3d">3D 资金地形</button></div><div class="stageSpacer"></div><span class="hint" id="stageHint">移动指针查看 · 空格播放 / 暂停</span></div>
   <div class="stage" id="stage"><div class="turnHeading"><select id="turnLayer" aria-label="3D历史标记副图"><option>主力资金</option><option>三线</option><option>乖离</option><option>趋势</option><option>穿越</option><option>DK</option><option>RSO</option><option>庄控</option><option>阴阳</option><option>缺口</option><option>量价背离</option></select><span class="turnIn" id="turnUp">▲ 转入</span><span class="turnOut" id="turnDown">▼ 转出</span></div>
 <div class="turnHistory" id="turnHistory"><div class="turnActions"><strong id="turnStatus"></strong><button id="turnPrev" type="button" disabled>上一次</button><button id="turnNext" type="button" disabled>下一次</button></div><div class="turnValues" id="turnValues"></div><div class="turnMeta"><span id="turnOHLC"></span><span id="turnRule"></span></div></div><canvas id="stageCanvas" aria-label="价格与主力资金联动图"></canvas><div class="stageBadge" id="stageBadge"><b>KLINE</b> × DDX / MAIN FORCE</div><div class="stageReadout" id="stageReadout">最新一根<b>—</b></div><div class="stageTools"><button class="iconBtn" id="pngBtn" title="导出当前图像"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 15l3-3 3 2 4-5M8 9h.01"/></svg></button><button class="iconBtn" id="fullBtn" title="全屏查看"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div></div>
   <div class="playback"><button class="playBtn" id="playBtn">▶ 回放</button><span class="timeLabel" id="timeLabel">最新数据</span><input id="cursorRange" type="range" min="0" max="100" value="100" aria-label="回放进度"><button class="speedBtn" id="speedBtn">1×</button></div>
+  <section class="wavePane" id="inlineWave" aria-label="分时波段位置副图" hidden><header><strong>波段位置 · 1分</strong><button type="button" data-expand-wave aria-label="放大分时波段位置">放大 ↗</button></header><div class="wavePlot"><div class="waveValue"></div><div class="waveGraph"></div></div><footer><span class="waveSource"></span><span><i class="waveHigh">● 高点</i>　<i class="waveLow">● 低点</i>　○ 候选</span></footer></section>
  </div>
  <aside class="radar"><div class="panelLabel"><span>SIGNAL MATRIX</span><span class="liveTag" id="matrixState">实时计算</span></div><div class="resonance"><div class="resTitle" id="resTitle">等待信号</div><div class="resText" id="resText">导入后按原有公式计算，不额外生成买卖结论。</div><div class="resBars" id="resBars"></div></div><div class="signalList" id="signalList"></div><div class="dataMini"><div><small>数据区间</small><b id="mRange">—</b></div><div><small>有效K线</small><b id="mBars">—</b></div><div><small>主力覆盖</small><b id="mFlow">—</b></div><div><small>当前周期</small><b id="mPeriod">—</b></div></div></aside>
 </section>
 <section class="workbench"><div class="workTop"><span class="workTitle">INDICATOR INSPECTOR</span><span class="filePill" id="filePill">原公式保留 · 本地存储仅当前浏览器</span></div><div class="tabStick"><div class="chips" id="lvs"></div><div class="chips" id="tabs"></div></div><div id="main"><div class="card empty">正在准备演示数据…</div></div></section>
 </div>
 <div class="dropVeil" id="dropVeil"><div><b>松开，开始计算</b><span>CSV / TXT / JSON · 支持一次多文件</span></div></div><div class="toastStack" id="toasts" aria-live="polite"></div>
+<dialog id="inspectDlg" aria-labelledby="inspectTitle"><form method="dialog"><strong id="inspectTitle"></strong><button type="submit" autofocus>关闭</button></form><div id="inspectPlot"></div></dialog>
 <dialog id="waveDialog" aria-labelledby="waveDialogTitle"><form method="dialog"><b id="waveDialogTitle"></b><button aria-label="关闭波段副图">关闭</button></form><nav aria-label="波段级别"><button data-wave-period="m1">分时 · 1分</button><button data-wave-period="minute">15分</button><button data-wave-period="day">日线</button></nav><div id="waveDialogChart"></div><p id="waveDialogNote"></p><small>上虚线 80 · 下虚线 20</small></dialog>
 <dialog id="helpDlg"><div class="dlgHead"><b>CSV 数据格式</b><button class="iconBtn" id="helpClose" style="margin-left:auto" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="dlgBody"><h3>最省事的上传方式</h3>把行情软件导出的 CSV 直接拖进来。日期、开高低收、成交量、主力净额会自动识别；UTF-8 和通达信常见 GBK 编码都能读。<h3>行情 + 资金，一张表也行</h3><code>日期,开盘,最高,最低,收盘,成交量,成交额,主力净额</code><br>分钟数据用 <code>2026-01-05 09:31</code>，日线用 <code>2026-01-05</code>。金额支持「万 / 亿」单位。<h3>分文件也可以</h3>K 线一份、主力资金一份，同一股票会自动按时间对齐。多只股票一起传，会进入原来的「龙池」排行。<h3>这些升级能做什么</h3>上方是真实 K 线、MA5／10／20、横向价位网格和 DDX／主力净额柱；移动指针可看开高低收。右侧「近期」汇总近 5／10／20／60 根涨幅，并按均线、三线顶、共振和资金给出偏空或到顶风险提示；没有资金文件时明确标出，不参与判断。回放、PNG 导出和全屏保留，下方原公式不变。<br><br>数据仅保存在当前浏览器，清理浏览器数据会删除，不会跨设备同步。指标信号不等于投资建议。<button class="primaryBtn" id="helpTpl">下载一份标准 CSV 模板</button></div></dialog>
 <script>
@@ -2546,7 +2553,10 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     if (lst.length) h += '<table style="margin-top:6px"><tr><th>最近亮</th><th>信号</th><th>收盘</th><th>换手</th>' + C.HZ.map(function (z) { return '<th>' + z + (C.lv === '日' ? '日' : '根') + '后</th>'; }).join('') + '</tr>' + lst.map(function (i) { var b = B[i], hs = C.R.sx && D.cap ? C.R.sx.换手[i] : NaN; return '<tr><td>' + dShort(b.t) + '</td><td style="color:' + (BEAR[C.sig[k][i]] ? '#4aa8ff' : '#ff5459') + '">' + C.sig[k][i] + '</td><td>' + b.c.toFixed(2) + '</td><td>' + (isFinite(hs) ? hs.toFixed(2) + '%' : '<span class="na">—</span>') + '</td>' + C.fw.map(function (a) { return '<td>' + pc(a[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
     h += '</div>';
     $('main').innerHTML = h;
-    var sub = $('sub');
+    mountIndicator($('sub'),C,AX,k);
+  }
+  function mountIndicator(sub,C,AX,k) {
+    var B=C.B;
     if (MODS[k]) {
       var M = W[MODS[k][0]]; if (!M || !M.embedNode) { sub.innerHTML = '<div class="warn">' + MODS[k][0] + ' 没加载</div>'; return; }
       var st = M.embedNode({ code: D.code, cap: D.cap || 0 }); st.cap = D.cap || 0;
@@ -2555,6 +2565,19 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     } else sub.innerHTML = subOwn(C, AX, k);
   }
 
+  function previewIndicator(host,C,index,k) {
+    var bars=C.B.slice(0,index+1),view=Object.assign({},C,{B:bars,n:bars.length}),axis=axOf(view,110);
+    if(!C.sig[k]){host.textContent=C.miss[k]||'该周期缺少副图数据';return;}
+    host.innerHTML=kSvg(view,axis,function(i){
+      var label=C.sig[k][i];
+      return label?{c:BEAR[label]?'#69bfff':'#ff827d',dn:!!BEAR[label],t:'●',fs:7}:null;
+    },{h:95});
+    var sub=document.createElement('div');host.appendChild(sub);
+    if(k==='缺口'){sub.textContent=C.sig[k][index]||'本根K线没有缺口信号';return;}
+    var previousAxis=W.__zpSubAx,previousN=W.__zpHuoN;
+    try{mountIndicator(sub,view,axis,k);}
+    finally{W.__zpSubAx=previousAxis;W.__zpHuoN=previousN;}
+  }
   function nm2(C) { return C.lv === '日' ? '日' : '根'; }
   function dlCsv(name, txt) { try { var b = new Blob(['\ufeff' + txt], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); } catch (e) { } }
   function atrRow(C) {
@@ -2993,7 +3016,7 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     function fin() { if (--left > 0) return; routeParsed(out); }
     this.value = '';
   });
-  W.FTJ = { parseFile: parseFile, replace: function (p) { D = null; POOL = []; CC = {}; merge([p]); draw(); }, merge: function (p) { CC = {}; merge(p); draw(); }, ingest: function (list) { routeParsed(list); }, draw: function () { draw(); }, compute: function (lv) { return compute(lv || UI.lv); }, ui: UI, data: function () { return D; }, pool: function () { return POOL; }, trades: function () { return { mode: TTMODE, rows: TT }; }, map: function () { return MAP; }, calc: { atr: wilderAtrP, gaps: gapCalcP, cyq: cyqCalcP, ff: ffFor, score: stockScore }, loadStock: loadStock };   /* 冒烟脚本用 */
+  W.FTJ = { previewIndicator:previewIndicator, parseFile: parseFile, replace: function (p) { D = null; POOL = []; CC = {}; merge([p]); draw(); }, merge: function (p) { CC = {}; merge(p); draw(); }, ingest: function (list) { routeParsed(list); }, draw: function () { draw(); }, compute: function (lv) { return compute(lv || UI.lv); }, ui: UI, data: function () { return D; }, pool: function () { return POOL; }, trades: function () { return { mode: TTMODE, rows: TT }; }, map: function () { return MAP; }, calc: { atr: wilderAtrP, gaps: gapCalcP, cyq: cyqCalcP, ff: ffFor, score: stockScore }, loadStock: loadStock };   /* 冒烟脚本用 */
   try { var o = JSON.parse(localStorage.getItem(SK) || 'null'); if (o && o.sets) { D = o; if (!UI.lv || !D.sets[UI.lv]) UI.lv = D.sets['日'] ? '日' : Object.keys(D.sets)[0]; } } catch (e) { }
   try { var entryCode = new URLSearchParams(location.search).get('code') || ''; if (entryCode) { UI.tab = '波段'; UI.lv = '日'; if (D && D.code !== entryCode) D = null; } } catch (e4) { }
   draw();
@@ -3003,5 +3026,5 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
 </script>
 <script src="jl_absorb.js?v=2"></script>
 <script src="jl_hlpiv.js?v=2"></script>
-<script src="cockpit.js?v=6"></script>
+<script src="cockpit.js?v=8"></script>
 </body></html>
