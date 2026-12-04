@@ -1573,8 +1573,9 @@ function drawBand(){
   /* 五日图自身的完整簇（含24.61路线候选和24.86明日共振）优先；拿到后不再重复塞五日尺/明日/梯子。 */
   const W5SEQ=card5OwnJL(), HAS5=!!W5SEQ.length, W5S=W5OLD?W5P:(HAS5?W5SEQ:w5Lv(false));
   const MRP=HAS5?[]:(BAND.mr||[]).map(x=>({c:'明日',k:x.no,p:x.p,w:x.n,done:!!x.hit,src:x.src+'×'+x.n}));
-  /* 12-04 用户「远档一起加」: 五日图自身簇优先时 MRP 会被丢掉(24.92 就是这样消失的); 这里把超出 0.75×ATR 的明日共振远档单独补一行, 权重记1不重复计来源 */
-  const FAR=HAS5?(BAND.mr||[]).filter(x=>BAND.mrBase>0&&BAND.mrAtr>0&&!x.hit&&Math.abs(x.p-BAND.mrBase)>0.75*BAND.mrAtr).map(x=>({c:'远档',k:x.no,p:x.p,w:1,done:false,src:'明日共振 '+x.src+'×'+x.n})):[];
+  /* 12-04 用户「远档一起加」: 五日图自身簇优先时 MRP 会被丢掉(24.92 就是这样消失的); 这里把超出 0.75×ATR 的明日共振远档单独补一行 */
+  /* 12-05 修复(用户「做T面板为什么就是没有24.92」): 远档改 exact+w=×n 单独成片——原 w=1 会被 0.3% 合并折进 24.94 里, 用户永远看不到本价; 自身来源(五日高+昨高+斐波)不与其像重复, 故用真实×n */
+  const FAR=HAS5?(BAND.mr||[]).filter(x=>BAND.mrBase>0&&BAND.mrAtr>0&&!x.hit&&Math.abs(x.p-BAND.mrBase)>0.75*BAND.mrAtr).map(x=>({c:'远档',k:x.no,p:x.p,w:x.n,done:false,exact:true,src:'明日共振 '+x.src+'×'+x.n})):[];
   /* 11-23 交接：五日图买卖价=tierSB（做t面板以这个为准）；dk 旧于五日末 → 不挂线 */
   const w5End=(D5.code===st.code&&D5.days.length)?D5.days[D5.days.length-1].date:'';   /* 11-26z 用户「肯定要修」: 五日末=五日分时最后一天(和五日图 jl_card5d 同源)，原来写死 W5_DAY_END=11-20 → 11-21 以后旧梯子也照挂 */
   const tsb=(T().fib&&w5End)?tierSB(st.code,w5End):null;
