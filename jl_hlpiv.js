@@ -1,4 +1,4 @@
-/* jl_hlpiv.js ?v=2  分时/5分/15分 高低点（方向变化 DC 法）· 11-25 用户「分时上5分15分非常清晰的高低点，大波段里看小波段要对得上，要准，不能老是断」
+/* jl_hlpiv.js ?v=4  分时/5分/15分 高低点（方向变化 DC 法）· 11-25 用户「分时上5分15分非常清晰的高低点，大波段里看小波段要对得上，要准，不能老是断」
  * 共用：hl.html（单独页）、ks.html（K线表）、index.html（首页持仓卡分时）——三处都 <script src="jl_hlpiv.js?v=1">，口径只在这里（口径表 HL1/HL2）
  * 口径表 HL1：门槛 θ = f × 前14日日线ATR%（分时0.3 / 5分0.5 / 15分0.9）；三层都在同一串 1分(老的用5分) 最高/最低上跑，所以小波段一定嵌在大波段里
  *   上行段跟踪最高价=空心候选（只会往更高挪）；从候选回落 ≥θ → 变实心锁定，不再改；低点对称；跨午休跨日连续
@@ -122,7 +122,7 @@
   }
   function rowsM(j, p, key) { var d = j && j.data && j.data[p]; return (d && d[key]) || []; }
   function toBar(r) { var t = String(r[0]); return { t: t, d: t.slice(0, 4) + "-" + t.slice(4, 6) + "-" + t.slice(6, 8), o: +r[1], c: +r[2], h: +r[3], l: +r[4], v: +r[5] }; }
-  function fetchAll(code) {
+  function fetchAllDirect(code) {
     var p = pfx(code);
     return Promise.all([
       getJ("/appstock/app/kline/mkline?param=" + p + ",m1,,800"),
@@ -137,6 +137,57 @@
       return { code: p, bars: bars, m1: m1, days: days, at: Date.now() };
     });
   }
+  function fetchAllDirect(code) {
+    var p = pfx(code);
+    return Promise.all([
+      getJ("/appstock/app/kline/mkline?param=" + p + ",m1,,800"),
+      getJ("/appstock/app/kline/mkline?param=" + p + ",m5,,800"),
+      getJ("/appstock/app/fqkline/get?param=" + p + ",day,,,40,qfq")
+    ]).then(function (a) {
+      var m1 = rowsM(a[0], p, "m1").map(toBar), m5 = rowsM(a[1], p, "m5").map(toBar);
+      var dd = (a[2].data && a[2].data[p] && (a[2].data[p].qfqday || a[2].data[p].day)) || [];
+      var days = dd.map(function (r) { return { d: r[0], o: +r[1], c: +r[2], h: +r[3], l: +r[4] }; });
+      if (!m1.length || !days.length) throw Error("没取到分钟K");
+      var t0 = m1[0].t, bars = m5.filter(function (b) { return b.t < t0; }).concat(m1); // 老的用5分，近3天用1分
+      return { code: p, bars: bars, m1: m1, days: days, at: Date.now() };
+    });
+  }
+  // F1b：成功合流、短缓存；失败后同代码冷却15秒，冷却期不新增网络请求。
+  var HUB = { fly: {}, cache: {}, fail: {}, seq: 0, coolMs: 15000 };
+  function coolError(key) {
+    var f = HUB.fail[key], e = Error("HLP同代码失败冷却中");
+    e.cooldown = true; e.retryAt = f && f.until || 0;
+    return e;
+  }
+  function fetchShared(code) {
+    var key = pfx(code), now = Date.now(), hit = HUB.cache[key], failed = HUB.fail[key];
+    if (hit && now - hit.at < 2500) return Promise.resolve(hit);
+    if (HUB.fly[key]) return HUB.fly[key];
+    if (failed && now < failed.until) return Promise.reject(coolError(key));
+    var gen = ++HUB.seq;
+    var p = fetchAllDirect(key).then(function (D) {
+      D.gen = gen; HUB.cache[key] = D; delete HUB.fail[key]; return D;
+    });
+    HUB.fly[key] = p.then(function (D) {
+      delete HUB.fly[key]; return D;
+    }, function (e) {
+      delete HUB.fly[key];
+      HUB.fail[key] = { at: Date.now(), until: Date.now() + HUB.coolMs, err: e };
+      throw e;
+    });
+    return HUB.fly[key];
+  }
+  function parentHub() {
+    var P = W, hub = null;
+    try {
+      while (P.parent && P.parent !== P) {
+        P = P.parent;
+        if (P.JLHL && typeof P.JLHL.fetchShared === "function") hub = P.JLHL;
+      }
+    } catch (e) {}
+    return hub;
+  }
+  function fetchAll(code) { var hub = parentHub(); return hub ? hub.fetchShared(code) : fetchShared(code); }
 
   // ---------- 画：宿主给 x(t字符串)->px / y(价)->px，画实心/空心/连线/价签 ----------
   // opt: {levels:['m1'], from:'202611060930', font:11, lw:1, label:true}
@@ -180,5 +231,5 @@
     for (var i = 0; i < ts.length; i++) { while (j + 1 < B.length && B[j + 1].t <= ts[i]) j++; out[i] = (B[j] && B[j].t <= ts[i] && B[j].t.slice(0, 8) === String(ts[i]).slice(0, 8)) ? R.pos[j] : undefined; }
     return out;
   }
-  W.JLHL = { LV: LV, NAME: NAME, HOLD: HOLD, compute: compute, fetchAll: fetchAll, getJ: getJ, rowsM: rowsM, toBar: toBar, draw: draw, progText: progText, posOf: posOf, dc: dc, atrMap: atrMap, pfx: pfx, V: 2 };
+  W.JLHL = { LV: LV, NAME: NAME, HOLD: HOLD, compute: compute, fetchAll: fetchAll, fetchShared: fetchShared, getJ: getJ, rowsM: rowsM, toBar: toBar, draw: draw, progText: progText, posOf: posOf, dc: dc, atrMap: atrMap, pfx: pfx, _hub: HUB, V: 4 };
 })(window);

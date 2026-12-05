@@ -4,7 +4,7 @@
    ③ 「做T挂单 · 买卖记录」整块
    ④ 持仓页最下面「账户概览」单列卡 + 灰色小字说明
    ⑤ 每张持仓卡右上角「S1 / B1」两个小框(档位在下面日波段尺上已有)
-   ⑥ 「我的持仓」标题右边的 PORTFOLIO 换成上证指数实时价(全页只这一处): 腾讯行情, 交易时段 5 秒一次, 其余 60 秒, 页面在后台不取
+   ⑥ 「我的持仓」标题右边的 PORTFOLIO 换成上证指数实时价(全页只这一处): 读取首页共享报价, 交易时段 5 秒同步一次, 其余 60 秒, 页面在后台不取
    回滚: index.html 删 jl_holdclean.js 引用。 */
 (function () {
   "use strict";
@@ -16,15 +16,14 @@
     + "#holds>.pageTitle .shIdxJL{font:800 13px/1.25 ui-monospace,Menlo,monospace;letter-spacing:0;text-align:right;color:#fff}"
     + "#holds>.pageTitle .shIdxJL small{display:block;font:700 10px -apple-system,'PingFang SC',sans-serif;letter-spacing:1px;color:#fff}"
     + "#holds>.pageTitle .shIdxJL .up{color:#ff6b6b}#holds>.pageTitle .shIdxJL .dn{color:#1fdc93}";
-  /* 上证指数: 用腾讯 qt 接口(和 App 报价同源), script 注入读 window.v_sh000001 */
-  let shBusy = 0, shLast = "";
+  /* F4：上证指数只读首页共享报价；本模块不再创建任何行情请求。 */
+  let shLast = "";
   function shFetch() {
-    if (shBusy || document.hidden) return; shBusy = 1;
-    const sc = document.createElement("script"); sc.charset = "GBK";
-    const done = () => { shBusy = 0; sc.remove(); };
-    sc.onload = () => { try { shPaint(String(window.v_sh000001 || "").split("~")); } catch (e) { } done(); };
-    sc.onerror = done; setTimeout(done, 8000);
-    sc.src = "https://qt.gtimg.cn/q=sh000001&_t=" + Date.now(); document.head.appendChild(sc);
+    if (document.hidden) return;
+    const q = typeof window.jlSharedQuoteJL === "function" ? window.jlSharedQuoteJL("sh000001") : null;
+    if (!q || !(Number(q.base) > 0)) return;
+    const a = []; a[3] = q.base; a[30] = q.quoteAt || ""; a[31] = q.change; a[32] = q.pct;
+    shPaint(a);
   }
   function shPaint(a) {
     const p = Number(a[3]), pc = Number(a[32]), ch = Number(a[31]); if (!(p > 0) || !Number.isFinite(pc)) return;

@@ -6,7 +6,7 @@
    80/20 虚线只是位置, 11-25 回测(tools/bt/hlpos_bt_1125.py)进80卖→20接 卖接差价≈0, 不是买卖信号。只显示, 不进算法, 没有提醒 */
 (function (W) {
   'use strict';
-  var HLV = 'jl_hlpiv.js?v=2', CACHE = {}, ACT = [];
+  var HLV = 'jl_hlpiv.js?v=4', CACHE = {}, ACT = [];
   function lib(cb) {
     if (W.JLHL) return cb();
     if (!lib.q) { lib.q = []; var s = document.createElement('script'); s.src = HLV; s.onload = function () { var q = lib.q; lib.q = null; q.forEach(function (f) { try { f(); } catch (e) { } }); }; s.onerror = function () { lib.q = null; lib.err = 1; }; document.head.appendChild(s); }

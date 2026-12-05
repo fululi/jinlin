@@ -8785,7 +8785,7 @@ var HLP_ST = {};
 function hlpStateJL(code) {
   var st = HLP_ST[code] || (HLP_ST[code] = { res: null, at: 0, ok: 0, err: "", busy: 0 });
   if (!window.JLHL) {
-    if (!hlpStateJL._ld) { hlpStateJL._ld = 1; var sc = document.createElement("script"); sc.src = "jl_hlpiv.js?v=2"; sc.onload = function () { scheduleDraw(); }; sc.onerror = function () { hlpStateJL._ld = 0; st.err = "jl_hlpiv.js 没加载到"; }; document.head.appendChild(sc); }
+    if (!hlpStateJL._ld) { hlpStateJL._ld = 1; var sc = document.createElement("script"); sc.src = "jl_hlpiv.js?v=4"; sc.onload = function () { scheduleDraw(); }; sc.onerror = function () { hlpStateJL._ld = 0; st.err = "jl_hlpiv.js 没加载到"; }; document.head.appendChild(sc); }
     return st;
   }
   var d = new Date(), w = d.getDay(), m = d.getHours() * 60 + d.getMinutes(), live = w >= 1 && w <= 5 && (m >= 555 && m <= 692 || m >= 778 && m <= 902);

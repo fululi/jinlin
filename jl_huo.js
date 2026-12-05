@@ -414,7 +414,7 @@
       dk.onerror = function () { host.__dkSt = { node: null, ready: false }; };
       document.head.appendChild(dk);
       host.__bwSt = { node: null, s1: null, ready: false, code: '', which: '波段位置', bars: null, lv: null };   /* v6.8 */
-      var bw = document.createElement('script'); bw.src = 'jl_bw.js?v=3';
+      var bw = document.createElement('script'); bw.src = 'jl_bw.js?v=4';
       bw.onload = function () {
         if (!W.JLBw) return;
         Object.assign(host.__bwSt, W.JLBw.embedNode({ code: codeOf() }), { ready: true });

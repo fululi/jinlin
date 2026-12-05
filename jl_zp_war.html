@@ -835,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=2"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=9"></script><script src="jl_atr_band.js?v=1"></script>
+<script src="jl_tri.js?v=2"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=10"></script><script src="jl_atr_band.js?v=1"></script>
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -5831,7 +5831,7 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
    数据 jl_hlpiv 自己取(腾讯1分+5分+日K, 15秒/盘外60秒), 断流图上一行。只显示, 不进算法, 没有提醒 */
 (function () {
   var C = {}, NS = 'http://www.w3.org/2000/svg';
-  function lib(cb) { if (window.JLHL) return cb(); if (!lib.q) { lib.q = []; var s = document.createElement('script'); s.src = 'jl_hlpiv.js?v=2'; s.onload = function () { var q = lib.q; lib.q = null; q.forEach(function (f) { try { f(); } catch (e) { } }); }; s.onerror = function () { lib.q = null; lib.err = 1; }; document.head.appendChild(s); } if (lib.q) lib.q.push(cb); }
+  function lib(cb) { if (window.JLHL) return cb(); if (!lib.q) { lib.q = []; var s = document.createElement('script'); s.src = 'jl_hlpiv.js?v=4'; s.onload = function () { var q = lib.q; lib.q = null; q.forEach(function (f) { try { f(); } catch (e) { } }); }; s.onerror = function () { lib.q = null; lib.err = 1; }; document.head.appendChild(s); } if (lib.q) lib.q.push(cb); }
   function live() { var d = new Date(), w = d.getDay(), m = d.getHours() * 60 + d.getMinutes(); return w >= 1 && w <= 5 && (m >= 555 && m <= 692 || m >= 778 && m <= 902); }
   function codeOf() { try { if (window.LIVE && LIVE.sym) return String(LIVE.sym).replace(/\D/g, ''); if (window.STK && STK.code) return String(STK.code).replace(/\D/g, ''); } catch (e) { } return ''; }
   function get(code) {
