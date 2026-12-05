@@ -470,8 +470,11 @@ function spark(path){
    和上一行挤得放不下时，改放到自己线的下方；再不够才往下推。现价也一起排。 */
 function stackLabels(items){ // items:[{y}] → 每个加 .t（字的基线）。字不能碰任何一条线，也不能和上一行字挤在一起
   const a=items.slice().sort((p,q)=>p.y-q.y), lines=items.map(x=>x.y); let prev=-1e9;
-  const clear=t=>t>=prev+16&&lines.every(ly=>ly<t-13||ly>t+2);
-  a.forEach(it=>{ let t=[it.y-4,it.y+15].find(clear); if(t==null){ t=Math.max(prev+16,it.y-4); while(!clear(t)&&t<it.y+80) t++; } it.t=t; prev=t; });
+  a.forEach(it=>{
+    const gap=it.r&&it.r.hitT?40:16;   // 到价日期独占价格上方一行，当前行与前一行主动拉开
+    const clear=t=>t>=prev+gap&&lines.every(ly=>ly<t-13||ly>t+2);
+    let t=[it.y-4,it.y+15].find(clear); if(t==null){ t=Math.max(prev+gap,it.y-4); while(!clear(t)&&t<it.y+80) t++; } it.t=t; prev=t;
+  });
   return items;
 }
 
@@ -499,7 +502,7 @@ function fibCard(id,c){
       if(nowPct) sv+='<text x="'+(X0+154)+'" y="'+t+'" font-size="10" fill="#4dffb4">'+nowPct+'</text>';
       return; }
     const r=x.r, above=r.p>N, col=r.c||(above?'#ff5459':'#4dffb4'), on=r===near, q=above?s.sq:s.bq, d=Math.abs(Math.round((r.p-N)*q));
-    const stx=[r.st||(r.done?'到过':''),r===same?'＝现价':''].filter(Boolean).join(' · ');
+    const stx=[r.st||(r.done&&!r.hitT?'到过':''),r===same?'＝现价':''].filter(Boolean).join(' · ');
     const rp=pb?pctS(r.p,pb):'';
     sv+='<g data-fill="'+r.p+'" data-lab="'+c.short+' '+r.k+'" style="cursor:pointer">';
     if(on) sv+='<rect x="'+X0+'" y="'+(Math.min(t,y)-13)+'" width="'+(XR-X0)+'" height="'+(Math.abs(t-y)+18)+'" rx="5" fill="'+col+'" fill-opacity=".14"/>';
@@ -507,13 +510,14 @@ function fibCard(id,c){
     /* 12-03 用户「高低今日已过 收盘 重叠压字」: stx 较长时换行，不再和 r.k 挤一行 */
     sv+='<text x="'+(X0+6)+'" y="'+t+'" font-size="11" fill="'+col+'"'+(r.done?' text-decoration="line-through"':'')+'>'+r.k+(stx&&stx.length>4?'<tspan x="'+(X0+6)+'" dy="13" font-size="9.5" opacity=".75">'+stx+'</tspan>':stx?' · '+stx:'')+'</text>';
     const hitLab=r.hitT?hitReviewFmtT(r.hitT,c.tf||'15分'):'';
-    sv+='<text x="'+(X0+150)+'" y="'+t+'" font-size="'+(on?13.5:12.5)+'" fill="'+col+'" text-anchor="end"'+(r.done?' text-decoration="line-through"':'')+'>'+(hitLab?'<tspan font-size="8" opacity=".78">'+hitLab+' </tspan>':'')+f(r.p)+'</text>';
+    if(hitLab) sv+='<text x="'+(X0+150)+'" y="'+(t-17)+'" font-size="8" fill="'+col+'" opacity=".82" text-anchor="end">'+hitLab+'</text>';
+    sv+='<text x="'+(X0+150)+'" y="'+t+'" font-size="'+(on?13.5:12.5)+'" fill="'+col+'" text-anchor="end"'+(r.done?' text-decoration="line-through"':'')+'>'+f(r.p)+'</text>';
     if(rp) sv+='<text x="'+(X0+154)+'" y="'+t+'" font-size="10" fill="'+col+'"'+(r.done?' text-decoration="line-through"':'')+'>'+rp+'</text>';
     sv+='<text x="'+(XR-2)+'" y="'+t+'" font-size="9.5" fill="#fff" text-anchor="end">'+(above?'+':'−')+d.toLocaleString()+'</text></g>';
   });
   { const mt=Math.max(...it.map(x=>x.t||0)); if(mt+8>H) sv=sv.replace('viewBox="0 0 '+W+' '+H+'"','viewBox="0 0 '+W+' '+Math.ceil(mt+8)+'"'); }   /* 11-23 用户「终点/2.618 被截一半」 */
   sv+='<circle cx="'+PR+'" cy="'+Y(N)+'" r="4.5" fill="#0b131d" stroke="#fff" stroke-width="1.6"/></svg>';
-  rows.forEach(r=>BAND.list.push({c:c.band||c.short,k:r.k,p:r.p,done:!!r.done,hitT:r.hitT||'',segKey:c.segKey||''}));   // 锚点(起点A/高点/低点/终点)也是真档位：20.20 共振要能查
+  rows.forEach(r=>BAND.list.push({c:c.band||c.short,k:r.k,p:r.p,anchor:!!r.anchor,done:!!r.done,hitT:r.hitT||'',segKey:c.segKey||''}));   // 锚点(起点A/高点/低点/终点)也是真档位：20.20 共振要能查
   if(id==='f0') sv='<div class="zoom" id="zm_'+id+'">'+sv+'</div>';
   $(id).className='slide'+(c.cls?' '+c.cls:'');
   $(id).innerHTML='<div class="fh"><div class="l"><div class="ft">'+c.title+'<span class="tg">'+c.tag+'</span></div><div class="fs">'+c.sub+' · '+c.date+'</div><button class="fold" data-fold="'+id+'">▾</button></div></div>'
@@ -1700,8 +1704,8 @@ function drawBand(){
   const TSBP_TOP=(tsb&&!tsb.stale)
     ?tsb.sells.map((p,i)=>({c:'五日图',k:'卖'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'}))
       .concat(tsb.buys.map((p,i)=>({c:'五日图',k:'接'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'}))):[];
-  const topMap={};
-  LIST.concat(TRIR).concat(W5P).concat(TSBP_TOP).concat(SWL).forEach(x=>addTo(topMap,x));
+  const topMap={}, topFib=LIST.filter(x=>!x.anchor&&!/^(起点|终点|高点|低点|压力 C|支撑 C)/.test(String(x.k||'')));
+  topFib.concat(TRIR).concat(W5P).concat(TSBP_TOP).concat(SWL).forEach(x=>addTo(topMap,x));
   const topAll0=Object.values(topMap), topAll=topAll0.filter(m=>m.t>=2||m.force);
   const topShow=topAll.filter(m=>!m.done).sort((a,b)=>b.t-a.t||a.p-b.p).concat(topAll.filter(m=>m.done).sort((a,b)=>b.t-a.t||a.p-b.p));
   LIST.concat(TRIR).concat(HAS5?[]:W5P).concat(MRP).concat(FAR).concat(TSBP).concat(SWL).concat(W5SEQ).forEach(x=>addTo(map,x));
@@ -1724,6 +1728,7 @@ function drawBand(){
   const LIMR=/^(30|68)/.test(st.code)?0.2:(/^(8|4|92)/.test(st.code)?0.3:(/ST/i.test(T().name||'')?0.05:0.1)), LIMB=(SESS&&T().pc>0)?T().pc:N;
   const LUP=Math.round(LIMB*(1+LIMR)*100)/100, LDN=Math.round(LIMB*(1-LIMR)*100)/100;
   const overL=m=>{ const r=(meta[m.p]||metaOf(m)).role; return r==='卖'?(m.p>LUP+1e-9?'超涨停':''):(r==='接'&&m.p<LDN-1e-9?'超跌停':''); };
+  const topValid=m=>{ const r=(meta[m.p]||metaOf(m)).role; return !(r==='卖'&&m.p>LUP+1e-9||r==='接'&&m.p<LDN-1e-9); };
   const chip=m=>{   // 11-23 三次拍板：全量算 meta 供右下角徽章；带子里只摆两行小排
     const mm=metaOf(m); meta[m.p]=mm; const role=mm.role, gray=mm.gray, dn=mm.dn, col=mm.col;
     const hot=!dn&&!gray;   // 没发生＝亮红亮绿+辉光；已发生沉底变灰（进复盘那批）
@@ -1742,12 +1747,12 @@ function drawBand(){
   const FIN=ztPhaseJL()==='post';
   /* 12-05 今日/明日分行：明日路线只进 nextPool，不能再把顶部今日卖接整批替换。 */
   const nextPool=all0.filter(m=>m.routeDay==='tomorrow'||m.cards['明日']), showNext=FIN&&nextPool.length>0;
-  const live=FIN?topShow.filter(m=>!isTrig(m)):topShow.filter(m=>(!meta[m.p].dn||m.route)&&!isTrig(m));
+  const live=(FIN?topShow.filter(m=>!isTrig(m)):topShow.filter(m=>(!meta[m.p].dn||m.route)&&!isTrig(m))).filter(topValid);
   /* 11-23 用户「买卖共振价在哪里汇总，是不是也要整理」: 选 ×N 最多的3个，再按离现价近→远排；全部来源在五日卡下面清单(点「汇总›」跳过去) */
   const ov=m=>overL(m)?1:0;   /* 11-24lim: 超涨跌停的排后面 */
   let sells=live.filter(m=>meta[m.p].role==='卖'&&m.p>N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||a.p-b.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||a.p-b.p);
   let buys=live.filter(m=>meta[m.p].role==='接'&&m.p<N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||b.p-a.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||b.p-a.p);
-  const one=topAll0.filter(m=>m.t<2&&!m.force&&!m.done&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>!meta[m.p].dn);
+  const one=topAll0.filter(m=>m.t<2&&!m.force&&!m.done&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>!meta[m.p].dn&&topValid(m));
   if(sells.length<2) sells=sells.concat(one.filter(m=>m.p>N&&meta[m.p].role==='卖').sort((a,b)=>ov(a)-ov(b)||a.p-b.p).slice(0,2-sells.length));
   if(buys.length<2) buys=buys.concat(one.filter(m=>m.p<N&&meta[m.p].role==='接').sort((a,b)=>ov(a)-ov(b)||b.p-a.p).slice(0,2-buys.length));
   sells.sort((a,b)=>ov(a)-ov(b)); buys.sort((a,b)=>ov(a)-ov(b));
@@ -1761,7 +1766,7 @@ function drawBand(){
   let nextSells=[],nextBuys=[];
   if(showNext){
     nextPool.forEach(m=>{ if(!meta[m.p]) chip(m); });
-    const nl=nextPool.filter(m=>!isTrig(m));
+    const nl=nextPool.filter(m=>!isTrig(m)&&topValid(m));
     nextSells=nl.filter(m=>meta[m.p].role==='卖'&&m.p>N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||a.p-b.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||a.p-b.p);
     nextBuys=nl.filter(m=>meta[m.p].role==='接'&&m.p<N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||b.p-a.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||b.p-a.p);
   }
