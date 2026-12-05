@@ -1704,8 +1704,8 @@ function drawBand(){
   const TSBP_TOP=(tsb&&!tsb.stale)
     ?tsb.sells.map((p,i)=>({c:'五日图',k:'卖'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'}))
       .concat(tsb.buys.map((p,i)=>({c:'五日图',k:'接'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'}))):[];
-  const topMap={}, topFib=LIST.filter(x=>!x.anchor&&!/^(起点|终点|高点|低点|压力 C|支撑 C)/.test(String(x.k||'')));
-  topFib.concat(TRIR).concat(W5P).concat(TSBP_TOP).concat(SWL).forEach(x=>addTo(topMap,x));
+  const topMap={};
+  LIST.concat(TRIR).concat(W5P).concat(TSBP_TOP).concat(SWL).forEach(x=>addTo(topMap,x));
   const topAll0=Object.values(topMap), topAll=topAll0.filter(m=>m.t>=2||m.force);
   const topShow=topAll.filter(m=>!m.done).sort((a,b)=>b.t-a.t||a.p-b.p).concat(topAll.filter(m=>m.done).sort((a,b)=>b.t-a.t||a.p-b.p));
   LIST.concat(TRIR).concat(HAS5?[]:W5P).concat(MRP).concat(FAR).concat(TSBP).concat(SWL).concat(W5SEQ).forEach(x=>addTo(map,x));
@@ -1728,7 +1728,6 @@ function drawBand(){
   const LIMR=/^(30|68)/.test(st.code)?0.2:(/^(8|4|92)/.test(st.code)?0.3:(/ST/i.test(T().name||'')?0.05:0.1)), LIMB=(SESS&&T().pc>0)?T().pc:N;
   const LUP=Math.round(LIMB*(1+LIMR)*100)/100, LDN=Math.round(LIMB*(1-LIMR)*100)/100;
   const overL=m=>{ const r=(meta[m.p]||metaOf(m)).role; return r==='卖'?(m.p>LUP+1e-9?'超涨停':''):(r==='接'&&m.p<LDN-1e-9?'超跌停':''); };
-  const topValid=m=>{ const r=(meta[m.p]||metaOf(m)).role; return !(r==='卖'&&m.p>LUP+1e-9||r==='接'&&m.p<LDN-1e-9); };
   const chip=m=>{   // 11-23 三次拍板：全量算 meta 供右下角徽章；带子里只摆两行小排
     const mm=metaOf(m); meta[m.p]=mm; const role=mm.role, gray=mm.gray, dn=mm.dn, col=mm.col;
     const hot=!dn&&!gray;   // 没发生＝亮红亮绿+辉光；已发生沉底变灰（进复盘那批）
@@ -1747,12 +1746,12 @@ function drawBand(){
   const FIN=ztPhaseJL()==='post';
   /* 12-05 今日/明日分行：明日路线只进 nextPool，不能再把顶部今日卖接整批替换。 */
   const nextPool=all0.filter(m=>m.routeDay==='tomorrow'||m.cards['明日']), showNext=FIN&&nextPool.length>0;
-  const live=(FIN?topShow.filter(m=>!isTrig(m)):topShow.filter(m=>(!meta[m.p].dn||m.route)&&!isTrig(m))).filter(topValid);
+  const live=FIN?topShow.filter(m=>!isTrig(m)):topShow.filter(m=>(!meta[m.p].dn||m.route)&&!isTrig(m));
   /* 11-23 用户「买卖共振价在哪里汇总，是不是也要整理」: 选 ×N 最多的3个，再按离现价近→远排；全部来源在五日卡下面清单(点「汇总›」跳过去) */
   const ov=m=>overL(m)?1:0;   /* 11-24lim: 超涨跌停的排后面 */
   let sells=live.filter(m=>meta[m.p].role==='卖'&&m.p>N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||a.p-b.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||a.p-b.p);
   let buys=live.filter(m=>meta[m.p].role==='接'&&m.p<N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||b.p-a.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||b.p-a.p);
-  const one=topAll0.filter(m=>m.t<2&&!m.force&&!m.done&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>!meta[m.p].dn&&topValid(m));
+  const one=topAll0.filter(m=>m.t<2&&!m.force&&!m.done&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>!meta[m.p].dn);
   if(sells.length<2) sells=sells.concat(one.filter(m=>m.p>N&&meta[m.p].role==='卖').sort((a,b)=>ov(a)-ov(b)||a.p-b.p).slice(0,2-sells.length));
   if(buys.length<2) buys=buys.concat(one.filter(m=>m.p<N&&meta[m.p].role==='接').sort((a,b)=>ov(a)-ov(b)||b.p-a.p).slice(0,2-buys.length));
   sells.sort((a,b)=>ov(a)-ov(b)); buys.sort((a,b)=>ov(a)-ov(b));
@@ -1766,7 +1765,7 @@ function drawBand(){
   let nextSells=[],nextBuys=[];
   if(showNext){
     nextPool.forEach(m=>{ if(!meta[m.p]) chip(m); });
-    const nl=nextPool.filter(m=>!isTrig(m)&&topValid(m));
+    const nl=nextPool.filter(m=>!isTrig(m));
     nextSells=nl.filter(m=>meta[m.p].role==='卖'&&m.p>N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||a.p-b.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||a.p-b.p);
     nextBuys=nl.filter(m=>meta[m.p].role==='接'&&m.p<N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||b.p-a.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||b.p-a.p);
   }
