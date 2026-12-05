@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>流光 · 副图驾驶舱 1205c · 订单流防晃</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2319191d'/%3E%3Cpath d='M4 23 11 14l6 4 11-12' fill='none' stroke='%2368ead5' stroke-width='2'/%3E%3C/svg%3E"><meta name="theme-color" content="#151518"><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。">
+<title>流光 · 副图驾驶舱 1205d · 分时入口常显</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2319191d'/%3E%3Cpath d='M4 23 11 14l6 4 11-12' fill='none' stroke='%2368ead5' stroke-width='2'/%3E%3C/svg%3E"><meta name="theme-color" content="#151518"><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。">
 <!-- ftj.html v1 (11-25) 副图体检: 上传东财/腾讯/通达信/csv 数据(日线·分钟·分时·主力资金) → 每个副图单测 + 汇总(国家队卡式)。
      公式=作战屏/K线表同一份 jl_huo/jl_sx/jl_zd/jl_hy/jl_dk.js + jl_rso.js(拷自 ks.html, tools/bt/ftj_1125/rso_parity.js 0差异)。
      ftj v2 (11-25晚) F-FTJ2 口径新增(全部没回测只显示, 数据只在本机算): ATR(14,Wilder)副图 / 缺口(跳空0.5%=昨收→今开·影线跌回缺口底即补完 + FVG三蜡烛·同K站口径·缺口力度=高度÷ATR14) /
@@ -2489,7 +2489,10 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
       return '<button data-tab="' + k + '" class="' + (UI.tab === k ? 'on' : '') + (dim ? ' dim' : '') + '">' + k + '</button>';
     }).join('');
     var lvs = D ? Object.keys(D.sets).sort(function (a, b) { return (a === '日' ? 1e4 : parseInt(a, 10)) - (b === '日' ? 1e4 : parseInt(b, 10)); }) : [];
-    $('lvs').innerHTML = lvs.length > 1 ? lvs.map(function (l) { return '<button data-lv="' + l + '"' + (UI.lv === l ? ' class="on"' : '') + '>' + (l === '1分' ? '1分/分时' : l) + '</button>'; }).join('') : '';
+    var autoPeriods = document.body.classList.contains('jlAutoEntry');
+    if (autoPeriods) ['日','15分','5分','1分'].forEach(function(l){if(lvs.indexOf(l)<0)lvs.push(l)});
+    lvs.sort(function(a,b){return (a==='日'?1e4:parseInt(a,10))-(b==='日'?1e4:parseInt(b,10))});
+    $('lvs').innerHTML = lvs.length > 1 ? lvs.map(function (l) { var missing=autoPeriods&&(!D||!D.sets[l]);return '<button data-lv="' + l + '"' + (UI.lv === l ? ' class="on"' : '') + (missing?' data-missing="1" aria-label="加载'+(l === '1分' ? '1分/分时' : l)+'"':'') + '>' + (l === '1分' ? '1分/分时' : l) + '</button>'; }).join('') : '';
     $('lvs').style.display = lvs.length > 1 ? '' : 'none';
   }
   function head() {
@@ -3059,7 +3062,7 @@ else if (UI.tab === '波段') drawWave(C);
     if (t.dataset.xkb) { xkbCsv(); return; }
     if (t.dataset.xzl) { xzlCsv(); return; }
     if (t.dataset.tab) { UI.tab = t.dataset.tab; UI.rows = 8; }
-    else if (t.dataset.lv) { UI.lv = t.dataset.lv; UI.rows = 8; }
+    else if (t.dataset.lv) { var nextLv=t.dataset.lv;if(document.body.classList.contains('jlAutoEntry')&&(!D||!D.sets[nextLv])){if(W.jlRequestPeriodJL)W.jlRequestPeriodJL(nextLv);return}UI.lv = nextLv; UI.rows = 8; }
     else if (t.dataset.more) UI.rows = (UI.rows || 8) + 200;
     else if (t.dataset.clr) { D = null; CC = {}; try { localStorage.removeItem(SK); } catch (e2) { } $('main').innerHTML = '<div class="card empty">已清空，重新上传</div>'; mkTabs(); $('tName').textContent = '副图体检'; $('tRng').textContent = ''; return; }
     else if (t.dataset.cap) { var v = parseFloat(($('capIn') || {}).value); if (v > 0 && D && D.code) { D.cap = v * 1e8; D.capSrc = '手填'; CC = {}; saveCapCache(D.code, D.cap, '手填'); try { localStorage.setItem(SK, JSON.stringify(D)); } catch (e3) { } } }
@@ -4214,23 +4217,25 @@ var fromJL=query.get('from');if(fromJL==='watch'||fromJL==='home'){var back=docu
 function autoStatus(msg,err){var el=$('jlAutoStatus');if(!el)return;el.textContent=msg;el.classList.toggle('on',!!msg);el.classList.toggle('err',!!err)}
 function autoFailure(msg){msg=String(msg||'').replace(/Failed to fetch/gi,'网络被拦截，接口连不上');var D=FTJ.data();$('dataMode').textContent='OFFLINE / 无更新';if(D&&D.code===autoCode&&D.sets&&D.sets['日']){S.cursor=(getC()||{n:1}).n-1;refresh(true);autoStatus(msg+' 已保留本机旧数据，截至 '+D.sets['日'][D.sets['日'].length-1].t+'；可重进更新或上传 CSV。',true);return}S.C=null;drawEmpty();$('main').innerHTML='<div class="card empty waveError"><b>当前股票数据加载失败</b><br>'+esc(msg)+'<br>没有旧缓存时不使用演示数据冒充。请联网重进，或点上方“导入数据”上传行情 CSV；资金会按股票代码和日期对齐。</div>';autoStatus(msg,true)}
 function absorbPayload(d){return{code:autoCode.slice(-6),name:autoName||autoCode,file:'金粼自动日线',barsSource:'腾讯前复权日线',fundSource:d.fundSource||'东财',fundsAsOf:d.fundsAsOf||'',fundNote:d.fundNote||'',k:(d.bars||[]).map(function(b){return{t:String(b.d).replace(/\D/g,''),o:+b.o,h:+b.h,l:+b.l,c:+b.c,v:+b.v,amt:+b.a||0}}).filter(function(b){return b.t.length===8&&b.o>0&&b.h>0&&b.l>0&&b.c>0}),ff:(d.funds||[]).map(function(f){return{t:String(f.d).replace(/\D/g,''),main:f.main==null?NaN:+f.main,mainPct:f.mainPct,estimated:!!f.estimated,source:f.source||d.fundSource||'东财'}}).filter(function(f){return f.t.length===8&&isFinite(f.main)})}}
-/* 12-05b: 自动加载后一并拉腾讯 15分/5分/1分(各最多800根), 图下出现周期按钮; 任一失败不影响日线 */
-function loadAutoMinutes(ticket){
+/* 12-05d: 周期入口常显；后台拉全部，点未到货周期时单路补拉并自动切换；不拿演示数据冒充。 */
+function loadAutoMinutes(ticket,only){
   if(ticket!==autoTicket||!window.JLHL||!JLHL.getJ||navigator.onLine===false)return;
   var p=JLHL.pfx(autoCode);
-  [['15分','m15'],['5分','m5'],['1分','m1']].forEach(function(w){
+  [['15分','m15'],['5分','m5'],['1分','m1']].filter(function(w){return !only||w[0]===only}).forEach(function(w){
     JLHL.getJ('/appstock/app/kline/mkline?param='+p+','+w[1]+',,800').then(function(j){
       if(ticket!==autoTicket)return;
       var k=JLHL.rowsM(j,p,w[1]).map(JLHL.toBar).filter(function(b){return /^\d{12}$/.test(b.t)&&b.o>0});
-      if(!k.length)return;
-      var keep=FTJ.ui.lv;   /* merge 会把当前周期切到新并入的周期, 这里保持用户原来看的周期 */
+      if(!k.length)throw Error('empty '+w[0]);
+      var keep=only?w[0]:FTJ.ui.lv;   /* 后台到货不打断当前周期；用户点谁，到货就切谁 */
       FTJ.merge([{code:autoCode.slice(-6),name:autoName||autoCode,file:'腾讯'+w[0]+'线(自动)',barsSource:'腾讯分钟线',k:k,ff:[]}]);
       if(keep&&FTJ.data()&&FTJ.data().sets[keep]){FTJ.ui.lv=keep;FTJ.draw()}   /* draw() 重画周期按钮、标题和当前页签 */
       if(S.C)refresh(true);
-    }).catch(function(){});
+      if(only)autoStatus('已切换 '+(w[0]==='1分'?'1分/分时':w[0])+' · 腾讯真实分钟K '+k.length+' 根。');
+    }).catch(function(){if(only&&ticket===autoTicket)autoStatus(w[0]+' 分钟数据暂未取到，请稍后点按重试。',true)});
   });
 }
-function startAuto(){var ticket=++autoTicket,D=FTJ.data();document.body.classList.add('jlAutoEntry');$('dataMode').textContent='JINLIN / 加载中';FTJ.ui.tab='波段';FTJ.ui.lv='日';if(D&&D.code===autoCode&&D.sets&&D.sets['日']){S.cursor=(getC()||{n:1}).n-1;refresh(true);autoStatus('正在后台更新 '+autoName+' '+autoCode+'；当前先显示本机数据，截至 '+D.sets['日'][D.sets['日'].length-1].t+'。')}else{S.C=null;drawEmpty();$('main').innerHTML='<div class="card empty">正在加载 '+esc(autoName||autoCode)+' '+esc(autoCode)+' 的日 K 与日级资金…<br>不会载入演示数据，也可随时上传 CSV 接管。</div>';autoStatus('正在加载完整历史日线与资金，请稍候。')}
+window.jlRequestPeriodJL=function(lv){autoStatus('正在加载 '+(lv==='1分'?'1分/分时':lv)+' 真实分钟K，到货后自动切换。');loadAutoMinutes(autoTicket,lv)};
+function startAuto(){var ticket=++autoTicket,D=FTJ.data();document.body.classList.add('jlAutoEntry');$('dataMode').textContent='JINLIN / 加载中';FTJ.ui.tab='波段';FTJ.ui.lv='日';FTJ.draw();if(D&&D.code===autoCode&&D.sets&&D.sets['日']){S.cursor=(getC()||{n:1}).n-1;refresh(true);autoStatus('正在后台更新 '+autoName+' '+autoCode+'；当前先显示本机数据，截至 '+D.sets['日'][D.sets['日'].length-1].t+'。')}else{S.C=null;drawEmpty();$('main').innerHTML='<div class="card empty">正在加载 '+esc(autoName||autoCode)+' '+esc(autoCode)+' 的日 K 与日级资金…<br>不会载入演示数据，也可随时上传 CSV 接管。</div>';autoStatus('正在加载完整历史日线与资金，请稍候。')}
  if(navigator.onLine===false){autoFailure('设备离线，已跳过联网。');return}
  if(!window.JLAbsorb||typeof window.JLAbsorb.load!=='function'){autoFailure('波段数据模块未加载。');return}
  window.JLAbsorb.load(autoCode).then(function(d){if(ticket!==autoTicket)return;var p=absorbPayload(d||{});if(!p.k.length){autoFailure((d&&d.error)||'日 K 与资金接口暂不可用。');return}FTJ.replace(p);S.cursor=(getC()||{n:1}).n-1;refresh(true);loadAutoMinutes(ticket);var end=p.k[p.k.length-1].t,endISO=end.slice(0,4)+'-'+end.slice(4,6)+'-'+end.slice(6,8),fundEnd=d.fundsAsOf||(p.ff.length?p.ff[p.ff.length-1].t:''),fundISO=fundEnd&&fundEnd.length===8?fundEnd.slice(0,4)+'-'+fundEnd.slice(4,6)+'-'+fundEnd.slice(6,8):fundEnd,note=p.fundSource==='Wind 历史资金'?'金额为原始值；占比仅作估算':'金额为原始值；估算项单独标注',msg='行情 '+(p.barsSource||'腾讯前复权日线')+' · '+p.k.length+' 根 · 截至 '+endISO+'；资金 '+(p.fundSource||'未取到')+(fundISO?' · 截至 '+fundISO:'')+'。'+note;if(d&&d.error&&d.error!=='数据接口未连接')autoStatus(msg+'。部分接口未更新：'+String(d.error).replace(/Failed to fetch/gi,'网络被拦截，接口连不上')+'；旧数据已保留。',true);else autoStatus(msg)}).catch(function(e){if(ticket===autoTicket)autoFailure(e&&e.message||'网络连接失败。')})}
