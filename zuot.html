@@ -482,6 +482,7 @@ function stackLabels(items){ // items:[{y}] → 每个加 .t（字的基线）�
 function fibCard(id,c){
   const N=NOW(), s=S(), W=400, X0=150, XR=W-6, L=12, PR=X0-14;
   const rows=c.rows.slice().sort((a,b)=>b.p-a.p), RV=c.segKey?hitReviewDataJL():null;
+  rows.forEach(r=>{ r.topDone=!!r.done; });
   if(RV) rows.forEach(r=>{ const ev=RV.map[c.segKey+'|'+r.k+'|'+r.p.toFixed(2)]; if(ev){ r.hitT=ev.hitT; r.done=true; } });
   const ps=rows.map(r=>r.p).concat(c.path.map(p=>p[0]),[N]);
   const hi=Math.max(...ps), lo=Math.min(...ps), H=Math.max(180,rows.length*27+34), Y=p=>16+(hi-p)/((hi-lo)||1)*(H-30);
@@ -517,7 +518,7 @@ function fibCard(id,c){
   });
   { const mt=Math.max(...it.map(x=>x.t||0)); if(mt+8>H) sv=sv.replace('viewBox="0 0 '+W+' '+H+'"','viewBox="0 0 '+W+' '+Math.ceil(mt+8)+'"'); }   /* 11-23 用户「终点/2.618 被截一半」 */
   sv+='<circle cx="'+PR+'" cy="'+Y(N)+'" r="4.5" fill="#0b131d" stroke="#fff" stroke-width="1.6"/></svg>';
-  rows.forEach(r=>BAND.list.push({c:c.band||c.short,k:r.k,p:r.p,anchor:!!r.anchor,done:!!r.done,hitT:r.hitT||'',segKey:c.segKey||''}));   // 锚点(起点A/高点/低点/终点)也是真档位：20.20 共振要能查
+  rows.forEach(r=>BAND.list.push({c:c.band||c.short,k:r.k,p:r.p,anchor:!!r.anchor,done:!!r.done,topDone:!!r.topDone,hitT:r.hitT||'',segKey:c.segKey||''}));   // 锚点(起点A/高点/低点/终点)也是真档位：20.20 共振要能查
   if(id==='f0') sv='<div class="zoom" id="zm_'+id+'">'+sv+'</div>';
   $(id).className='slide'+(c.cls?' '+c.cls:'');
   $(id).innerHTML='<div class="fh"><div class="l"><div class="ft">'+c.title+'<span class="tg">'+c.tag+'</span></div><div class="fs">'+c.sub+' · '+c.date+'</div><button class="fold" data-fold="'+id+'">▾</button></div></div>'
@@ -1525,7 +1526,7 @@ function realTouch(p,role,N){
     const d=String(b[0]).slice(0,10), rec=days[d]||(days[d]=[0,1e9]);   /* 11-23: 日K接实时后有跨年数据，按 MM-DD 排序会把去年12月排到最后 → 改整日期 */
     if(b[2]>rec[0])rec[0]=b[2]; if(b[3]<rec[1])rec[1]=b[3];
   });
-  { const T0=T(), td=TODAY; if(T0.dh>0||T0.dl>0){ const r=days[td]||(days[td]=[0,1e9]); if(T0.dh>r[0]) r[0]=T0.dh; if(T0.dl>0&&T0.dl<r[1]) r[1]=T0.dl; } }   /* 今日最高最低(行情)也算 */
+  { const T0=T(), td=TODAY, a=String(T0.at||''), qd=/^\d{4}-\d{2}-\d{2}/.test(a)?a.slice(0,10):(/^\d{2}-\d{2}/.test(a)?td.slice(0,4)+'-'+a.slice(0,5):''); if(qd===td&&(T0.dh>0||T0.dl>0)){ const r=days[td]||(days[td]=[0,1e9]); if(T0.dh>r[0]) r[0]=T0.dh; if(T0.dl>0&&T0.dl<r[1]) r[1]=T0.dl; } }   /* 只有报价本身属于今天，最高最低才进今日到价；旧报价不得污染新交易日 */
   const ds0=Object.keys(days).sort(), ds=(ds0.indexOf(TODAY)>-1?ds0:ds0.concat([TODAY])).slice(-TOUCH_DAYS).filter(d=>days[d]);   /* 11-23s 今天还没K时不拿昨天的碰价算到过 */
   return ds.some(d=> role==='卖' ? days[d][0]>=p-1e-9 : days[d][1]<=p+1e-9 );
 }
@@ -1704,8 +1705,8 @@ function drawBand(){
   const TSBP_TOP=(tsb&&!tsb.stale)
     ?tsb.sells.map((p,i)=>({c:'五日图',k:'卖'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'}))
       .concat(tsb.buys.map((p,i)=>({c:'五日图',k:'接'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'}))):[];
-  const topMap={};
-  LIST.concat(TRIR).concat(W5P).concat(TSBP_TOP).concat(SWL).forEach(x=>addTo(topMap,x));
+  const topMap={}, topList=LIST.map(x=>x.topDone!==undefined?Object.assign({},x,{done:!!x.topDone}):x);
+  topList.concat(TRIR).concat(W5P).concat(TSBP_TOP).concat(SWL).forEach(x=>addTo(topMap,x));
   const topAll0=Object.values(topMap), topAll=topAll0.filter(m=>m.t>=2||m.force);
   const topShow=topAll.filter(m=>!m.done).sort((a,b)=>b.t-a.t||a.p-b.p).concat(topAll.filter(m=>m.done).sort((a,b)=>b.t-a.t||a.p-b.p));
   LIST.concat(TRIR).concat(HAS5?[]:W5P).concat(MRP).concat(FAR).concat(TSBP).concat(SWL).concat(W5SEQ).forEach(x=>addTo(map,x));
@@ -1752,8 +1753,8 @@ function drawBand(){
   let sells=live.filter(m=>meta[m.p].role==='卖'&&m.p>N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||a.p-b.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||a.p-b.p);
   let buys=live.filter(m=>meta[m.p].role==='接'&&m.p<N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||b.p-a.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||b.p-a.p);
   const one=topAll0.filter(m=>m.t<2&&!m.force&&!m.done&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>!meta[m.p].dn);
-  if(sells.length<2) sells=sells.concat(one.filter(m=>m.p>N&&meta[m.p].role==='卖').sort((a,b)=>ov(a)-ov(b)||a.p-b.p).slice(0,2-sells.length));
-  if(buys.length<2) buys=buys.concat(one.filter(m=>m.p<N&&meta[m.p].role==='接').sort((a,b)=>ov(a)-ov(b)||b.p-a.p).slice(0,2-buys.length));
+  if(sells.length<3) sells=sells.concat(one.filter(m=>m.p>N&&meta[m.p].role==='卖').sort((a,b)=>ov(a)-ov(b)||a.p-b.p).slice(0,3-sells.length));
+  if(buys.length<3) buys=buys.concat(one.filter(m=>m.p<N&&meta[m.p].role==='接').sort((a,b)=>ov(a)-ov(b)||b.p-a.p).slice(0,3-buys.length));
   sells.sort((a,b)=>ov(a)-ov(b)); buys.sort((a,b)=>ov(a)-ov(b));
   /* 盘中仍走原有开盘前快照+15分新确认组；收盘后锁定本机本次会话已认定的今日顶部价。
      按股票+交易日分键，后台报价/K线/五日迟到回调只重画，不改写已认定价；不写死任何价格。 */
