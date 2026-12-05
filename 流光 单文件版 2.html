@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>流光 · 副图驾驶舱</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2319191d'/%3E%3Cpath d='M4 23 11 14l6 4 11-12' fill='none' stroke='%2368ead5' stroke-width='2'/%3E%3C/svg%3E"><meta name="theme-color" content="#151518"><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。">
+<title>流光 · 副图驾驶舱 1205c · 订单流防晃</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2319191d'/%3E%3Cpath d='M4 23 11 14l6 4 11-12' fill='none' stroke='%2368ead5' stroke-width='2'/%3E%3C/svg%3E"><meta name="theme-color" content="#151518"><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。">
 <!-- ftj.html v1 (11-25) 副图体检: 上传东财/腾讯/通达信/csv 数据(日线·分钟·分时·主力资金) → 每个副图单测 + 汇总(国家队卡式)。
      公式=作战屏/K线表同一份 jl_huo/jl_sx/jl_zd/jl_hy/jl_dk.js + jl_rso.js(拷自 ks.html, tools/bt/ftj_1125/rso_parity.js 0差异)。
      ftj v2 (11-25晚) F-FTJ2 口径新增(全部没回测只显示, 数据只在本机算): ATR(14,Wilder)副图 / 缺口(跳空0.5%=昨收→今开·影线跌回缺口底即补完 + FVG三蜡烛·同K站口径·缺口力度=高度÷ATR14) /
@@ -165,6 +165,8 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
 /* 12-05: 手机上图表按钮从右下角(压K线和横轴)挪到右上角；开高低低收读数挪到左上角(装饰性的 KLINE 角标让位)；3D 模式仍用原来的位置 */
 #mRange{white-space:normal;overflow-wrap:anywhere}
 @media(max-width:760px){.stage:not(.t3d) .stageTools{top:10px;bottom:auto}.stage:not(.t3d) .stageBadge{display:none}.stage:not(.t3d) .stageReadout{left:14px;right:auto;top:10px;text-align:left}.stageToolbar{flex-wrap:wrap}.stageToolbar .hint{display:block;flex:1 0 100%;text-align:right;margin:-2px 0 -4px;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+#recentRead{height:411px;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+@media(max-width:760px){#recentRead{height:499px}}
 </style></head>
 <body><div class="ph">
 <header class="shellHead">
@@ -2479,7 +2481,7 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
 
   function mkTabs() {
     var C = D && D.sets[UI.lv] ? compute(UI.lv) : null;
-    $('tabs').innerHTML = ['波段', '汇总','波段位置'].concat(KS).concat(SPEC).map(function (k) {
+    $('tabs').innerHTML = ['波段', '汇总','波段位置','订单流'].concat(KS).concat(SPEC).map(function (k) {
       var dim = C && KS.indexOf(k) >= 0 && !C.sig[k];
       if (k === 'ATR') dim = !C || C.n < 15;
       if (k === '做T') dim = !TT.length;
@@ -3034,7 +3036,8 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     }
     mkTabs(); head();
     var C = compute(UI.lv); LY = C.B[C.n - 1].t.slice(0, 4);
-    if (UI.tab === '波段') drawWave(C);
+    if (UI.tab === '订单流') { if(W.LGOrderFlow) W.LGOrderFlow.mount($('main'),D); else $('main').innerHTML='<div class="card empty">订单流模块未加载</div>'; }
+else if (UI.tab === '波段') drawWave(C);
     else if (UI.tab === '汇总') drawSum(C);
     else if (UI.tab === '波段位置') { $('main').innerHTML='<div id="waveTabMount"></div>'; if(W.FTJRenderWavePane)W.FTJRenderWavePane(); }
     else if (UI.tab === 'ATR') drawAtr(C);
@@ -4046,7 +4049,7 @@ function recentAnalysis(C,i){
 }
 function tradeHTML(C,i){
  var w=S.wave||{},rule=w.rule,daily=w.daily,R=rule&&daily&&dailySnapshot(daily).rules?dailySnapshot(daily).rules.rows:null;
- if(!rule||!R||!R.length)return '';
+ if(!rule||!R||!R.length)return '<section class="tradeRead tradeReadEmpty"><div class="tradeHead"><b>规则进出 · 当前时点无样本</b><span>历史规则复盘，非实盘成交</span></div><p>当前 K 线之前没有可复核的规则记录。</p></section>';
  if(rule.bi==null)return '<section class="tradeRead"><div class="tradeHead"><b>规则进出 · 尚未形成进场参考</b><span>历史规则复盘，非实盘成交</span></div><p>截至 '+esc(rule.row.d)+'，原规则没有可复核的进场开盘价；未触发不等于没有涨跌。</p></section>';
  var end=rule.ei!=null?rule.ei:Math.min(w.di,R.length-1),seg=R.slice(rule.bi,end+1),last=rule.exit!=null?rule.exit:R[end].c,pnl=(last/rule.entry-1)*100;
  var hi=Math.max.apply(null,seg.map(function(x){return x.h;})),lo=Math.min.apply(null,seg.map(function(x){return x.l;})),status=rule.ei!=null?(rule.expired?'已到期':'已退出'):'跟踪中';
@@ -4058,7 +4061,7 @@ function renderRecent(C,i){
  var a=recentAnalysis(C,i),alerts=turnAlerts(C,i);
  var returns='<div class="recentReturns">'+a.rets.map(function(r){return'<div><small>近'+r.n+a.unit+'</small><b class="'+(r.v==null?'':r.v>=0?'upText':'downText')+'">'+(r.v==null?'—':(r.v>=0?'+':'')+fmt(r.v,1)+'%')+'</b></div>'}).join('')+'</div>';
  var basis='<p class="recentWhy"><b>依据：</b>'+esc(a.why.join('；'))+'。距近20'+a.unit+'高点 '+fmt(a.dd,1)+'%。</p>',warn='',missing='';
- if(alerts.length)warn='<div class="turnAlerts"><b>当前转弱依据（不是历史提醒）</b><span>'+alerts.map(function(x){var name=x.split(/[「H]/)[0];return ['三线','趋势','DK','庄控','RSO','主力资金','乖离'].includes(name)?'<button type="button" data-inspect="'+name+'">'+esc(x)+'</button>':esc(x)}).join(' ')+'</span></div>';
+ if(alerts.length)warn='<div class="turnAlerts"><b>当前转弱依据（不是历史提醒）</b><span>'+alerts.map(function(x){var name=x.split(/[「H]/)[0];return ['三线','趋势','DK','庄控','RSO','主力资金','乖离'].includes(name)?'<button type="button" data-inspect="'+name+'">'+esc(x)+'</button>':esc(x)}).join(' ')+'</span></div>';else warn='<div class="turnAlerts quiet"><b>当前转弱依据（不是历史提醒）</b><span>当前 K 线无转弱提醒。</span></div>';
  if(a.flow5==null)missing='<div class="recentMissing">'+(FTJ.data()&&FTJ.data().ffPending?'正在自动补日线主力资金，拉到后按日期对齐。':'近5根主力净额不完整，资金项未计入。')+'</div>';
  try{var D=FTJ.data();if(D&&D.code)localStorage.setItem('jl_cockpit_state_v1',JSON.stringify({code:D.code,lv:C.lv,end:String(C.B[i].t),at:Date.now(),latest:i===C.n-1,state:a.state,why:a.why,alerts:alerts}))}catch(eShare){}
  $('recentRead').innerHTML=returns+verdictHTML(C,i,a)+tradeHTML(C,i)+warn+'<details class="vWhy"><summary>看依据</summary>'+basis+missing+'</details>'
@@ -4239,4 +4242,225 @@ resize();if(/^(?:(?:sh|sz|bj)?\d{6})$/.test(autoCode))startAuto();else if(!FTJ.d
 try{if(window.matchMedia&&matchMedia('(max-width:760px)').matches){var hintEl=document.getElementById('stageHint');if(hintEl)hintEl.textContent='横拖看历史 · 点K线选中'}}
 catch(e){}
 </script>
+<style>
+/* 流光订单流：苹果风亮白版。全部样式限定在 ofRoot 内，不覆盖原公式与其他页签。 */
+#main .ofRoot{--ofBg:#050505;--ofPanel:#111113;--ofPanel2:#1c1c1e;--ofLine:#343437;--ofWhite:#fff;--ofSoft:#f5f5f7;--ofBlue:#0a84ff;--ofCyan:#64d2ff;--ofUp:#ff453a;--ofDown:#32d74b;color:var(--ofWhite);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+#main .ofRoot *{box-sizing:border-box}
+#main .ofRoot button,#main .ofRoot input{font:inherit}
+#main .ofRoot button{cursor:pointer;color:var(--ofWhite);transition:background-color .16s ease,transform .16s ease,border-color .16s ease}
+#main .ofRoot button:active:not(:disabled){transform:scale(.97)}
+#main .ofRoot button:focus-visible,#main .ofRoot input:focus-visible,#main .ofRoot summary:focus-visible{outline:2px solid var(--ofCyan);outline-offset:3px}
+#main .ofRoot button:disabled{opacity:.45;cursor:not-allowed}
+#main .ofRoot .ofShell{background:var(--ofBg);border:1px solid var(--ofLine);border-radius:22px;padding:16px;overflow:hidden}
+#main .ofRoot .ofTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+#main .ofRoot .ofTitle{font-size:20px;font-weight:700;letter-spacing:-.03em;color:var(--ofWhite)}
+#main .ofRoot .ofBadge{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:1.4;color:var(--ofWhite);background:var(--ofPanel2);border-radius:999px;padding:5px 10px}
+#main .ofRoot .ofBadge:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ofCyan)}
+#main .ofRoot .ofCode{margin-left:auto;text-align:right;color:var(--ofWhite);font-size:12px}
+#main .ofRoot .ofCode b{display:block;font-size:13px}
+#main .ofRoot .ofControls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+#main .ofRoot .ofSeg{display:flex;gap:3px;padding:3px;background:var(--ofPanel2);border-radius:12px;border:1px solid var(--ofLine)}
+#main .ofRoot .ofSeg button{border:0;background:transparent;border-radius:9px;min-height:38px;padding:7px 13px;color:var(--ofWhite)}
+#main .ofRoot .ofSeg button:hover{background:#2c2c2e}
+#main .ofRoot .ofSeg button[aria-pressed="true"]{background:var(--ofBlue);color:#fff}
+#main .ofRoot .ofExport{margin-left:auto;min-height:44px;padding:8px 15px;border:1px solid var(--ofLine);border-radius:12px;background:var(--ofPanel2);color:var(--ofWhite)}
+#main .ofRoot .ofExport:hover{border-color:var(--ofCyan);background:#2c2c2e}
+#main .ofRoot .ofHero{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:4px 0 16px}
+#main .ofRoot .ofHeroName small{display:block;color:var(--ofSoft);font-size:12px}
+#main .ofRoot .ofHeroName b{display:block;color:var(--ofWhite);font-size:24px;line-height:1.25;font-weight:650}
+#main .ofRoot .ofPrice{display:flex;align-items:baseline;gap:10px}
+#main .ofRoot .ofPrice strong{font:600 38px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.055em;color:var(--ofWhite)}
+#main .ofRoot .ofPrice span{font-size:13px;font-weight:650}
+#main .ofRoot .ofUp{color:var(--ofUp)}#main .ofRoot .ofDown{color:var(--ofDown)}#main .ofRoot .ofCyan{color:var(--ofCyan)}#main .ofRoot .ofSoft{color:var(--ofSoft)}
+#main .ofRoot .ofNote{margin-left:auto;max-width:330px;font-size:12px;line-height:1.65;color:var(--ofSoft)}
+#main .ofRoot .ofNote b{color:var(--ofWhite)}
+#main .ofRoot .ofMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--ofPanel);border:1px solid var(--ofLine);border-radius:18px;overflow:hidden;margin-bottom:12px}
+#main .ofRoot .ofMetric{padding:13px 12px;border-bottom:1px solid var(--ofLine)}
+#main .ofRoot .ofMetric:nth-child(odd){border-right:1px solid var(--ofLine)}
+#main .ofRoot .ofMetric small{display:block;color:var(--ofWhite);font-size:12px;line-height:1.45}
+#main .ofRoot .ofMetric b{display:block;font-size:21px;line-height:1.5;font-weight:650;letter-spacing:-.035em}
+#main .ofRoot .ofMetric em{display:block;font-style:normal;color:var(--ofSoft);font-size:11px;line-height:1.45}
+#main .ofRoot .ofGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+#main .ofRoot .ofPanel{background:var(--ofPanel);border:1px solid var(--ofLine);border-radius:18px;overflow:hidden;min-width:0}
+#main .ofRoot .ofPanelHead{display:flex;align-items:center;gap:8px;min-height:48px;padding:9px 13px;border-bottom:1px solid var(--ofLine)}
+#main .ofRoot .ofPanelHead h3{font-size:14px;line-height:1.4;font-weight:650;color:var(--ofWhite);margin:0;white-space:nowrap}
+#main .ofRoot .ofPanelHead small{color:var(--ofSoft);font-size:11px}
+#main .ofRoot .ofPanelHead .ofRight{margin-left:auto;color:var(--ofWhite);font-size:11px;text-align:right}
+#main .ofRoot .ofChart{padding:8px 4px 0}
+#main .ofRoot .ofChart svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
+#main .ofRoot .ofGridLine{stroke:#3a3a3c;stroke-width:1;vector-effect:non-scaling-stroke}
+#main .ofRoot .ofAxisText{fill:#fff;font:11px -apple-system,BlinkMacSystemFont,sans-serif}
+#main .ofRoot .ofPriceLine{fill:none;stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}
+#main .ofRoot .ofCvdLine{fill:none;stroke:var(--ofCyan);stroke-width:2;vector-effect:non-scaling-stroke}
+#main .ofRoot .ofZero{stroke:#f5f5f7;stroke-width:1;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
+#main .ofRoot .ofCursor{stroke:#fff;stroke-width:1;stroke-dasharray:3 3;vector-effect:non-scaling-stroke}
+#main .ofRoot .ofSignalDot{stroke:var(--ofPanel);stroke-width:2;vector-effect:non-scaling-stroke}
+#main .ofRoot .ofLegend{display:flex;gap:14px;flex-wrap:wrap;padding:5px 13px 12px;color:var(--ofWhite);font-size:12px}
+#main .ofRoot .ofLegend span{display:flex;align-items:center;gap:6px}
+#main .ofRoot .ofLegend i{display:inline-block;width:16px;height:2px;background:currentColor}
+#main .ofRoot .ofPlayback{display:grid;grid-template-columns:44px 44px minmax(0,1fr) 52px;align-items:center;gap:8px;padding:11px 12px;border-top:1px solid var(--ofLine)}
+#main .ofRoot .ofIcon{width:44px;height:44px;border:0;border-radius:50%;background:var(--ofPanel2);display:grid;place-items:center}
+#main .ofRoot .ofIcon:hover{background:#343437}
+#main .ofRoot .ofIcon svg{width:18px;height:18px;fill:#fff}
+#main .ofRoot .ofRange{width:100%;height:44px;accent-color:var(--ofBlue);cursor:pointer}
+#main .ofRoot .ofSpeed{height:44px;border:0;border-radius:12px;background:var(--ofPanel2);color:#fff}
+#main .ofRoot .ofSide{display:grid;gap:12px;align-content:start}
+#main .ofRoot .ofBookBody{padding:9px 13px 14px}
+#main .ofRoot .ofBookRow{position:relative;display:grid;grid-template-columns:42px 1fr 74px;gap:8px;min-height:30px;align-items:center;font-size:13px;color:var(--ofWhite)}
+#main .ofRoot .ofBookRow .ofDepth{position:absolute;right:0;top:4px;bottom:4px;opacity:.13;pointer-events:none}
+#main .ofRoot .ofBookRow>*:not(.ofDepth){position:relative}
+#main .ofRoot .ofBookRow span:nth-child(3){text-align:right}
+#main .ofRoot .ofBookMid{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--ofLine);border-bottom:1px solid var(--ofLine);margin:5px 0;color:var(--ofWhite);font-size:12px}
+#main .ofRoot .ofBookMid b{font-size:15px}
+#main .ofRoot .ofImbalance{margin-top:13px}
+#main .ofRoot .ofImbalanceLabel{display:flex;justify-content:space-between;color:var(--ofWhite);font-size:12px}
+#main .ofRoot .ofImbalanceTrack{display:flex;height:6px;margin-top:8px;background:var(--ofDown);border-radius:999px;overflow:hidden}
+#main .ofRoot .ofImbalanceTrack i{display:block;height:100%;background:var(--ofUp);transition:width .2s ease}
+#main .ofRoot .ofVoteBody{padding:14px}
+#main .ofRoot .ofScoreLine{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+#main .ofRoot .ofScoreLine strong{font-size:32px;line-height:1;font-weight:700;letter-spacing:-.04em}
+#main .ofRoot .ofScoreLine span{font-size:13px;color:var(--ofWhite)}
+#main .ofRoot .ofVoteRow{display:grid;grid-template-columns:82px 1fr 52px;gap:8px;align-items:center;min-height:34px;font-size:13px;color:var(--ofWhite)}
+#main .ofRoot .ofVoteTrack{height:4px;background:#3a3a3c;border-radius:999px;overflow:hidden}
+#main .ofRoot .ofVoteTrack i{display:block;height:100%;width:0;border-radius:999px}
+#main .ofRoot .ofVoteTrack i.pos{background:var(--ofUp);width:100%}#main .ofRoot .ofVoteTrack i.neg{background:var(--ofDown);width:100%}
+#main .ofRoot .ofVoteRow b{text-align:right;font-weight:600}
+#main .ofRoot .ofVoteFoot{border-top:1px solid var(--ofLine);margin-top:10px;padding-top:11px;color:var(--ofSoft);font-size:12px;line-height:1.65}
+#main .ofRoot .ofBottom{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+#main .ofRoot .ofTapeList,#main .ofRoot .ofSignalList{list-style:none;margin:0;padding:0}
+#main .ofRoot .ofTapeRow{display:grid;grid-template-columns:62px 56px 64px 1fr;gap:6px;align-items:center;min-height:40px;padding:5px 13px;border-bottom:1px solid var(--ofLine);font-size:13px;color:var(--ofWhite)}
+#main .ofRoot .ofTapeRow:last-child{border-bottom:0}
+#main .ofRoot .ofTapeRow .ofAmt{text-align:right}
+#main .ofRoot .ofSignalItem{border-bottom:1px solid var(--ofLine)}
+#main .ofRoot .ofSignalItem:last-child{border-bottom:0}
+#main .ofRoot .ofSignalItem button{display:grid;grid-template-columns:54px 1fr auto;gap:8px;align-items:center;width:100%;min-height:52px;padding:8px 13px;text-align:left;border:0;background:transparent;color:var(--ofWhite)}
+#main .ofRoot .ofSignalItem button:hover{background:var(--ofPanel2)}
+#main .ofRoot .ofSignalItem b{font-size:13px;font-weight:650}
+#main .ofRoot .ofSignalItem small{color:var(--ofSoft);font-size:12px}
+#main .ofRoot .ofEmpty{padding:26px 12px;color:var(--ofWhite);text-align:center}
+#main .ofRoot .ofMethod{margin-top:14px;background:var(--ofPanel);border:1px solid var(--ofLine);border-radius:16px;overflow:hidden}
+#main .ofRoot .ofMethod summary{min-height:50px;display:flex;align-items:center;padding:0 14px;cursor:pointer;color:var(--ofWhite);font-weight:600}
+#main .ofRoot .ofMethodBody{padding:0 14px 14px;color:var(--ofSoft);font-size:13px;line-height:1.75}
+#main .ofRoot .ofMethodBody p{margin:0 0 8px}
+#main .ofRoot .ofMethodBody code{color:var(--ofCyan)}
+#main .ofRoot .ofFoot{padding:14px 2px 0;color:var(--ofWhite);font-size:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+@media(min-width:640px){#main .ofRoot .ofMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}#main .ofRoot .ofMetric{border-bottom:0;border-right:1px solid var(--ofLine)}#main .ofRoot .ofMetric:last-child{border-right:0}#main .ofRoot .ofBottom{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+@media(min-width:1080px){#main .ofRoot .ofGrid{grid-template-columns:minmax(0,1fr) 320px}#main .ofRoot .ofShell{padding:20px}}
+@media(max-width:520px){#main .ofRoot .ofShell{padding:12px 10px;border-radius:18px}#main .ofRoot .ofCode{display:none}#main .ofRoot .ofBadge{margin-left:auto}#main .ofRoot .ofControls{gap:7px}#main .ofRoot .ofSeg button{padding:7px 10px}#main .ofRoot .ofExport{margin-left:auto}#main .ofRoot .ofNote{margin-left:0;width:100%;max-width:none}#main .ofRoot .ofPanelHead small{display:none}#main .ofRoot .ofTapeRow{grid-template-columns:56px 52px 58px 1fr;padding-left:10px;padding-right:10px;font-size:12px}#main .ofRoot .ofSignalItem small{display:none}#main .ofRoot .ofFoot{display:block}#main .ofRoot .ofFoot span{display:block;margin-top:4px}}
+@media(prefers-reduced-motion:reduce){#main .ofRoot *{transition:none!important;animation:none!important}}
+</style>
+<script>
+/* LGOrderFlow v1：合成数据演示模块。真实接入只替换数据源，不复用东财主力净额冒充 L2。 */
+(function(W){
+'use strict';
+var NS='lgOf',POINTS=121,START=9*3600+45*60;
+var S={scenario:'accumulate',rows:[],index:58,playing:false,speed:1,timer:0,code:'600105',name:'永鼎股份',root:null};
+function $(id){return document.getElementById(id)}
+function rndFactory(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function clock(sec){var h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=Math.floor(sec%60);return[h,m,s].map(function(v){return String(v).padStart(2,'0')}).join(':')}
+function money(v,sign){if(!Number.isFinite(v))return'—';var a=Math.abs(v),pre=sign&&v>0?'+':v<0?'-':'';if(a>=1e8)return pre+(a/1e8).toFixed(2)+'亿';if(a>=1e4)return pre+(a/1e4).toFixed(a>=1e6?0:1)+'万';return pre+Math.round(a)}
+function pct(v){return(v*100).toFixed(1)+'%'}
+function signed(v,d){return(v>0?'+':'')+v.toFixed(d==null?2:d)}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function generate(kind,code){
+  var seed={accumulate:1205,distribute:1206,range:1207}[kind]+parseInt(code||'0',10)%997,rnd=rndFactory(seed),rows=[],px=18.32,cvd=0,lastSignal=-99;
+  for(var i=0;i<POINTS;i++){
+    var drift=kind==='accumulate'?.16:kind==='distribute'?-.16:0;
+    if(kind==='accumulate'&&i>15&&i<29)drift=.52;if(kind==='accumulate'&&i>68&&i<82)drift=-.34;
+    if(kind==='distribute'&&i>15&&i<29)drift=-.52;if(kind==='distribute'&&i>68&&i<82)drift=.34;
+    if(kind==='range')drift=Math.sin(i/10)*.22;
+    var total=(1.25+rnd()*2.2+(i%17===0?1.8:0))*1e6,delta=Math.max(-total*.82,Math.min(total*.82,(drift+Math.sin(i/5)*.22+(rnd()-.5)*.9)*total*.34));
+    var buy=(total+delta)/2,sell=total-delta;cvd+=delta;
+    var trend=kind==='accumulate'?.0018:kind==='distribute'?-.0018:Math.sin(i/12)*.001,shock=delta/total*.014+(rnd()-.5)*.014+trend;
+    if(kind==='accumulate'&&i>68&&i<82)shock+=.004;if(kind==='distribute'&&i>68&&i<82)shock-=.004;
+    px=Math.max(16.8,px+shock);
+    var bigRatio=.32+rnd()*.26,bigBuy=buy*bigRatio,bigSell=sell*(bigRatio+(rnd()-.5)*.08),bigNet=bigBuy-bigSell;
+    var nBuy=Math.max(3,Math.round(22+rnd()*38+delta/total*18)),nSell=Math.max(3,Math.round(22+rnd()*38-delta/total*18));
+    var sizeRatio=(buy/nBuy)/(sell/nSell),obi5=Math.max(-.8,Math.min(.8,delta/total*.85+(rnd()-.5)*.32)),slope=delta-(i?rows[i-1].delta:0),score=0;
+    score+=buy/total>=.6?1:buy/total<=.4?-1:0;score+=bigNet>=3e5?1:bigNet<=-3e5?-1:0;score+=obi5>=.25?1:obi5<=-.25?-1:0;score+=slope>0?1:-1;score+=sizeRatio>=1.2?1:sizeRatio<=.83?-1:0;
+    rows.push({i:i,time:clock(START+i*30),code:code,last_px:px,buy_amt:buy,sell_amt:sell,total_amt:total,ofr:buy/total,delta:delta,cvd:cvd,big_buy:bigBuy,big_sell:bigSell,big_net:bigNet,big_cnt:Math.round(2+rnd()*8+Math.abs(bigNet)/2e5),n_buy:nBuy,n_sell:nSell,size_ratio:sizeRatio,obi5:obi5,spread_bp:5.1+rnd()*.8,slope:slope,score:score,cvd_div:0,signal:'',rnd:rnd()});
+  }
+  for(var j=12;j<POINTS;j++){
+    var r=rows[j],ref=rows[j-12],dp=(r.last_px/ref.last_px-1)*1e4,dc=r.cvd-ref.cvd;
+    if(j-lastSignal>=10&&dp>=10&&dc<0){r.cvd_div=-1;r.signal='顶部背离';lastSignal=j}
+    else if(j-lastSignal>=10&&dp<=-10&&dc>0){r.cvd_div=1;r.signal='底部背离';lastSignal=j}
+    else if(j-lastSignal>=8&&Math.abs(r.big_net)>=4.2e5){r.signal=r.big_net>0?'大单连续净买':'大单连续净卖';lastSignal=j}
+  }
+  return rows;
+}
+function cur(){return S.rows[S.index]}
+function scoreText(v){return v>=3?'买方显著占优':v>0?'买方略占优':v<=-3?'卖方显著占优':v<0?'卖方略占优':'中性'}
+function chartSVG(){
+  var rows=S.rows,idx=S.index,visible=rows.slice(0,idx+1),W=760,H=310,L=48,R=16,T=24,P=166,B=280,BOT=205;
+  function x(i){return L+(W-L-R)*i/(POINTS-1)}
+  var prices=visible.map(function(r){return r.last_px}),cvds=visible.map(function(r){return r.cvd}),p0=Math.min.apply(null,prices),p1=Math.max.apply(null,prices);
+  if(p1-p0<.08){p0-=.04;p1+=.04}else{var pad=(p1-p0)*.16;p0-=pad;p1+=pad}
+  var c0=Math.min.apply(null,[0].concat(cvds)),c1=Math.max.apply(null,[0].concat(cvds));if(c1-c0<1)c1=1;
+  function py(v){return T+(p1-v)/(p1-p0)*(P-T)}function cy(v){return BOT+(c1-v)/(c1-c0)*(B-BOT)}
+  function line(key,fn){return visible.map(function(r,i){return(i?'L':'M')+x(i).toFixed(2)+' '+fn(r[key]).toFixed(2)}).join(' ')}
+  var s='<svg id="lgOfChart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="截至 '+cur().time+' 的价格与 CVD 合成数据回放图">';
+  for(var j=0;j<=4;j++){var y=T+(P-T)*j/4,v=p1-(p1-p0)*j/4;s+='<line class="ofGridLine" x1="'+L+'" y1="'+y+'" x2="'+(W-R)+'" y2="'+y+'"/><text class="ofAxisText" x="4" y="'+(y+3)+'">'+v.toFixed(2)+'</text>'}
+  for(j=0;j<=4;j++){var k=j*30;s+='<text class="ofAxisText" text-anchor="middle" x="'+x(k)+'" y="'+(H-3)+'">'+rows[k].time.slice(0,5)+'</text>'}
+  var zeroY=cy(0);s+='<line class="ofZero" x1="'+L+'" y1="'+zeroY+'" x2="'+(W-R)+'" y2="'+zeroY+'"/><text class="ofAxisText" x="4" y="'+(BOT+4)+'">CVD</text>';
+  s+='<path class="ofPriceLine" d="'+line('last_px',py)+'"/><path class="ofCvdLine" d="'+line('cvd',cy)+'"/>';
+  visible.forEach(function(r,i){if(!r.signal)return;var col=r.cvd_div>0?'#ff453a':r.cvd_div<0?'#32d74b':'#64d2ff';s+='<circle class="ofSignalDot" cx="'+x(i)+'" cy="'+py(r.last_px)+'" r="4" fill="'+col+'"><title>'+r.time+' '+r.signal+'</title></circle>'});
+  var r=cur();s+='<line class="ofCursor" x1="'+x(idx)+'" y1="12" x2="'+x(idx)+'" y2="'+B+'"/><circle cx="'+x(idx)+'" cy="'+py(r.last_px)+'" r="4" fill="#fff"/><circle cx="'+x(idx)+'" cy="'+cy(r.cvd)+'" r="4" fill="#64d2ff"/></svg>';return s;
+}
+function renderBook(r){
+  var levels=[],i;for(i=5;i>=1;i--)levels.push({side:'卖'+i,price:r.last_px+i*.01,qty:Math.round(900+(1-r.obi5)*1500+i*170+r.rnd*500),dir:'ofDown'});
+  for(i=1;i<=5;i++)levels.push({side:'买'+i,price:r.last_px-i*.01,qty:Math.round(900+(1+r.obi5)*1500+i*170+r.rnd*500),dir:'ofUp',mid:i===1});
+  var max=Math.max.apply(null,levels.map(function(v){return v.qty})),html='';levels.forEach(function(v){if(v.mid)html+='<div class="ofBookMid"><span>最新 <b>'+r.last_px.toFixed(2)+'</b></span><span>中间价 '+(r.last_px-.005).toFixed(3)+'</span></div>';html+='<div class="ofBookRow"><span>'+v.side+'</span><span class="'+v.dir+'">'+v.price.toFixed(2)+'</span><span>'+v.qty+'</span><i class="ofDepth '+v.dir+'" style="width:'+(v.qty/max*72).toFixed(1)+'%"></i></div>'});
+  var buyShare=(r.obi5+1)/2;html+='<div class="ofImbalance"><div class="ofImbalanceLabel"><span>买量 '+pct(buyShare)+'</span><span>卖量 '+pct(1-buyShare)+'</span></div><div class="ofImbalanceTrack"><i style="width:'+buyShare*100+'%"></i></div></div>';$('lgOfBook').innerHTML=html;
+}
+function renderVotes(r){
+  var vals=[['OFR',r.ofr,r.ofr>=.6?1:r.ofr<=.4?-1:0,r.ofr.toFixed(2)],['大单净额',r.big_net,r.big_net>=3e5?1:r.big_net<=-3e5?-1:0,money(r.big_net,true)],['OBI5',r.obi5,r.obi5>=.25?1:r.obi5<=-.25?-1:0,signed(r.obi5)],['Delta 斜率',r.slope,r.slope>0?1:-1,money(r.slope,true)],['均单比',r.size_ratio,r.size_ratio>=1.2?1:r.size_ratio<=.83?-1:0,r.size_ratio.toFixed(2)]];
+  $('lgOfScore').textContent=(r.score>0?'+':'')+r.score;$('lgOfScore').className=r.score>0?'ofUp':r.score<0?'ofDown':'';$('lgOfScoreText').textContent=scoreText(r.score);
+  $('lgOfVotes').innerHTML=vals.map(function(v){return'<div class="ofVoteRow"><span>'+v[0]+'</span><div class="ofVoteTrack"><i class="'+(v[2]>0?'pos':v[2]<0?'neg':'')+'"></i></div><b class="'+(v[2]>0?'ofUp':v[2]<0?'ofDown':'ofSoft')+'">'+v[3]+'</b></div>'}).join('');
+}
+function renderTape(r){
+  var rnd=rndFactory(7000+r.i),html='';for(var j=0;j<7;j++){var dir=rnd()+r.ofr-.5>.48?1:-1,amt=(1.8+rnd()*28+(j===2?38:0))*1e4,px=r.last_px+(dir>0?.01:0);html+='<li class="ofTapeRow"><span>'+clock(START+r.i*30-(6-j)*3)+'</span><b class="'+(dir>0?'ofUp':'ofDown')+'">'+(dir>0?'主动买':'主动卖')+'</b><span>'+px.toFixed(2)+'</span><span class="ofAmt '+(amt>=2e5?(dir>0?'ofUp':'ofDown'):'')+'">'+money(amt)+(amt>=2e5?' · 大':'')+'</span></li>'}$('lgOfTape').innerHTML=html;$('lgOfTapeTime').textContent=r.time;
+}
+function renderSignals(){
+  var events=S.rows.slice(0,S.index+1).filter(function(r){return r.signal}).slice(-5).reverse();
+  $('lgOfSignals').innerHTML=events.length?events.map(function(r){var cls=r.cvd_div>0||r.big_net>0&&r.cvd_div===0?'ofUp':r.cvd_div<0||r.big_net<0&&r.cvd_div===0?'ofDown':'ofCyan';return'<li class="ofSignalItem"><button type="button" data-of-seek="'+r.i+'"><time>'+r.time.slice(0,5)+'</time><b class="'+cls+'">'+r.signal+'</b><small>价 '+r.last_px.toFixed(2)+' · CVD '+money(r.cvd,true)+'</small></button></li>'}).join(''):'<li class="ofEmpty">当前时点之前尚无事件</li>';
+}
+function markup(){return'<div class="ofRoot" id="lgOfRoot"><div class="ofShell">'+
+'<div class="ofTop"><div class="ofTitle">订单流</div><span class="ofBadge">合成 L2 · 演示</span><div class="ofCode"><b id="lgOfStock">—</b>非实时行情</div></div>'+
+'<div class="ofControls"><div class="ofSeg" id="lgOfScenario" aria-label="选择合成样本"><button type="button" data-of-scenario="accumulate" aria-pressed="true">吸筹样本</button><button type="button" data-of-scenario="distribute" aria-pressed="false">出货样本</button><button type="button" data-of-scenario="range" aria-pressed="false">震荡样本</button></div><button class="ofExport" id="lgOfExport" type="button">导出样本 CSV</button></div>'+
+'<div class="ofHero"><div class="ofHeroName"><small id="lgOfCode">—</small><b id="lgOfName">—</b></div><div class="ofPrice"><strong id="lgOfPrice">—</strong><span id="lgOfChange">—</span></div><div class="ofNote"><b>先看成交，再看挂单。</b><br>只描述订单流状态，不推断主力身份，不生成买卖指令。</div></div>'+
+'<div class="ofMetrics"><div class="ofMetric"><small>窗口净主动额 Delta</small><b id="lgOfDelta">—</b><em id="lgOfOfr">OFR —</em></div><div class="ofMetric"><small>累计成交量差 CVD</small><b class="ofCyan" id="lgOfCvd">—</b><em id="lgOfCvdSlope">近 5 点 —</em></div><div class="ofMetric"><small>大单净额 ≥20 万</small><b id="lgOfBig">—</b><em id="lgOfBigCnt">大单 — 笔</em></div><div class="ofMetric"><small>五档委托差 OBI5</small><b id="lgOfObi">—</b><em id="lgOfSpread">价差 —</em></div></div>'+
+'<div class="ofGrid"><section class="ofPanel"><div class="ofPanelHead"><h3>价格 / CVD</h3><small>无未来数据</small><span class="ofRight" id="lgOfRangeText">—</span></div><div class="ofChart" id="lgOfChartWrap"></div><div class="ofLegend"><span><i style="background:#fff"></i>成交价</span><span class="ofCyan"><i></i>CVD</span><span class="ofUp"><i></i>底背离</span><span class="ofDown"><i></i>顶背离</span></div><div class="ofPlayback"><button class="ofIcon" id="lgOfRestart" type="button" aria-label="回到起点"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6V6zm12.5.6v10.8c0 .8-.9 1.2-1.5.8l-8-5.4c-.6-.4-.6-1.3 0-1.7l8-5.4c.6-.4 1.5 0 1.5.9z"/></svg></button><button class="ofIcon" id="lgOfPlay" type="button" aria-label="播放回放"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="lgOfPlayIcon" d="M8 5v14l11-7z"/></svg></button><input class="ofRange" id="lgOfRange" type="range" min="0" max="120" value="58" step="1" aria-label="订单流回放时间"><button class="ofSpeed" id="lgOfSpeed" type="button" aria-label="切换回放速度">1×</button></div></section>'+
+'<div class="ofSide"><section class="ofPanel"><div class="ofPanelHead"><h3>五档盘口</h3><span class="ofRight">快照推演</span></div><div class="ofBookBody" id="lgOfBook"></div></section><section class="ofPanel"><div class="ofPanelHead"><h3>五维状态投票</h3><span class="ofRight">等权 · 未标定</span></div><div class="ofVoteBody"><div class="ofScoreLine"><strong id="lgOfScore">0</strong><span id="lgOfScoreText">中性</span></div><div id="lgOfVotes"></div><div class="ofVoteFoot">阈值沿用文章示例。多个成交指标彼此相关，不能视为独立证据。</div></div></section></div></div>'+
+'<div class="ofBottom"><section class="ofPanel"><div class="ofPanelHead"><h3>逐笔成交切片</h3><span class="ofRight" id="lgOfTapeTime">—</span></div><ul class="ofTapeList" id="lgOfTape"></ul></section><section class="ofPanel"><div class="ofPanelHead"><h3>已触发事件</h3><span class="ofRight">点击定位</span></div><ul class="ofSignalList" id="lgOfSignals"></ul></section></div>'+
+'<details class="ofMethod"><summary>口径与接入边界</summary><div class="ofMethodBody"><p><code>Delta = 主动买额 − 主动卖额</code>，<code>CVD = 当日 Delta 累加</code>。OFR 是主动买额占比，OBI5 是五档委托量差。</p><p>本页所有价格、挂单和逐笔成交都是合成数据，只验证界面与切换。正式版由 PTrade 输出真实字段；流光现有东财主力净额不参与这些计算。</p></div></details><div class="ofFoot"><span>亮白字体 · 苹果风 · 独立模块</span><span>规则未验证 · 证据积累中</span></div></div></div>'}
+function render(){
+  if(!S.root||!S.root.isConnected)return;var r=cur(),base=S.rows[0].last_px,chg=(r.last_px/base-1)*100,diff=r.last_px-base;
+  $('lgOfStock').textContent=S.name+' '+S.code;$('lgOfCode').textContent=S.code+' · 演示标的';$('lgOfName').textContent=S.name;$('lgOfPrice').textContent=r.last_px.toFixed(2);$('lgOfChange').textContent=signed(diff)+' / '+signed(chg)+'%';$('lgOfChange').className=diff>=0?'ofUp':'ofDown';
+  $('lgOfDelta').textContent=money(r.delta,true);$('lgOfDelta').className=r.delta>=0?'ofUp':'ofDown';$('lgOfOfr').textContent='OFR '+r.ofr.toFixed(2)+' · 总额 '+money(r.total_amt);
+  $('lgOfCvd').textContent=money(r.cvd,true);var prev=S.rows[Math.max(0,r.i-5)];$('lgOfCvdSlope').textContent='近 5 点 '+money(r.cvd-prev.cvd,true);
+  $('lgOfBig').textContent=money(r.big_net,true);$('lgOfBig').className=r.big_net>=0?'ofUp':'ofDown';$('lgOfBigCnt').textContent='大单 '+r.big_cnt+' 笔 · 单笔 ≥20 万';
+  $('lgOfObi').textContent=signed(r.obi5);$('lgOfObi').className=r.obi5>=0?'ofUp':'ofDown';$('lgOfSpread').textContent='价差 '+r.spread_bp.toFixed(1)+' bp';
+  $('lgOfRangeText').textContent=S.rows[0].time.slice(0,5)+' — '+r.time.slice(0,5);$('lgOfChartWrap').innerHTML=chartSVG();$('lgOfRange').value=r.i;renderBook(r);renderVotes(r);renderTape(r);renderSignals();
+}
+function stop(){S.playing=false;clearTimeout(S.timer);var icon=$('lgOfPlayIcon'),btn=$('lgOfPlay');if(icon)icon.setAttribute('d','M8 5v14l11-7z');if(btn)btn.setAttribute('aria-label','播放回放')}
+function tick(){if(!S.playing)return;if(!S.root||!S.root.isConnected){stop();return}if(S.index>=POINTS-1){stop();return}S.index++;render();S.timer=setTimeout(tick,480/S.speed)}
+function play(){if(S.index>=POINTS-1)S.index=0;S.playing=true;$('lgOfPlayIcon').setAttribute('d','M7 5h4v14H7zM13 5h4v14h-4z');$('lgOfPlay').setAttribute('aria-label','暂停回放');tick()}
+function seek(i){S.index=Math.max(0,Math.min(POINTS-1,i));render()}
+function bind(){
+  $('lgOfScenario').addEventListener('click',function(e){var b=e.target.closest('[data-of-scenario]');if(!b)return;stop();S.scenario=b.dataset.ofScenario;S.rows=generate(S.scenario,S.code);S.index=58;S.root.querySelectorAll('[data-of-scenario]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});render()});
+  $('lgOfRestart').addEventListener('click',function(){stop();seek(0)});$('lgOfPlay').addEventListener('click',function(){S.playing?stop():play()});
+  $('lgOfSpeed').addEventListener('click',function(){var speeds=[1,2,4],i=(speeds.indexOf(S.speed)+1)%speeds.length;S.speed=speeds[i];$('lgOfSpeed').textContent=S.speed+'×';if(S.playing){clearTimeout(S.timer);tick()}});
+  $('lgOfRange').addEventListener('input',function(e){stop();seek(+e.target.value)});$('lgOfSignals').addEventListener('click',function(e){var b=e.target.closest('[data-of-seek]');if(b){stop();seek(+b.dataset.ofSeek)}});
+  $('lgOfChartWrap').addEventListener('pointerdown',function(e){var svg=$('lgOfChart');if(!svg)return;var rect=svg.getBoundingClientRect(),local=(e.clientX-rect.left)/rect.width*760,i=Math.round((local-48)/(760-48-16)*(POINTS-1));stop();seek(i)});
+  $('lgOfExport').addEventListener('click',function(){var fields=['datetime','code','last_px','buy_amt','sell_amt','total_amt','ofr','delta','cvd','big_buy','big_sell','big_net','big_cnt','n_buy','n_sell','size_ratio','obi5','spread_bp','slope','score','cvd_div','signal'],lines=[fields.join(',')].concat(S.rows.map(function(r){return fields.map(function(f){var v=f==='datetime'?'2026-12-05 '+r.time:r[f];return'"'+String(v).replace(/"/g,'""')+'"'}).join(',')})),blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='订单流_合成样本_'+S.code+'_'+S.scenario+'.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);$('lgOfExport').textContent='已导出';setTimeout(function(){if($('lgOfExport'))$('lgOfExport').textContent='导出样本 CSV'},1200)});
+}
+function mount(host,D){
+  stop();var code=D&&D.code?String(D.code):'600105',name=D&&D.name?String(D.name):code==='600105'?'永鼎股份':'演示标的';if(!S.rows.length||S.code!==code){S.code=code;S.name=name;S.rows=generate(S.scenario,code);S.index=58}S.code=code;S.name=name;
+  host.innerHTML=markup();S.root=$('lgOfRoot');S.root.querySelectorAll('[data-of-scenario]').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.ofScenario===S.scenario))});$('lgOfSpeed').textContent=S.speed+'×';bind();render();
+}
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-tab]');if(t&&t.dataset.tab!=='订单流')stop()});
+W.LGOrderFlow={mount:mount,version:'v1-apple-white'};
+})(window);
+</script>
+
 </body></html>
