@@ -1592,6 +1592,15 @@ function drawBand(){
     if(x.routeDay) m.routeDay=x.routeDay; if(x.routeRole) m.routeRole=x.routeRole; if(x.routeT0) m.routeT0=x.routeT0; if(x.routeHit) m.routeHit=x.routeHit;
     (m.ks[x.c]=m.ks[x.c]||[]); if(m.ks[x.c].indexOf(x.k)<0) m.ks[x.c].push(x.k);
     if(x.src) m.srcs[x.c]=x.src; };
+  /* 12-05 顶部今日价独立池：嵌入首页后也保留单独打开时的原有来源，HAS5/五日路线不得吃掉今日卖接价。
+     完整 map 仍按原规则供五日清单/共振线使用；顶部只从 topMap 选今日价，明日路线另起一行。 */
+  const TSBP_TOP=(tsb&&!tsb.stale)
+    ?tsb.sells.map((p,i)=>({c:'五日图',k:'卖'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'}))
+      .concat(tsb.buys.map((p,i)=>({c:'五日图',k:'接'+(i+1),p:+p,w:1,done:false,src:'tierSB 五日图'+(tsb.dk?' dk'+tsb.dk:'')+'×1'}))):[];
+  const topMap={};
+  LIST.concat(TRIR).concat(W5P).concat(TSBP_TOP).concat(SWL).forEach(x=>addTo(topMap,x));
+  const topAll0=Object.values(topMap), topAll=topAll0.filter(m=>m.t>=2||m.force);
+  const topShow=topAll.filter(m=>!m.done).sort((a,b)=>b.t-a.t||a.p-b.p).concat(topAll.filter(m=>m.done).sort((a,b)=>b.t-a.t||a.p-b.p));
   LIST.concat(TRIR).concat(HAS5?[]:W5P).concat(MRP).concat(FAR).concat(TSBP).concat(SWL).concat(W5SEQ).forEach(x=>addTo(map,x));
   /* 11-23p 用户「五日卡的实时要在他的页面显示」: 盘中另合一份实时的，给五日卡清单/共振线用；价位带/成绩仍用开盘前 */
   const mapL={}; if(SESS) BAND.list.concat(BAND.triRows||[]).concat(HAS5?[]:W5P).concat(MRP).concat(FAR).concat(TSBP).concat(BAND.sw||[]).concat(W5SEQ).forEach(x=>addTo(mapL,x));
@@ -1623,23 +1632,36 @@ function drawBand(){
       +'<b'+((gray||dn)?' style="text-decoration:line-through"':'')+'>'+m.p.toFixed(2)+'</b>'
       +'<span class="xn2">×'+m.t+'</span>'+(overL(m)?'<span class="xn2">'+overL(m)+'</span>':'')+'</span>';
   };
-  show.forEach(m=>chip(m));
+  show.forEach(m=>chip(m)); topShow.forEach(m=>chip(m));
   /* 价位带＝小小两行（参考日线波段卡买卖行排版）：卖一行、接一行；已发生(✓)/涨透/跌破不上带（复盘里看） */
   const isTrig=m=>/买回|清仓/.test(Object.keys(m.ks).map(c=>m.ks[c].join('/')).join('/'));
   /* 11-23 用户「永鼎接只有21.5?」: 21.51 是日线波段「收盘站上才买回」的触发线(在现价上方)，以前被当成「接」。现在接=现价下方、卖=现价上方，到过的不上带 */
   const FIN=(()=>{const d=new Date();return d.getHours()*100+d.getMinutes()>=1500})();
-  /* 五日路线价盘中到过：顶部留灰划线；15:00 后从顶部撤下进汇总。 */
-  const nextPool=all0.filter(m=>m.routeDay==='tomorrow'||m.cards['明日']), useNext=FIN&&nextPool.length>0;
-  /* 收盘后优先显示真正新生成的明日价；若日K还没齐，只归档今日价并明说，不把已触发旧价冒充明日计划 */
-  const live=useNext?nextPool.filter(m=>!isTrig(m)):(FIN?show.filter(m=>!isTrig(m)):show.filter(m=>(!meta[m.p].dn||m.route)&&!isTrig(m)));
+  /* 12-05 今日/明日分行：明日路线只进 nextPool，不能再把顶部今日卖接整批替换。 */
+  const nextPool=all0.filter(m=>m.routeDay==='tomorrow'||m.cards['明日']), showNext=FIN&&nextPool.length>0;
+  const live=FIN?topShow.filter(m=>!isTrig(m)):topShow.filter(m=>(!meta[m.p].dn||m.route)&&!isTrig(m));
   /* 11-23 用户「买卖共振价在哪里汇总，是不是也要整理」: 选 ×N 最多的3个，再按离现价近→远排；全部来源在五日卡下面清单(点「汇总›」跳过去) */
   const ov=m=>overL(m)?1:0;   /* 11-24lim: 超涨跌停的排后面 */
   let sells=live.filter(m=>meta[m.p].role==='卖'&&m.p>N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||a.p-b.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||a.p-b.p);
   let buys=live.filter(m=>meta[m.p].role==='接'&&m.p<N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||b.p-a.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||b.p-a.p);
-  const one=(useNext?nextPool:all0).filter(m=>m.t<2&&!m.force&&(useNext||!m.done)&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>useNext||!meta[m.p].dn);
+  const one=topAll0.filter(m=>m.t<2&&!m.force&&!m.done&&!isTrig(m)).map(m=>{ chip(m); return m; }).filter(m=>!meta[m.p].dn);
   if(sells.length<2) sells=sells.concat(one.filter(m=>m.p>N&&meta[m.p].role==='卖').sort((a,b)=>ov(a)-ov(b)||a.p-b.p).slice(0,2-sells.length));
   if(buys.length<2) buys=buys.concat(one.filter(m=>m.p<N&&meta[m.p].role==='接').sort((a,b)=>ov(a)-ov(b)||b.p-a.p).slice(0,2-buys.length));
   sells.sort((a,b)=>ov(a)-ov(b)); buys.sort((a,b)=>ov(a)-ov(b));
+  /* 盘中仍走原有开盘前快照+15分新确认组；收盘后锁定本机本次会话已认定的今日顶部价。
+     按股票+交易日分键，后台报价/K线/五日迟到回调只重画，不改写已认定价；不写死任何价格。 */
+  const topLockKey=st.code+'|'+TODAY, topLocks=window.__ztTopTodayLocks||(window.__ztTopTodayLocks={});
+  if(FIN&&topLocks[topLockKey]){ sells=topLocks[topLockKey].sells; buys=topLocks[topLockKey].buys; }
+  else if(FIN&&lkReady()&&D5.code===st.code&&(D5.days.length||D5.err)&&(sells.length||buys.length)){
+    topLocks[topLockKey]={sells:sells.slice(),buys:buys.slice()};
+  }
+  let nextSells=[],nextBuys=[];
+  if(showNext){
+    nextPool.forEach(m=>{ if(!meta[m.p]) chip(m); });
+    const nl=nextPool.filter(m=>!isTrig(m));
+    nextSells=nl.filter(m=>meta[m.p].role==='卖'&&m.p>N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||a.p-b.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||a.p-b.p);
+    nextBuys=nl.filter(m=>meta[m.p].role==='接'&&m.p<N).sort((a,b)=>ov(a)-ov(b)||b.t-a.t||b.p-a.p).slice(0,3).sort((a,b)=>ov(a)-ov(b)||b.p-a.p);
+  }
   BAND.res=show.filter(m=>!meta[m.p].dn&&!isTrig(m)).map(m=>({p:m.p,t:m.t,role:meta[m.p].role,routeDay:m.routeDay,routeRole:m.routeRole,routeT0:m.routeT0,routeHit:m.routeHit})); BAND.done=all0.filter(m=>meta[m.p]&&meta[m.p].dn).map(m=>({p:m.p}));
   if(SESS){ const L=Object.values(mapL).map(m=>Object.assign(m,{mt:metaOf(m)}));   /* 五日图「共振/复盘」线也用实时 */
     BAND.res=L.filter(m=>(m.t>=2||m.force)&&!m.mt.dn&&!isTrig(m)).map(m=>({p:m.p,t:m.t,role:m.mt.role,routeDay:m.routeDay,routeRole:m.routeRole,routeT0:m.routeT0,routeHit:m.routeHit})); BAND.done=L.filter(m=>m.mt.dn).map(m=>({p:m.p})); }
@@ -1670,10 +1692,12 @@ function drawBand(){
     scoreToday(it); }catch(e){ console.warn('[做T面板] 今日成绩',e&&e.message); }
   if(SESS){ [['20天大腿','f1'],['三角','f3']].forEach(([c,id])=>{ const a=BAND.list.concat(BAND.triRows||[]).filter(x=>x.c===c).map(x=>(+x.p).toFixed(2)).sort().join(), b=SS.list.concat(SS.tri).filter(x=>x.c===c).map(x=>(+x.p).toFixed(2)).sort().join();
       const fs=document.querySelector('#'+id+' .fs'); if(fs&&a!==b&&!fs.querySelector('.gjx')) fs.insertAdjacentHTML('beforeend','<span class="gjx"> · 盘中跟价·共振用开盘前</span>'); }); }
+  const nextRow=showNext&&(nextSells.length||nextBuys.length)
+    ?'<div class="prow p2">'+(nextSells.length?'<span class="ptag" style="color:#ff5459">明卖</span>'+nextSells.map(chip).join(''):'')+(nextSells.length&&nextBuys.length?'<span class="psep">｜</span>':'')+(nextBuys.length?'<span class="ptag" style="color:#4dffb4">明接</span>'+nextBuys.map(chip).join(''):'')+'<button class="pgo" data-pgo="mr">明日 ›</button></div>':'';
   el.innerHTML=''
-    /* 11-23 用户「上面的买和卖也很占位置」: 卖｜接 一行 */
-    +'<div class="prow p1">'+(sells.length?'<span class="ptag" style="color:#ff5459">'+(useNext?'明卖':'卖')+'</span>'+sells.map(chip).join(''):'')+(sells.length&&buys.length?'<span class="psep">｜</span>':'')+(buys.length?'<span class="ptag" style="color:#4dffb4">'+(useNext?'明接':'接')+'</span>'+buys.map(chip).join(''):'')+(!sells.length&&!buys.length?'<span class="st">'+(FIN?'今日价已归档 · 明日共振待收盘日K':'今日买卖共振价暂缺')+'</span>':'')+'<button class="pgo" data-pgo="'+(useNext?'mr':'all')+'">'+(useNext?'明日 ›':FIN?'今日汇总 ›':'全部价位 ›')+'</button></div>'
-    +(trig?'<div class="prow">'+trig+'</div>':'');
+    /* 12-05 今日卖接与今日汇总入口常驻；明日价只占独立第二行。 */
+    +'<div class="prow p1">'+(sells.length?'<span class="ptag" style="color:#ff5459">卖</span>'+sells.map(chip).join(''):'')+(sells.length&&buys.length?'<span class="psep">｜</span>':'')+(buys.length?'<span class="ptag" style="color:#4dffb4">接</span>'+buys.map(chip).join(''):'')+(!sells.length&&!buys.length?'<span class="st">今日买卖共振价暂缺</span>':'')+'<button class="pgo" data-pgo="all">'+(FIN?'今日汇总 ›':'全部价位 ›')+'</button></div>'
+    +nextRow+(trig?'<div class="prow">'+trig+'</div>':'');
 /* 卡片右下角徽章：含共振价的卡都标上 */
   const byCard={};
   show.forEach(m=>{ Object.keys(m.cards).forEach(c=>{ (byCard[c]=byCard[c]||[]).push({p:m.p,meta:meta[m.p]}); }); });
