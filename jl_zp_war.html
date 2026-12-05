@@ -629,7 +629,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   <div id="tbBox" style="padding:0 14px 12px"></div>
   <div id="tbSum" style="padding:0 14px 12px"></div>
 </div>
-<div class="foot">V2.1 · 数据：东财+腾讯（与持仓页生产同链：分时含竞价段/1分K=东财优先，5/15/30分K+日K=腾讯优先，互为兜底 · 零新浪） · 引擎＝tdt2 口径（5分K走盘 · 反弹线从卖点动态下移 · IV区五级实时重扫） · 提醒≠下单 · 盘中须保持本页打开</div>
+
 
 <div class="alert" id="alert" role="alert"></div><div class="edge" id="edge"></div>
 <script>/* 11-17 用户「找出最慢的那几个」: 卡顿测量探针. 默认关; 开 = 控制台 localStorage.setItem('zp_perf_v1','1') 后刷新, 关 = 设 '0'.
@@ -5900,8 +5900,9 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
   }
   function htmlPass(root) {
     if (document.documentElement.classList.contains('zpLight')) return;
+    if (root && root.nodeType === 1 && root.closest && root.closest('#mptCardJL')) return;   /* 1205i: 共振卡自管颜色，禁止旧灰字扫描覆盖 */
     var all = root && root.nodeType === 1 ? [root].concat(Array.prototype.slice.call(root.getElementsByTagName('*'))) : document.body ? document.body.getElementsByTagName('*') : [];
-    for (var i = 0; i < all.length; i++) { var el = all[i]; if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue; var own = false;
+    for (var i = 0; i < all.length; i++) { var el = all[i]; if (el.closest && el.closest('#mptCardJL')) continue; if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue; var own = false;   /* 1205i: 全量兜底扫描同样跳过共振卡 */
       for (var k = el.firstChild; k; k = k.nextSibling) if (k.nodeType === 3 && /\S/.test(k.nodeValue)) { own = true; break; }
       if (!own) continue;
       try { var cs = getComputedStyle(el), g = grayish(cs.color); if (g && g.gray && cs.color !== 'rgb(255, 255, 255)') el.style.setProperty('color', '#fff', 'important'); else if (g && g.a < 1) el.style.setProperty('color', cs.color.replace(/rgba\(([^,]+),([^,]+),([^,]+),[^)]+\)/, 'rgb($1,$2,$3)'), 'important'); if (+cs.opacity < 1 && +cs.opacity >= .3) el.style.opacity = 1; } catch (e) { }
@@ -6005,7 +6006,7 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
     sg.insertBefore(b, sg.firstChild); }, 1500);
 })();
 </script>
-<script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=2"></script>
+<script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=4" onload="try{zzMptTakeoverJL()}catch(e){}"></script>
 </body><style>
 /* 11-15 用户: 我的T栏字体小细亮白, 顶部留距不压副图 */
 #myT{margin-top:8px!important}
