@@ -321,10 +321,6 @@ function zzMptStyleJL() {
     '#mptCardJL .mpb-wave-agree{font-size:10px;color:rgba(255,255,255,.92)}',
     '#mptCardJL .mpb-wave-agree .up{color:#ff4757;font-weight:500;font-style:normal}#mptCardJL .mpb-wave-agree .dn{color:#1ee3a0;font-weight:500;font-style:normal}',
     /* 共振位 */
-    '#mptCardJL .mpb-reso-levels{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}',
-    '#mptCardJL .mpb-reso-level{min-width:0;padding:4px 8px;border-radius:7px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.1);font-size:10px;line-height:1.4;color:rgba(255,255,255,.9);letter-spacing:.3px}',
-    '#mptCardJL .mpb-reso-level b{display:block;margin:1px 0;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",Arial,sans-serif;color:#fff}',
-    '#mptCardJL .mpb-reso-level span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(255,255,255,.88)}',
     '#mptCardJL .mpb-tref{margin-top:4px;font-size:10px;line-height:1.5;color:rgba(255,255,255,.88)}',
     /* 板块 / 资金 两路 */
     '#mptCardJL .mpb-roads{margin-top:5px;border-top:1px solid rgba(255,255,255,.09);padding:3px 0 0}',
@@ -456,18 +452,11 @@ function mptMiniJL() {
     var m5Body = line(purpleTag(5)) + line(rsoTag('m5'), macdTag('m5')) + line(tag(D.m5 === D.m15 && D.m5 ? '与15分同向' : !D.m5 ? '节奏待确认' : D.m15 > 0 ? '相对15分回调' : D.m15 < 0 ? '相对15分反弹' : '15分待确认')) + line('<span class="mpb-wave-agree">' + agreeText('m5') + '</span>');
     var tiers = card('day', '日线 · 中波段背景', dayBody) + card('m15', '15分 · 波段方向', m15Body) + card('m5', '5分 · 短线节奏', m5Body);
 
-    var resoHtml = '';
     try {
       var nx = cal && cal.next && cal.next(STK.code), e = nx || (cal && cal.ensure && cal.ensure(STK.code));
       if (e && Array.isArray(e.levels)) {
-        var sourceName = { atr: 'ATR', prevHL: '昨高低', hl5: '五日高低', gap: '缺口', fib: '斐波' };
         var above = e.levels.filter(function (x) { return x && x.p > cur; }).sort(function (a, b) { return a.p - b.p; })[0];
         var below = e.levels.filter(function (x) { return x && x.p <= cur; }).sort(function (a, b) { return b.p - a.p; })[0];
-        var level = function (name, x) {
-          var src = x && Array.isArray(x.srcs) ? x.srcs.map(function (s) { return sourceName[s] || s; }).join('·') : '';
-          return '<div class="mpb-reso-level">' + name + '<b>' + (x ? Number(x.p).toFixed(2) : '—') + '</b><span>' + esc(src + (x && x.hit ? ' · 已碰' : '')) + '</span></div>';
-        };
-        resoHtml = '<div class="mpb-reso-levels">' + level('上方共振', above) + level('下方共振', below) + '</div>';   /* 1205h: 删除下方说明行 */
       }
     } catch (eR) { }
 
@@ -559,7 +548,7 @@ function mptMiniJL() {
     h.innerHTML = '<div class="mpb-wave-verdict ' + summary.status + '"><div class="mpb-wave-top"><b style="color:' + summary.color + '">' + summary.glyphs + '</b><strong style="color:' + summary.color + '">' + summary.word + '</strong></div>' +
       '<div class="mpb-meter-row"><span class="mpb-wave-meter">' + meterHtml + '</span><span class="mpb-meter-txt">' + meterTxt + '</span></div>' +
       '<div class="mpb-wave-hint">' + hint + '</div></div>' +
-      '<div class="mpb-wave-cards">' + tiers + '</div>' + resoHtml +
+      '<div class="mpb-wave-cards">' + tiers + '</div>' +
       '<div class="mpb-roads"><div class="mpb-road">' + secHtml + '</div><div class="mpb-road">' + ffHtml + '</div></div>' +
       '<div class="mpb-risk"><div class="mpb-risk-row">' + riskHtml + '<b>动作</b><span>' + actTxt + '</span></div></div>' +
       '<details class="mpb-evidence"><summary>依据与数值</summary><div class="mpb-evidence-body">' + evidence + '</div></details>';
