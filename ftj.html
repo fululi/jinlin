@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="zh"><head><meta charset="utf-8">
+<html lang="zh"><head><script>window.LG_ORDERFLOW_SAMPLE=true;</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>流光 · 副图驾驶舱 1205l · 主力行为自动识别</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2319191d'/%3E%3Cpath d='M4 23 11 14l6 4 11-12' fill='none' stroke='%2368ead5' stroke-width='2'/%3E%3C/svg%3E"><meta name="theme-color" content="#151518"><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。">
+<title>600000 · 订单流样本与回测</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2319191d'/%3E%3Cpath d='M4 23 11 14l6 4 11-12' fill='none' stroke='%2368ead5' stroke-width='2'/%3E%3C/svg%3E"><meta name="theme-color" content="#151518"><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。">
 <!-- ftj.html v1 (11-25) 副图体检: 上传东财/腾讯/通达信/csv 数据(日线·分钟·分时·主力资金) → 每个副图单测 + 汇总(国家队卡式)。
      公式=作战屏/K线表同一份 jl_huo/jl_sx/jl_zd/jl_hy/jl_dk.js + jl_rso.js(拷自 ks.html, tools/bt/ftj_1125/rso_parity.js 0差异)。
      ftj v2 (11-25晚) F-FTJ2 口径新增(全部没回测只显示, 数据只在本机算): ATR(14,Wilder)副图 / 缺口(跳空0.5%=昨收→今开·影线跌回缺口底即补完 + FVG三蜡烛·同K站口径·缺口力度=高度÷ATR14) /
@@ -100,23 +100,10 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
 .wavePane footer{justify-content:space-between;font-size:11px;color:#f2f2f2;margin-top:6px}.wavePane footer i{font-style:normal}.wavePane .waveHigh{color:#ff777d}.wavePane .waveLow{color:#59d7a2}.wavePane .waveEmpty{font-size:13px;padding:14px 8px 18px}.poolMode .wavePane{display:none}
 @media(max-width:600px){.wavePane{padding:8px}.wavePane header button{min-height:40px}.wavePane svg{min-height:130px}}
 </style><style>
-.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}.vCell{display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left;background:var(--panel);border:1px solid var(--line);padding:10px;color:var(--text);font:inherit;cursor:pointer}div.vCell{cursor:default}.vCell small{font-size:11px;color:var(--muted)}.vCell b{font-size:28px;line-height:1.1;font-weight:650}.vCell span{font-size:11px;color:var(--muted);line-height:1.5}.vCell svg{width:100%;height:30px}.vCell .trace,.vCell .guide{fill:none;stroke:#8ab4ff;stroke-width:1.3;vector-effect:non-scaling-stroke}.vCell .guide{stroke:#ffffff48;stroke-width:.7;stroke-dasharray:3 2}.vBar{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px;font-size:11px}.vBar em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}.vBar i{display:block;height:8px;border-radius:2px;min-width:2px}.vBar i.into{background:var(--up)}.vBar i.out{background:var(--down)}.vWhy summary{cursor:pointer;font-size:11px;color:var(--muted);padding:4px 0}#waveRuleDetail{font-size:10px;line-height:1.5;margin:4px 0 0;color:var(--muted)}
-@media(max-width:760px){#waveRuleDetail{font-size:11px}.cmpCards .divValues{gap:2px 10px}}.cmpCards .divEvent{border:1px solid var(--line);padding:8px;border-top:1px solid var(--line)}.cmpCards .cmpRow{grid-template-columns:auto 1fr;max-width:none}.cmpCards .cmpRow b{grid-column:1/-1;text-align:left;font-size:11px}@media(max-width:520px){.vCell{padding:8px 6px}.vCell b{font-size:22px}.vBar{grid-template-columns:24px 1fr}.vBar em:last-child{display:none}}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}.vCell{display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left;background:var(--panel);border:1px solid var(--line);padding:10px;color:var(--text);font:inherit;cursor:pointer}div.vCell{cursor:default}.vCell small{font-size:11px;color:var(--muted)}.vCell b{font-size:28px;line-height:1.1;font-weight:650}.vCell span{font-size:11px;color:var(--muted);line-height:1.5}.vCell svg{width:100%;height:30px}.vCell .trace,.vCell .guide{fill:none;stroke:#8ab4ff;stroke-width:1.3;vector-effect:non-scaling-stroke}.vCell .guide{stroke:#ffffff48;stroke-width:.7;stroke-dasharray:3 2}.vBar{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px;font-size:11px}.vBar em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}.vBar i{display:block;height:8px;border-radius:2px;min-width:2px}.vBar i.into{background:var(--up)}.vBar i.out{background:var(--down)}.vWhy summary{cursor:pointer;font-size:11px;color:var(--muted);padding:4px 0}.cmpCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.cmpCards .divEvent{border:1px solid var(--line);padding:8px;border-top:1px solid var(--line)}.cmpCards .cmpRow{grid-template-columns:auto 1fr;max-width:none}.cmpCards .cmpRow b{grid-column:1/-1;text-align:left;font-size:11px}@media(max-width:520px){.vCell{padding:8px 6px}.vCell b{font-size:22px}.vBar{grid-template-columns:24px 1fr}.vBar em:last-child{display:none}}
 #inspectLayer{background:transparent;color:var(--text);border:1px solid var(--line);padding:4px 8px;cursor:pointer}.cmpDates{display:flex;gap:5px;flex-wrap:wrap}.cmpDates button,#inspectDlg button{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:6px 10px;cursor:pointer;font:inherit}.cmpDates button[aria-pressed="true"]{color:#a5ccff;border-color:#799ac0}
 .divEvent h3{font-size:17px;color:var(--text);margin:2px 0 5px}.cmpRow{display:grid;grid-template-columns:auto minmax(30px,1fr) minmax(104px,auto);align-items:center;gap:9px;max-width:510px}.cmpRow b{font-variant-numeric:tabular-nums;text-align:right}.cmpTrack{height:9px;background:#343943;border-radius:2px;overflow:hidden}.cmpTrack i{display:block;height:100%}.cmpTrack .into{background:#ff9086}.cmpTrack .out{background:var(--down)}.cmpMath summary{cursor:pointer;font-size:11px;color:var(--muted)}.cmpMath p{margin:3px 0}.divEvent{padding:9px 0;gap:6px}#inspectDlg{width:min(610px,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:12px}#inspectDlg::backdrop{background:#080b12a8}#inspectDlg form{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}#inspectPlot svg{display:block;width:100%;height:auto}#fmCard .fh{align-items:center}#fmCard.compactMap .fh{margin-bottom:4px}#fmCard.compactMap #fmT{margin:0}
 @media(max-width:650px){.cmpDates button,#inspectDlg button{min-height:44px}}
-.tabStick{background:rgba(25,25,29,.76);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif}
-.tabStick .chips button{color:#f5f5f7;font-family:inherit;font-size:11px}.tabStick .chips button.dim{opacity:1;color:#ffca34}
-#inspectDlg{height:min(760px,86dvh);max-height:86dvh;overflow:hidden;background:rgba(22,22,26,.82);color:#f5f5f7;border:1px solid rgba(255,255,255,.16);border-radius:16px;box-shadow:0 20px 70px rgba(0,0,0,.38);padding:10px 12px;-webkit-backdrop-filter:blur(22px) saturate(140%);backdrop-filter:blur(22px) saturate(140%);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Microsoft YaHei",sans-serif}
-#inspectDlg[open]{display:flex;flex-direction:column}#inspectDlg::backdrop{background:rgba(0,0,0,.38);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-#inspectDlg .inspectHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:none;margin:0 0 6px;padding:0}
-#inspectDlg #inspectTitle{font-size:14px;line-height:1.4;font-weight:600;color:#fff}
-#inspectDlg #inspectClose{flex:none;width:32px;height:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font:400 20px/1 -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
-#inspectDlg #inspectClose:active{transform:scale(.92);background:rgba(255,255,255,.2)}
-#inspectDlg #inspectPlot{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px}
-#inspectDlg small,#inspectDlg p,#inspectDlg summary,#inspectDlg .divValues,#inspectDlg .divCompact small,#inspectDlg .cmpMath p{color:#f5f5f7}
-#inspectDlg .divEvent{border-color:rgba(255,255,255,.14)}
-@media(max-width:650px){#inspectDlg{width:94vw;padding:10px}#inspectDlg #inspectClose{width:34px;height:34px;min-height:34px}#main{max-height:68dvh}}
 .jlAutoEntry .command{width:min(1160px,100%);margin:0 auto;border-bottom:0;min-height:0;grid-template-columns:minmax(0,1fr) 300px}
 .jlAutoEntry .stageWrap{padding-top:14px;padding-bottom:12px}
 .jlAutoEntry .radar{align-self:start;display:flex;flex-direction:column;gap:8px;padding-top:12px}
@@ -193,7 +180,6 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
 <body><div class="ph">
 <header class="shellHead">
  <div class="brand"><svg class="brandMark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23 10 14l6 4 12-13M4 27h24M25 5h3v3" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><div><div class="brandName">流光 · 副图驾驶舱</div><div class="brandSub">SIGNAL COCKPIT / V3.4</div></div></div>
- <div class="seg headGroupNav" id="viewSeg"><button data-view="2d" class="on">K线 · 资金</button><button data-view="3d">3D 资金地形</button><button type="button" data-group="matrix">SIGNAL MATRIX</button><button type="button" data-group="inspector">INDICATOR INSPECTOR</button></div>
  <div class="headMeta"><i class="localDot"></i><span>真实行情 · 本地计算</span></div>
  <div class="headActions">
   <button class="ghostBtn" id="demoBtn" title="载入演示数据"><svg viewBox="0 0 24 24"><path d="M4 17 9 12l4 3 7-9M4 20h16"/></svg><span>演示</span></button>
@@ -210,6 +196,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   <details><summary id="waveRule"></summary><p id="waveRuleDetail"></p></details>
   <div class="readingChecks"><details><summary id="qualityTitle">数据体检</summary><p id="qualityBody"></p></details><details><summary id="divTitle">量价背离</summary><div id="divRows"></div><small>资金比较两个位置各自最近5根的净额合计。</small></details></div>
   </section>
+  <div class="stageToolbar"><div class="seg" id="viewSeg"><button data-view="2d" class="on">K线 · 资金</button><button data-view="3d">3D 资金地形</button></div><div class="stageSpacer"></div><span class="hint" id="stageHint">移动指针查看 · 空格播放 / 暂停</span></div>
   <div class="stage" id="stage"><div class="turnHeading"><label class="turnPicker">3D标记<select id="turnLayer" aria-label="选择3D图中标出的历史信号"><option>主力资金</option><option>三线</option><option>乖离</option><option>趋势</option><option>穿越</option><option>DK</option><option>RSO</option><option>庄控</option><option>阴阳</option><option>缺口</option><option>量价背离</option></select></label><span class="turnIn" id="turnUp">● 转入</span><span class="turnOut" id="turnDown">● 转出</span></div>
 <div class="turnHistory" id="turnHistory"><div class="turnActions"><strong id="turnStatus"></strong><button id="turnPrev" type="button" disabled>上一次</button><button id="turnNext" type="button" disabled>下一次</button></div><div class="turnValues" id="turnValues"></div><div class="turnMeta"><span id="turnOHLC"></span><span id="turnRule"></span></div></div><canvas id="stageCanvas" aria-label="价格与主力资金联动图"></canvas><div class="stageBadge" id="stageBadge"><b>KLINE</b> × MAIN FORCE</div><div class="stageReadout" id="stageReadout">最新一根<b>—</b></div><div class="stageTools"><button class="iconBtn zoomTool" id="zoomOutBtn" type="button" title="缩小3D视角" aria-label="缩小3D视角"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6m1 5 4.5 4.5"/></svg></button><button class="iconBtn zoomTool" id="zoomInBtn" type="button" title="放大3D视角" aria-label="放大3D视角"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M7.5 10.5h6m-3-3v6m4 2 4.5 4.5"/></svg></button><button class="iconBtn zoomTool" id="zoomResetBtn" type="button" title="复位3D缩放">复位</button><button class="iconBtn" id="pngBtn" title="导出当前图像"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 15l3-3 3 2 4-5M8 9h.01"/></svg></button><button class="iconBtn" id="fullBtn" title="全屏查看"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div></div>
   <div class="playback"><button class="playBtn" id="playBtn">回放</button><span class="timeLabel" id="timeLabel">最新数据</span><input id="cursorRange" type="range" min="0" max="100" value="100" aria-label="回放进度"><button class="speedBtn" id="speedBtn">1×</button></div>
@@ -220,7 +207,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
 <section class="workbench"><div class="workTop"><span class="workTitle">INDICATOR INSPECTOR</span><button type="button" class="more" id="sigCsvBtn" style="width:auto;min-height:36px;padding:4px 10px">导出信号CSV</button><span class="filePill" id="filePill">原公式保留 · 本地存储仅当前浏览器</span></div><div class="tabStick"><div class="chips" id="lvs"></div><div class="chips" id="tabs"></div></div><div id="main"><div class="card empty">正在加载真实行情与资金…</div></div></section>
 </div>
 <div class="dropVeil" id="dropVeil"><div><b>松开，开始计算</b><span>CSV / TXT / JSON · 支持一次多文件</span></div></div><div class="toastStack" id="toasts" aria-live="polite"></div>
-<dialog id="inspectDlg" aria-labelledby="inspectTitle"><div class="inspectHead"><strong id="inspectTitle"></strong><button type="button" id="inspectClose" aria-label="关闭">×</button></div><div id="inspectPlot"></div></dialog>
+<dialog id="inspectDlg" aria-labelledby="inspectTitle"><form method="dialog"><strong id="inspectTitle"></strong><button type="submit" autofocus>关闭</button></form><div id="inspectPlot"></div></dialog>
 <dialog id="waveDialog" aria-labelledby="waveDialogTitle"><form method="dialog"><b id="waveDialogTitle"></b><button aria-label="关闭波段副图">关闭</button></form><nav aria-label="波段级别"><button data-wave-period="m1">分时 · 1分</button><button data-wave-period="minute">15分</button><button data-wave-period="day">日线</button></nav><div id="waveDialogChart"></div><p id="waveDialogNote"></p><small>上虚线 80 · 下虚线 20</small></dialog>
 <dialog id="helpDlg"><div class="dlgHead"><b>CSV 数据格式</b><button class="iconBtn" id="helpClose" style="margin-left:auto" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="dlgBody"><h3>最省事的上传方式</h3>把行情软件导出的 CSV 直接拖进来。日期、开高低收、成交量、主力净额会自动识别；UTF-8 和通达信常见 GBK 编码都能读。<h3>行情 + 资金，一张表也行</h3><code>日期,开盘,最高,最低,收盘,成交量,成交额,主力净额</code><br>分钟数据用 <code>2026-01-05 09:31</code>，日线用 <code>2026-01-05</code>。金额支持「万 / 亿」单位。<h3>分文件也可以</h3>K 线一份、主力资金一份，同一股票会自动按时间对齐。多只股票一起传，会进入原来的「龙池」排行。<h3>这些升级能做什么</h3>上方是真实 K 线、MA5／10／20、横向价位网格和主力净额柱；移动指针可看开高低收。右侧「近期」汇总近 5／10／20／60 根涨幅，并按均线、三线顶、共振和资金给出偏空或到顶风险提示；没有资金文件时明确标出，不参与判断。回放、PNG 导出和全屏保留，下方原公式不变。<br><br>数据仅保存在当前浏览器，清理浏览器数据会删除，不会跨设备同步。指标信号不等于投资建议。<button class="primaryBtn" id="helpTpl">下载一份标准 CSV 模板</button></div></dialog>
 <script>
@@ -2211,8 +2198,8 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     if (freshK) UI.lv = lvOf(dedupe(freshK.k));
     if (!UI.lv || !D.sets[UI.lv]) UI.lv = D.sets['日'] ? '日' : lvs[0];
     try { localStorage.setItem(SK, JSON.stringify(D)); window.FTJOfflineStatus='localStorage'; } catch (e) { window.FTJOfflineStatus='localStorage 配额不足，保留 IndexedDB 副本'; } ftjOfflineSave(D);
-    if (D.code && !D.cap) fetchCap(D.code);   /* 上传/换股后自动补；失败仍保留手填入口 */
-    if (D.code && !D.ffRaw.length && D.sets['日']) fetchFf(D.code);
+    if (!window.LG_ORDERFLOW_SAMPLE && D.code && !D.cap) fetchCap(D.code);   /* 上传/换股后自动补；失败仍保留手填入口 */
+    if (!window.LG_ORDERFLOW_SAMPLE && D.code && !D.ffRaw.length && D.sets['日']) fetchFf(D.code);
   }
   function symOf(c) { c = String(c || ''); return /^[69]/.test(c) ? 'sh' + c : /^[0123]/.test(c) ? 'sz' + c : /^[48]/.test(c) ? 'bj' + c : ''; }
   function readCapCache(code) { try { var o = JSON.parse(localStorage.getItem('zp_sx_cap_' + code) || 'null'); return o && o.cap > 0 ? o : null; } catch (e) { return null; } }
@@ -3692,7 +3679,7 @@ function dailySnapshot(C) {
 function getMinuteData(D) {
   var code = String(D.code || '').replace(/^(sh|sz|bj)/i,'');
   var one = D.sets['1分'], five = D.sets['5分'], day = D.sets['日'];
-  var demo = (D.files || []).length>0 && D.files.every(function(f){return /演示/.test(f);});
+  var demo = !!window.LG_ORDERFLOW_SAMPLE || ((D.files || []).length>0 && D.files.every(function(f){return /演示|非实时样本/.test(f);}));
   var offline = !!(window.FTJNet && FTJNet.offline) || navigator.onLine === false;
   if (!minuteMemo || minuteMemo.owner !== D || minuteMemo.one !== one || minuteMemo.five !== five ||
       minuteMemo.day !== day || minuteMemo.offline !== offline || minuteMemo.demo !== demo) {
@@ -3775,7 +3762,7 @@ function divergenceEvents(C,k) {
   for (var i=0;i<C.n;i++) {
     var sum=0,n=0;
     for(var j=Math.max(0,i-4);j<=i;j++) if(f[j]!=null){sum+=f[j];n++;}
-    roll.push(n>=3?sum:null);count.push(n);
+    roll.push(n===5?sum:null);count.push(n);
     if(i<20 || roll[i]==null)continue;
     var hi=-Infinity,lo=Infinity,high=i-19,low=high;
     for(j=i-19;j<=i;j++){
@@ -3804,7 +3791,6 @@ function flowDifference(e){
     e.now<=0 && e.prev<=0 ? (top?'多流出 ':'少流出 ')+delta :
     e.now>0?'从净流出转为净流入':'从净流入转为净流出';
 }
-function flowDiffHTML(e){return signedHTML(e.now-e.prev,flowDifference(e))}
 function divergenceCard(e,lv){
   var top=e.k==='顶背离', delta=flowDifference(e);
   var phrase=e.prev>0 && e.now>0?(top?'流入变少':'流入变多'):
@@ -3816,7 +3802,7 @@ function divergenceCard(e,lv){
   }
   return '<article class="divEvent"><small>'+shortT(e.t)+' · '+(lv==='日'?'日线':lv)+' · <b class="'+(top?'downText':'upText')+'">'+e.k+'</b></small><h3 class="'+(top?'downText':'upText')+'">股价到'+point+'，'+phrase+'</h3>'+
     row('上次'+point,e.prev)+row('这次'+point,e.now)+
-    '<details class="cmpMath"><summary>看差额</summary><p>'+shortT(e.prevT)+' 至 '+shortT(e.t)+'　'+flowDiffHTML(e)+'。'+
+    '<details class="cmpMath"><summary>看差额</summary><p>'+shortT(e.prevT)+' 至 '+shortT(e.t)+'　'+delta+'。'+
     (e.beforeCount<5||e.nowCount<5?'有记录的根数：上次 '+e.beforeCount+'，这次 '+e.nowCount+'。':'')+'</p></details></article>';
 }
 function renderComparisons(host,events,lv,key,empty){
@@ -3841,7 +3827,7 @@ function priceFlowSummary(C,i){
   $('qualityTitle').innerHTML='<span>数据体检</span><b class="'+(qState==='bad'?'warnText':qState==='ok'?'okText':'lackText')+'">'+(qState==='bad'?'发现异常 · '+cached.length+' 项需核对':qState==='lack'?'已查项目正常 · '+lack.length+' 项数据不足':'确认正常')+'</b>';
   $('qualityBody').textContent=(cached.length?'发现异常：'+cached.join('。'):'确认正常：已查K线重复、时间顺序、每个交易日根数、跨周期同日收盘价。')+(lack.length?'　数据不足（不算错，但对应副图不可信）：'+lack.join('；')+'。':'');
   var latest=rows[0];
-  $('divTitle').innerHTML='<span>量价背离 · '+esc(name)+'</span>'+(latest?'<b class="'+(latest.k==='顶背离'?'downText':'upText')+'">'+shortT(latest.t)+' · '+latest.k+'</b><span class="'+(latest.k==='顶背离'?'downText':'upText')+'">'+flowDiffHTML(latest)+'</span>':'<b>暂无记录</b>');
+  $('divTitle').innerHTML='<span>量价背离 · '+esc(name)+'</span>'+(latest?'<b class="'+(latest.k==='顶背离'?'downText':'upText')+'">'+shortT(latest.t)+' · '+latest.k+'</b><span class="'+(latest.k==='顶背离'?'downText':'upText')+'">'+esc(flowDifference(latest))+'</span>':'<b>暂无记录</b>');
   var empty=!C.R.ffx||!C.R.ffx[k]?'该周期缺'+name+'净额。':i<25?'至少需要 26 根行情。':'截至所选时间没有符合条件的背离。';
   renderComparisons($('divRows'),rows,C.lv,D.code+'|'+k,empty);
 }
@@ -3931,7 +3917,7 @@ function renderWaveOverview(C,i) {
   S.wave={dv:dv,band:band,svg:di<0?'':miniWaveSVG(snap.pos,di,daily.B,false),rule:rule,daily:daily,di:di};
   $('waveOverviewBody').innerHTML='';
   $('waveRule').innerHTML='<span>日线波段</span><b style="color:'+(rule?rule.color:palette.amber)+'">'+esc(rule?rule.label:'资料不足')+'</b><span>MA20 回踩观察区 '+esc(band)+'</span>';
-  $('waveRuleDetail').innerHTML=esc(detail)+'　'+(pct==null?'近5日资金占比暂缺。':'近5日主力占比之和 '+signedHTML(pct,pct.toFixed(2)+' 个百分点')+(rule.row.flowEstimated?'（含折算）':'')+'。')+' 观察区按 MA20 ± 0.5 ATR；位置 80 / 20 标记高低区。';
+  $('waveRuleDetail').textContent=detail+'　'+(pct==null?'近5日资金占比暂缺。':'近5日主力占比之和 '+pct.toFixed(2)+' 个百分点'+(rule.row.flowEstimated?'（含折算）':'')+'。')+' 观察区按 MA20 ± 0.5 ATR；位置 80 / 20 标记高低区。';
   $('waveOverview').hidden=false;
   waveDetail={
     day:{title:'日线波段位置',values:snap?snap.pos:[],bars:daily?daily.B:[],end:di,note:'收盘在近20个交易日高低区间的位置'},
@@ -4110,7 +4096,7 @@ function latestDivergenceHTML(C,i){
  var list=divergenceEvents(C,'main')||[],ev=list.filter(function(e){return e.i<=i}).pop(),kind=C.lv==='日'?'日线资金':'分钟资金';
  if(!C.R.ffx||!C.R.ffx.main)return '<div class="latestDivergence"><b>最近背离</b><span>当前周期缺资金，未计算</span></div>';
  if(!ev)return '<div class="latestDivergence"><b>最近背离（'+kind+'）</b><span>截至当前时点暂无记录</span></div>';
- return '<div class="latestDivergence"><b>最近背离（'+kind+'）</b><span>'+esc(shortT(ev.t))+' · <span class="'+(ev.k==='顶背离'?'downText':'upText')+'">'+ev.k+'</span> · 距当前 '+(i-ev.i)+' 根 · '+flowDiffHTML(ev)+'</span></div>';
+ return '<div class="latestDivergence"><b>最近背离（'+kind+'）</b><span>'+esc(shortT(ev.t))+' · <span class="'+(ev.k==='顶背离'?'downText':'upText')+'">'+ev.k+'</span> · 距当前 '+(i-ev.i)+' 根 · '+esc(flowDifference(ev))+'</span></div>';
 }
 function renderRecent(C,i){
  var a=recentAnalysis(C,i),alerts=turnAlerts(C,i);
@@ -4131,7 +4117,7 @@ function verdictHTML(C,i,a){
   var wave='<button type="button" class="vCell" data-wave-open="day"><small>波段位置 · 日线</small><b style="color:'+waveColor(dv)+'">'+wl+'</b>'+(w.svg||'')+'<span>MA20 观察区 '+esc(w.band||'—')+'</span></button>';
   var k=S.flowClass||'main',list=divergenceEvents(C,k),ev=list&&list.filter(function(e){return e.i<=i;}).pop(),fresh=ev&&i-ev.i<=(C.lv==='日'?5:30),fund,D=FTJ.data(),source=D&&D.ffSrc||'资金';
   if(fresh){var mx=Math.max(Math.abs(ev.prev),Math.abs(ev.now),1),bar=function(lab,v){return'<div class="vBar"><em>'+lab+'</em><i class="'+(v<0?'out':'into')+'" style="width:'+(Math.abs(v)*100/mx).toFixed(1)+'%"></i><em class="'+(v<0?'downText':'upText')+'">'+money(v)+'</em></div>'};
-    fund='<button type="button" class="vCell" data-inspect="主力资金"><small>资金 · '+esc(shortT(ev.t))+'</small><b class="'+(ev.k==='顶背离'?'downText':'upText')+'">'+ev.k+'</b>'+bar('上次',ev.prev)+bar('这次',ev.now)+'<span>'+flowDiffHTML(ev)+'</span></button>';}
+    fund='<button type="button" class="vCell" data-inspect="主力资金"><small>资金 · '+esc(shortT(ev.t))+'</small><b class="'+(ev.k==='顶背离'?'downText':'upText')+'">'+ev.k+'</b>'+bar('上次',ev.prev)+bar('这次',ev.now)+'<span>'+esc(flowDifference(ev))+'</span></button>';}
   else{var f5=a.flow5;fund='<button type="button" class="vCell" data-inspect="主力资金"><small>资金 · 近5'+a.unit+'主力</small><b class="'+(f5==null?'':f5>=0?'upText':'downText')+'">'+(f5==null?'—':f5>=0?'流入':'流出')+'</b><span>'+(f5==null?'近5根资金不完整':money(f5))+'</span><span>'+esc(source)+' · 金额非估算</span></button>';}
   return '<div class="verdict">'+trend+wave+fund+'</div>';
 }
@@ -4245,8 +4231,6 @@ function openIndicator(name){
 document.querySelector('.stageWrap').addEventListener('click',function(e){
   var button=e.target.closest('[data-inspect]');if(button)openIndicator(button.dataset.inspect);
 });
-$('inspectClose').addEventListener('click',function(){if($('inspectDlg').open)$('inspectDlg').close()});
-$('inspectDlg').addEventListener('click',function(e){if(e.target!==this)return;var r=this.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)this.close()});
 $('inspectDlg').addEventListener('close',function(){$('inspectPlot').replaceChildren();restoreDialogPlace(this);});$('waveDialog').addEventListener('close',function(){restoreDialogPlace(this);});
 $('fullBtn').addEventListener('click',function(){var el=$('stage');if(document.fullscreenElement)document.exitFullscreen();else if(el.requestFullscreen)el.requestFullscreen().catch(function(){toast('当前浏览器不支持全屏',true)});else toast('当前浏览器不支持全屏',true)});
 document.addEventListener('fullscreenchange',function(){setTimeout(resize,50)});
@@ -4255,8 +4239,8 @@ function csvDownload(name,text){var blob=new Blob(['\ufeff'+text],{type:'text/cs
 var tpl='日期,开盘,最高,最低,收盘,成交量,成交额,主力净额\n2026-01-05 09:31,18.20,18.28,18.16,18.25,12600,22995000,1260000\n2026-01-05 09:32,18.25,18.31,18.22,18.29,9800,17930000,860000\n2026-01-05 09:33,18.29,18.35,18.26,18.32,11300,20710000,-320000';
 function downloadTpl(){csvDownload('行情资金_标准模板.csv',tpl);toast('CSV 模板已下载')}$('tplBtn').addEventListener('click',downloadTpl);$('helpTpl').addEventListener('click',downloadTpl);
 var dlg=$('helpDlg');$('helpBtn').addEventListener('click',function(){showDialogStable(dlg)});dlg.addEventListener('close',function(){restoreDialogPlace(this)});$('helpClose').addEventListener('click',function(){dlg.close()});dlg.addEventListener('click',function(e){if(e.target===dlg)dlg.close()});
-function demo(silent){var rows=['日期,开盘,最高,最低,收盘,成交量,成交额,主力净额'],dates=[],d=new Date(2026,10,27);while(dates.length<160){if(d.getDay()!=0&&d.getDay()!=6)dates.push(d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'));d.setDate(d.getDate()-1)}dates.reverse();var c=16.8,seed=31;function rnd(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646}for(var i=0;i<160;i++){var o=c,wave=Math.sin(i/11)*.16+Math.sin(i/27)*.12,change=wave+(rnd()-.48)*.52;c=Math.max(8,o+change);var h=Math.max(o,c)+rnd()*.28,l=Math.min(o,c)-rnd()*.25,v=Math.round(45000+rnd()*42000+Math.abs(change)*50000),flow=Math.round((change*720000+(rnd()-.48)*1800000));rows.push([dates[i],o.toFixed(2),h.toFixed(2),l.toFixed(2),c.toFixed(2),v,Math.round(v*100*c),flow].join(','))}FTJ.ingest([FTJ.parseFile('演示数据_600000.csv',rows.join('\n'))]);S.cursor=0;refresh(true);if(!silent)toast('演示数据已载入，可直接上传你的 CSV 替换')}
-$('demoBtn').hidden=true;$('demoBtn').addEventListener('click',function(){autoTicket++;demo()});
+function demo(silent){var rows=['日期,开盘,最高,最低,收盘,成交量,成交额,主力净额'],dates=[],d=new Date(2026,10,27);while(dates.length<160){if(d.getDay()!=0&&d.getDay()!=6)dates.push(d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'));d.setDate(d.getDate()-1)}dates.reverse();var c=16.8,seed=31;function rnd(){seed=(seed*16807)%2147483647;return(seed-1)/2147483646}for(var i=0;i<160;i++){var o=c,wave=Math.sin(i/11)*.16+Math.sin(i/27)*.12,change=wave+(rnd()-.48)*.52;c=Math.max(8,o+change);var h=Math.max(o,c)+rnd()*.28,l=Math.min(o,c)-rnd()*.25,v=Math.round(45000+rnd()*42000+Math.abs(change)*50000),flow=Math.round((change*720000+(rnd()-.48)*1800000));rows.push([dates[i],o.toFixed(2),h.toFixed(2),l.toFixed(2),c.toFixed(2),v,Math.round(v*100*c),flow].join(','))}FTJ.ingest([FTJ.parseFile('600000_非实时样本.csv',rows.join('\n'))]);S.cursor=0;refresh(true);if(!silent)toast('600000 非实时样本已载入，可直接上传你的 CSV 替换')}
+$('demoBtn').hidden=!window.LG_ORDERFLOW_SAMPLE;$('demoBtn').addEventListener('click',function(){autoTicket++;demo()});
 var veil=$('dropVeil'),depth=0;window.addEventListener('dragenter',function(e){if(e.dataTransfer&&Array.from(e.dataTransfer.types).includes('Files')){e.preventDefault();depth++;veil.classList.add('on')}});window.addEventListener('dragover',function(e){if(veil.classList.contains('on'))e.preventDefault()});window.addEventListener('dragleave',function(){depth=Math.max(0,depth-1);if(!depth)veil.classList.remove('on')});
 window.addEventListener('drop',function(e){if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();depth=0;veil.classList.remove('on');readFiles(Array.from(e.dataTransfer.files))});
 function readOne(f){return new Promise(function(resolve){var rd=new FileReader();rd.onload=function(){var txt=String(rd.result||'');if(/\uFFFD/.test(txt.slice(0,2000))){var r2=new FileReader();r2.onload=function(){resolve(FTJ.parseFile(f.name,String(r2.result||'')))};r2.onerror=function(){resolve(FTJ.parseFile(f.name,txt))};try{r2.readAsText(f,'gbk')}catch(e){resolve(FTJ.parseFile(f.name,txt))}}else resolve(FTJ.parseFile(f.name,txt))};rd.onerror=function(){resolve(null)};rd.readAsText(f,'utf-8')})}
@@ -4304,7 +4288,7 @@ async function startAuto(){var ticket=++autoTicket,D=FTJ.data();document.body.cl
  if(!window.JLAbsorb||typeof window.JLAbsorb.load!=='function'){autoFailure('波段数据模块未加载。');return}
  window.JLAbsorb.load(autoCode).then(function(d){if(ticket!==autoTicket)return;var p=absorbPayload(d||{});if(!p.k.length){autoFailure((d&&d.error)||'日 K 与资金接口暂不可用。');return}FTJ.replace(p);S.cursor=(getC()||{n:1}).n-1;refresh(true);loadAutoMinutes(ticket);var end=p.k[p.k.length-1].t,endISO=end.slice(0,4)+'-'+end.slice(4,6)+'-'+end.slice(6,8),fundEnd=d.fundsAsOf||(p.ff.length?p.ff[p.ff.length-1].t:''),fundISO=fundEnd&&fundEnd.length===8?fundEnd.slice(0,4)+'-'+fundEnd.slice(4,6)+'-'+fundEnd.slice(6,8):fundEnd,note=p.fundNote||'金额为原始值；估算项单独标注',msg='行情 '+(p.barsSource||'腾讯前复权日线')+' · '+p.k.length+' 根 · 截至 '+endISO+'；资金 '+(p.fundSource||'未取到')+(fundISO?' · 截至 '+fundISO:'')+'。'+note;if(d&&d.error&&d.error!=='数据接口未连接')autoStatus(msg+'。部分接口未更新：'+String(d.error).replace(/Failed to fetch/gi,'网络被拦截，接口连不上')+'；旧数据已保留。',true);else autoStatus(msg)}).catch(function(e){if(ticket===autoTicket)autoFailure(e&&e.message||'网络连接失败。')})}
 $('main').addEventListener('click',function(e){var b=e.target.closest('[data-wave-i]');if(b)setCursor(+b.dataset.waveI)});
-resize();if(/^(?:(?:sh|sz|bj)?\d{6})$/.test(autoCode))startAuto();else if(!FTJ.data()){S.C=null;drawEmpty();$('main').innerHTML='<div class="card empty">未加载行情与资金。请使用有效股票代码打开，或导入 CSV；线上版不自动载入演示数据。</div>'}else{S.cursor=(getC()||{n:1}).n-1;refresh(true)}
+resize();if(window.LG_ORDERFLOW_SAMPLE){FTJ.ui.tab='订单流';FTJ.draw();if(!FTJ.data())demo(true);else{S.cursor=(getC()||{n:1}).n-1;refresh(true)}}else if(/^(?:(?:sh|sz|bj)?\d{6})$/.test(autoCode))startAuto();else if(!FTJ.data()){S.C=null;drawEmpty();$('main').innerHTML='<div class="card empty">未加载行情与资金。请使用有效股票代码打开，或导入 CSV；线上版不自动载入演示数据。</div>'}else{S.cursor=(getC()||{n:1}).n-1;refresh(true)}
 })();
 
 /* 12-05: 手机上把桌面提示换成手指操作提示 */
@@ -4413,32 +4397,38 @@ catch(e){}
 #main .ofRoot .ofMethodBody p{margin:0 0 8px}
 #main .ofRoot .ofMethodBody code{color:var(--ofCyan)}
 #main .ofRoot .ofFoot{padding:14px 2px 0;color:var(--ofWhite);font-size:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#main .ofRoot .ofIntent{background:linear-gradient(135deg,#171719,#0d1518);border:1px solid var(--ofLine);border-radius:18px;padding:16px;margin-bottom:12px}
+#main .ofRoot .ofIntentHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+#main .ofRoot .ofIntentHead small{display:block;color:var(--ofSoft);font-size:12px;margin-bottom:6px}
+#main .ofRoot .ofIntentHead h2{font-size:27px;line-height:1.2;margin:0;letter-spacing:-.04em}
+#main .ofRoot .ofIntentHead h2 em{display:inline-block;font-style:normal;font-size:12px;line-height:1.4;color:var(--ofSoft);letter-spacing:0;margin-left:6px;font-weight:500}
+#main .ofRoot .ofConfidence{text-align:right;flex:0 0 auto}
+#main .ofRoot .ofConfidence b{display:block;font-size:25px;line-height:1.2;color:var(--ofWhite)}
+#main .ofRoot .ofConfidence span{font-size:11px;color:var(--ofSoft)}
+#main .ofRoot .ofIntentMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--ofLine);border:1px solid var(--ofLine);border-radius:13px;overflow:hidden;margin:15px 0 12px}
+#main .ofRoot .ofIntentMetrics>div{background:var(--ofPanel);padding:10px}
+#main .ofRoot .ofIntentMetrics small{display:block;color:var(--ofSoft);font-size:11px;margin-bottom:4px}
+#main .ofRoot .ofIntentMetrics b{font-size:15px;color:var(--ofWhite)}
+#main .ofRoot .ofEvidence{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+#main .ofRoot .ofEvidence li{position:relative;padding-left:14px;color:var(--ofSoft);font-size:12px;line-height:1.6}
+#main .ofRoot .ofEvidence li:before{content:"";position:absolute;left:0;top:.68em;width:5px;height:5px;border-radius:50%;background:var(--ofCyan)}
+#main .ofRoot .ofIntentFoot{border-top:1px solid var(--ofLine);margin-top:12px;padding-top:10px;color:var(--ofSoft);font-size:11px;line-height:1.65}
+#main .ofRoot .ofBacktest{margin-top:12px}
+#main .ofRoot .ofBtHorizons{display:flex;gap:3px;margin-left:auto}
+#main .ofRoot .ofBtHorizons button{border:1px solid var(--ofLine);background:var(--ofPanel2);border-radius:8px;min-width:42px;min-height:36px;padding:5px 8px;font-size:12px}
+#main .ofRoot .ofBtHorizons button[aria-pressed="true"]{background:var(--ofBlue);border-color:var(--ofBlue)}
+#main .ofRoot .ofBtGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--ofLine)}
+#main .ofRoot .ofBtCard{background:var(--ofPanel);padding:13px;display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+#main .ofRoot .ofBtCard>b{grid-column:1/3;font-size:14px}
+#main .ofRoot .ofBtCard>span{grid-column:3;text-align:right;color:var(--ofSoft);font-size:11px}
+#main .ofRoot .ofBtCard small{display:block;color:var(--ofSoft);font-size:10px;margin-bottom:4px}
+#main .ofRoot .ofBtCard strong{font-size:14px;color:var(--ofWhite)}
+#main .ofRoot .ofBtNote{padding:11px 13px;color:var(--ofSoft);font-size:11px;line-height:1.65;border-top:1px solid var(--ofLine)}
+@media(max-width:640px){#main .ofRoot .ofIntentMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}#main .ofRoot .ofBtGrid{grid-template-columns:1fr}#main .ofRoot .ofBacktest .ofPanelHead{flex-wrap:wrap}#main .ofRoot .ofBtHorizons{width:100%;margin:4px 0 0}#main .ofRoot .ofBtHorizons button{flex:1;min-height:44px}#main .ofRoot .ofIntentHead h2{font-size:24px}}
 @media(min-width:640px){#main .ofRoot .ofMetrics{grid-template-columns:repeat(4,minmax(0,1fr))}#main .ofRoot .ofMetric{border-bottom:0;border-right:1px solid var(--ofLine)}#main .ofRoot .ofMetric:last-child{border-right:0}#main .ofRoot .ofBottom{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
 @media(min-width:1080px){#main .ofRoot .ofGrid{grid-template-columns:minmax(0,1fr) 320px}#main .ofRoot .ofShell{padding:20px}}
 @media(max-width:520px){#main .ofRoot .ofShell{padding:12px 10px;border-radius:18px}#main .ofRoot .ofCode{display:none}#main .ofRoot .ofBadge{margin-left:auto}#main .ofRoot .ofControls{gap:7px}#main .ofRoot .ofSeg button{padding:7px 10px}#main .ofRoot .ofExport{margin-left:auto}#main .ofRoot .ofNote{margin-left:0;width:100%;max-width:none}#main .ofRoot .ofPanelHead small{display:none}#main .ofRoot .ofTapeRow{grid-template-columns:56px 52px 58px 1fr;padding-left:10px;padding-right:10px;font-size:12px}#main .ofRoot .ofSignalItem small{display:none}#main .ofRoot .ofFoot{display:block}#main .ofRoot .ofFoot span{display:block;margin-top:4px}}
 @media(prefers-reduced-motion:reduce){#main .ofRoot *{transition:none!important;animation:none!important}}
-#viewSeg{max-width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain}#viewSeg::-webkit-scrollbar{display:none}#viewSeg button{flex:none;white-space:nowrap}.radar,.workbench{scroll-margin-top:64px}
-/* 量价背离：保留三列、标题和比例条，只压缩占位 */
-#divRows .cmpCards{gap:8px}
-#divRows .divEvent{min-height:0;padding:8px 10px;gap:3px}
-#divRows .divEvent>small{font-size:10px;line-height:1.3}
-#divRows .divEvent h3{margin:2px 0 4px;font-size:13px;line-height:1.35;font-weight:600}
-#divRows .cmpRow{margin:2px 0;font-size:10px;line-height:1.3}
-#divRows .cmpRow b{font-size:11px;line-height:1.3}
-#divRows .cmpTrack{height:6px;min-height:6px}
-#divRows .cmpMath{margin-top:4px}
-#divRows .cmpMath summary{font-size:10px;line-height:1.3;padding:0}
-#divRows .cmpMath p{margin:3px 0;font-size:10px;line-height:1.4}
-@media(max-width:760px){#divRows .cmpCards{grid-template-columns:1fr}#divRows .divEvent{padding:7px 9px}}
-/* 四个功能名称放在最上方头部，不新增内容行 */
-.headGroupNav{flex:1 1 auto;min-width:80px;max-width:760px;margin-left:auto;margin-right:auto;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none}
-.headGroupNav button{min-height:28px;padding:3px 8px;font-size:10px}
-.shellHead .headMeta{margin-left:0}
-/* 量价背离保持并排；窄屏横向滑看卡片 */
-#divRows .cmpCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-#divRows .cmpRow b.upText,#divRows .signedPos,#divTitle .signedPos{color:#ff3b4a}
-#divRows .cmpRow b.downText,#divRows .signedNeg,#divTitle .signedNeg{color:#1ee07f}
-@media(max-width:760px){#divRows .cmpCards{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(260px,82vw);overflow-x:auto;padding-bottom:5px;scroll-snap-type:x proximity}#divRows .divEvent{scroll-snap-align:start}}
 </style>
 <script>
 /* LGOrderFlow v4：线上价资自动识别；样本版独立提供 600000 非实时样本与无前视回测。 */
@@ -4711,17 +4701,4 @@ if(SAMPLE_BUILD&&W.FTJ&&FTJ.ui&&FTJ.ui.tab==='订单流')setTimeout(function(){v
 })(window);
 </script>
 
-
-<script>
-(function(){
-  var seg=document.getElementById('viewSeg');
-  if(!seg)return;
-  seg.addEventListener('click',function(e){
-    var b=e.target.closest('[data-group]');
-    if(!b)return;
-    var target=document.querySelector(b.dataset.group==='matrix'?'.radar':'.workbench');
-    if(target)target.scrollIntoView({behavior:'smooth',block:'start'});
-  });
-})();
-</script>
 </body></html>
