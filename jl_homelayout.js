@@ -10,7 +10,8 @@
     { k: 'sw', n: '今日一眼 / 盘前决策', q: ['#jlHomeSwJL', '#jlGlance', '#premarketJL'] },
     { k: 'mood', n: '市场情绪', q: ['#jlv2root'] },
     { k: 'funds', n: '市场资金', q: ['#marketFundsEntry', '#marketFundsPanel'] },
-    { k: 'chart', n: '上证图 + IV缺口 + 异动', q: ['.homeQuote', '.homeViewSw', '.homeChartWrap', '.times', '[data-period-bar]', '.previewActions', '#homeGapTogJL', '#homeGapJL', '#yiDongJL'], noC: 1 }
+    { k: 'chart', n: '上证图 + IV缺口 + 异动', q: ['.homeQuote', '.homeViewSw', '.homeChartWrap', '.times', '[data-period-bar]', '#homeGapTogJL', '#homeGapJL', '#yiDongJL'], noC: 1 },
+    { k: 'reso', n: '周期共振', q: ['#idxTrendBarJL'] }
   ];
   var DEF = BLK.map(function (b) { return b.k; });
   function load() { var s = null; try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { } s = s || {}; var o = (s.ord || []).filter(function (k) { return DEF.indexOf(k) >= 0; }); DEF.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); }); return { ord: o, sz: s.sz || {} }; }

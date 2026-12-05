@@ -39,7 +39,7 @@
     var el = st.s1, bars = st.bars, own = lvOf(st.lv), code = String(st.code || '').replace(/\D/g, '');
     if (!own) { el.innerHTML = '<div class="ssl"><span>波段位置 支持 分时/1分/5分/15分/日线</span></div>'; return; }
     if (!/^\d{6}$/.test(code)) { el.innerHTML = '<div class="ssl"><span>拿不到代码</span></div>'; return; }
-    var c = own === 'day' ? { res: null, err: '', ok: 0 } : refresh(st), res = c.res;
+    var c = own === 'day' ? { res: null, err: '', ok: 0 } : st.res ? { res: st.res, err: '', ok: Date.now() } : refresh(st), res = c.res;
     var A = W.__zpSubAx; A = A && A.bars === bars && A.N > 0 ? A : null;
     var WD = A ? 360 : 380, PL = A ? A.PL : 24, PR = A ? 360 - A.PR : 3, Hh = A ? A.H : 90, T = 5, Bt = Hh - 4;
     var N = A ? A.N : Math.min(90, bars.length), i0 = A ? A.i0 : bars.length - N, cw = A ? A.cw : (WD - PL - PR) / N;
@@ -83,12 +83,14 @@
       if (st.afterDraw) st.afterDraw();
     });
   }
-  function feed(st, bars, lv, which, code) {
+  function feed(st, bars, lv, which, code, res) {
     if (!st) return;
     st.bars = bars; st.lv = lv; if (code) st.code = code;
+    /* 可选外部 res：首页指数直接用现有K线计算，避免股票pfx把sh000001改成sz000001；zp原五参调用不变。 */
+    st.res = res || null;
     try { draw(st); } catch (e) { st.s1.innerHTML = '<div class="ssl"><span style="color:#ff8888">波段位置出错: ' + e.message + '</span></div>'; }
     if (ACT.indexOf(st) < 0) ACT.push(st);
   }
   function xhKey() { }
-  W.JLBw = { version: 'v3', embedNode: embedNode, feed: feed, refresh: refresh, xhKey: xhKey, _dayPos: dayPos };
+  W.JLBw = { version: 'v4', embedNode: embedNode, feed: feed, refresh: refresh, xhKey: xhKey, _dayPos: dayPos };
 })(window);
