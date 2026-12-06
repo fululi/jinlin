@@ -1746,7 +1746,9 @@ function drawBand(){
   /* 11-23 用户「永鼎接只有21.5?」: 21.51 是日线波段「收盘站上才买回」的触发线(在现价上方)，以前被当成「接」。现在接=现价下方、卖=现价上方，到过的不上带 */
   const FIN=ztPhaseJL()==='post';
   /* 12-05 今日/明日分行：明日路线只进 nextPool，不能再把顶部今日卖接整批替换。 */
-  const nextPool=all0.filter(m=>m.routeDay==='tomorrow'||m.cards['明日']), showNext=FIN&&nextPool.length>0;
+  /* 12-06b 用户「15:00 后汇总该出明天买卖价(24.92)却没有」: 五日簇存在(HAS5)时明日共振远档以 c:'远档' 进汇总(无 routeDay),
+     原过滤两个条件都不满足 → 远档卖价(如24.92)永远进不了明日主行。这里把远档也纳入。 */
+  const nextPool=all0.filter(m=>m.routeDay==='tomorrow'||m.cards['明日']||m.cards['远档']), showNext=FIN&&nextPool.length>0;
   const live=FIN?topShow.filter(m=>!isTrig(m)):topShow.filter(m=>(!meta[m.p].dn||m.route)&&!isTrig(m));
   /* 11-23 用户「买卖共振价在哪里汇总，是不是也要整理」: 选 ×N 最多的3个，再按离现价近→远排；全部来源在五日卡下面清单(点「汇总›」跳过去) */
   const ov=m=>overL(m)?1:0;   /* 11-24lim: 超涨跌停的排后面 */
