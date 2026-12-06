@@ -2695,26 +2695,12 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     return '<tr><td style="text-align:left">ATR(14)</td><td>' + pct.toFixed(2) + '%</td><td colspan="2" style="text-align:left;font-weight:300">60根均 ' + ma.toFixed(2) + '% · 无方向不进多空统计</td><td class="na">—</td></tr>';
   }
   /* ============ F-FTJ2 新页 ============ */
-  function drawAtr(C) {
-    var B = C.B, n = C.n, a = C.R.atr, i, j, H = 112, T = 8, Bt = H - 16, g = [];
+  function drawAtr(C) {   /* 1206e: ATR页升级为双格(K线+ATR%副图), 与其他模块页同款 */
+    var B = C.B, n = C.n, a = C.R.atr, i, j;
     if (!a || !isFinite(a[n - 1])) { $('main').innerHTML = '<div class="card empty">ATR：K线太少（至少15根）</div>'; return; }
-    var AX = axOf(C, H), i0 = AX.i0, N = AX.N;
     var pct = [], ma = [];
-    for (i = 0; i < n; i++) pct.push(a[i] != null ? a[i] / B[i].c * 100 : null);
+    for (i = 0; i < n; i++) pct.push(a[i] != null && B[i].c > 0 ? a[i] / B[i].c * 100 : null);
     for (i = 0; i < n; i++) { var s2 = 0, m2 = 0; for (j = Math.max(0, i - 59); j <= i; j++) if (pct[j] != null) { s2 += pct[j]; m2++; } ma.push(m2 >= 5 ? s2 / m2 : null); }
-    var mx = 0; for (i = i0; i < i0 + N; i++) { if (pct[i] != null) mx = Math.max(mx, pct[i]); if (ma[i] != null) mx = Math.max(mx, ma[i]); }
-    mx = (mx || 1) * 1.15;
-    var Y = function (v) { return Bt - v / mx * (Bt - T); };
-    for (i = i0; i < i0 + N; i++) {
-      if (pct[i] == null) continue;
-      var col = ma[i] != null ? (pct[i] >= ma[i] * 1.3 ? '#ffd23f' : pct[i] <= ma[i] * 0.7 ? '#5a6b8c' : '#3d7bff') : '#3d7bff';
-      var y2 = Y(pct[i]);
-      g.push('<rect x="' + (AX.x(i) - AX.cw * 0.35).toFixed(1) + '" y="' + y2.toFixed(1) + '" width="' + Math.max(0.7, AX.cw * 0.7).toFixed(2) + '" height="' + Math.max(0.5, Bt - y2).toFixed(1) + '" fill="' + col + '" opacity=".85"/>');
-    }
-    var ms = []; for (i = i0; i < i0 + N; i++) if (ma[i] != null) ms.push(AX.x(i).toFixed(1) + ',' + Y(ma[i]).toFixed(1));
-    if (ms.length > 1) g.push('<polyline fill="none" stroke="#fff" stroke-width="1" points="' + ms.join(' ') + '"/>');
-    g.push('<text x="359" y="' + (T + 8) + '" font-size="9" fill="#fff" text-anchor="end">' + pct[n - 1].toFixed(2) + '%</text>');
-    [0, 0.5, 1].forEach(function (p2) { var k = i0 + Math.round(p2 * (N - 1)); g.push('<text x="' + Math.min(330, Math.max(14, AX.x(k))).toFixed(1) + '" y="' + (H - 4) + '" font-size="9" fill="#fff" text-anchor="middle">' + dl(B[k].t) + '</text>'); });
     var stt = ma[n - 1] != null ? (pct[n - 1] >= ma[n - 1] * 1.3 ? ['波动放大', '#ffd23f'] : pct[n - 1] <= ma[n - 1] * 0.7 ? ['波动收缩', '#8fb8ff'] : ['波动正常', '#fff']) : ['波动正常', '#fff'];
     var upE = [], dnE = [];
     for (i = 1; i < n; i++) { if (pct[i] == null || ma[i] == null) continue; if (pct[i] >= ma[i] * 1.3 && pct[i - 1] < ma[i - 1] * 1.3) upE.push(i); if (pct[i] <= ma[i] * 0.7 && pct[i - 1] > ma[i - 1] * 0.7) dnE.push(i); }
@@ -2724,12 +2710,43 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
       var z2 = z[UI.hz];
       return '<tr><td style="text-align:left">' + lab + '</td><td>' + arr.length + '</td>' + (!z2 || arr.length < 8 ? '<td colspan="2" class="na">样本太少</td>' : '<td>' + pc(z2.avg) + '</td><td>' + z2.win.toFixed(0) + '%</td>') + '<td>' + dShort(B[arr[arr.length - 1]].t) + '</td></tr>';
     }
-    var h = '<div class="card"><div class="row" style="margin:0 0 3px"><span class="ct" style="margin:0">ATR(14) 波动</span>' + perSeg(C) + '</div>';
+    var dates = B.map(function (b) { return shortT(b.t); });
+    var kdata = B.map(function (b) { return [b.o, b.c, b.l, b.h]; });
+    var bars = pct.map(function (v, idx) { var m = ma[idx]; var col = v == null ? '#3d7bff' : (m == null ? '#3d7bff' : v >= m * 1.3 ? '#ffd23f' : v <= m * 0.7 ? '#5a6b8c' : '#3d7bff'); return { value: v == null ? null : +v.toFixed(2), itemStyle: { color: col } }; });
+    var maData = ma.map(function (v) { return v == null ? null : +v.toFixed(2); });
+    var mx = 0; for (i = 0; i < n; i++) { if (pct[i] != null) mx = Math.max(mx, pct[i]); if (ma[i] != null) mx = Math.max(mx, ma[i]); } mx = +((mx || 1) * 1.15).toFixed(2);
+    var h = '<div class="card"><div class="row" style="margin:0 0 3px"><span class="ct" style="margin:0">ATR(14) 波动 · K线</span>' + perSeg(C) + '</div>';
     h += '<div style="display:flex;gap:8px;font-size:10px;margin:2px 2px 0"><span>ATR <b>' + a[n - 1].toFixed(2) + '</b></span><span style="color:#fff">ATR% ' + pct[n - 1].toFixed(2) + '%</span><span style="color:' + stt[1] + '">' + stt[0] + '</span><span class="na">60均 ' + (ma[n - 1] != null ? ma[n - 1].toFixed(2) + '%' : '—') + '</span></div>';
-    h += '<svg viewBox="0 0 360 ' + H + '">' + g.join('') + '</svg>';
-    h += '<div class="ex"><span class="k"><span style="color:#3d7bff">■</span>/<span style="color:#ffd23f">■</span>/<span style="color:#5a6b8c">■</span></span><span>每日 ATR%（＝ATR÷收盘×100，Wilder 14）<span style="color:#ffd23f">黄</span>＝≥60根均1.3倍·放大，<span style="color:#5a6b8c">深灰</span>＝≤0.7倍·收缩，白线＝60根均</span><span class="k">用法</span><span>长期收缩后常变盘；放大时看方向跟哪边。ATR本身没有多空方向，不进共振统计</span></div>';
+    h += '<div id="atrChart" style="width:100%;height:clamp(420px,66vh,600px);background:#14171c;border-radius:8px"></div>';
+    h += '<div class="ex"><span class="k"><span style="color:#3d7bff">■</span>/<span style="color:#ffd23f">■</span>/<span style="color:#5a6b8c">■</span></span><span>副图＝每日 ATR%（＝ATR÷收盘×100，Wilder 14）<span style="color:#ffd23f">黄</span>＝≥60根均1.3倍·放大，<span style="color:#5a6b8c">深灰</span>＝≤0.7倍·收缩，白线＝60根均；上格K线阳空心红/阴实心青</span><span class="k">用法</span><span>长期收缩后常变盘；放大时看方向跟哪边。ATR本身没有多空方向，不进共振统计</span></div>';
     h += '<div class="row" style="margin-top:4px">' + hzSeg(C) + '</div><table>' + '<tr><th style="text-align:left">波动事件(整份文件)</th><th>次</th><th>' + C.HZ[UI.hz] + nm2(C) + '后均</th><th>涨占比</th><th>最近</th></tr>' + evRow('波动放大(≥1.3×60均)', upE) + evRow('波动收缩(≤0.7×60均)', dnE) + '</table></div>';
     $('main').innerHTML = h;
+    if (window._atrChart) { try { window._atrChart.dispose(); } catch (e) { } }
+    var chart = echarts.init(document.getElementById('atrChart'));
+    window._atrChart = chart;
+    var start = n > 140 ? Math.max(0, 100 - 140 / n * 100) : 0, axC = "#c9d1d9", spC = "#242a33";
+    chart.setOption({
+      backgroundColor: "#14171c", animation: false, textStyle: { color: axC },
+      axisPointer: { link: [{ xAxisIndex: "all" }], label: { backgroundColor: "#3a4150" } },
+      tooltip: { trigger: "axis", axisPointer: { type: "cross" }, position: jlTipPos, confine: true, backgroundColor: "rgba(20,23,28,0.72)", borderColor: "#3a4150", padding: [4, 7], textStyle: { color: axC, fontSize: 10 }, extraCssText: "line-height:1.5;max-width:230px;box-shadow:none;",
+        formatter: function (ps) { if (!ps || !ps.length) return ""; var i2 = ps[0].dataIndex, b = B[i2]; return "<b>" + shortT(b.t) + "</b><br/>开 " + fmt(b.o) + "　收 " + fmt(b.c) + "　低 " + fmt(b.l) + "　高 " + fmt(b.h) + "<br/>ATR " + (a[i2] != null ? a[i2].toFixed(2) : "--") + "　ATR% " + (pct[i2] != null ? pct[i2].toFixed(2) + "%" : "--") + "　60均 " + (ma[i2] != null ? ma[i2].toFixed(2) + "%" : "--"); } },
+      grid: [{ left: 52, right: 16, top: 26, height: "36%" }, { left: 52, right: 16, top: "50%", height: "34%" }],
+      xAxis: [
+        { type: "category", data: dates, gridIndex: 0, axisLine: { lineStyle: { color: spC } }, axisTick: { show: false }, axisLabel: { show: false }, splitLine: { show: false }, axisPointer: { label: { show: false } } },
+        { type: "category", data: dates, gridIndex: 1, axisLine: { lineStyle: { color: spC } }, axisTick: { show: false }, axisLabel: { color: axC, fontSize: 10, hideOverlap: true }, splitLine: { show: false } }
+      ],
+      yAxis: [
+        { scale: true, gridIndex: 0, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: axC, fontSize: 10 }, splitLine: { lineStyle: { color: spC } } },
+        { min: 0, max: mx, gridIndex: 1, name: "ATR%", nameTextStyle: { color: axC, fontSize: 10 }, axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: axC, fontSize: 10 }, splitLine: { lineStyle: { color: spC } } }
+      ],
+      dataZoom: [{ type: "inside", xAxisIndex: [0, 1], start: start, end: 100 },
+        { type: "slider", xAxisIndex: [0, 1], start: start, end: 100, bottom: 4, height: 16, borderColor: "#3a4150", backgroundColor: "#1b2027", fillerColor: "rgba(139,147,163,0.2)", handleStyle: { color: "#8b93a3" }, moveHandleStyle: { color: "#8b93a3" }, textStyle: { color: axC, fontSize: 10 }, dataBackground: { lineStyle: { color: "#3a4150" }, areaStyle: { color: "#242a33" } } }],
+      series: [
+        { name: "K线", type: "candlestick", xAxisIndex: 0, yAxisIndex: 0, data: kdata, itemStyle: { color: "rgba(0,0,0,0)", color0: "#00c2c2", borderColor: "#ec0000", borderColor0: "#00c2c2" } },
+        { name: "ATR%", type: "bar", xAxisIndex: 1, yAxisIndex: 1, data: bars, barMaxWidth: 14 },
+        { name: "60根均", type: "line", xAxisIndex: 1, yAxisIndex: 1, data: maData, showSymbol: false, lineStyle: { color: "#fff", width: 1 }, itemStyle: { color: "#fff" }, silent: true }
+      ]
+    }, true);
   }
   function drawTriple(C) {   /* 三重共振：渲染用独立页自己的ECharts逻辑（TP.mount），不用ATR渲染 */
     if (window.TP) TP.mount(C); else $('main').innerHTML = '<div class="card empty">三重共振模块未加载</div>';
@@ -3233,6 +3250,15 @@ var Vr={},Br={};var Fr=function(){function t(t,e,n){var i=this;this._sleepAfterS
 </script>
 <script>
 /* 三重共振嵌入模块：计算核心与渲染均移植自独立页（逻辑原样），仅适配宿主数据源与浮窗位置 */
+/* 1206e 模块图tooltip跟指针走: 不再固定压在左上(压指标行/图例/主图顶部), 出界自动翻到指针左侧/下方 */
+function jlTipPos(pt,params,dom,rect){
+  try{
+    var w=dom.offsetWidth||180,h=dom.offsetHeight||80,pw=(rect&&rect.width)||360;
+    var x=pt[0]+14; if(x+w+10>pw) x=Math.max(4,pt[0]-w-14);
+    var y=pt[1]-h-14; if(y<4) y=pt[1]+18;
+    return [Math.round(x),Math.round(y)];
+  }catch(e){return [8,8];}
+}
 window.TP=(function(){
 "use strict";
 var BADGES="<div class=\"badges\"><span class=\"date\" id=\"bDate\">--</span><span class=\"badge\" id=\"bSeg\">段向</span><span class=\"badge\" id=\"bAgg\">聚合升</span><span class=\"badge\" id=\"bSub\">副强</span><span class=\"badge\" id=\"bFirst\">首次突破</span><span class=\"cnt\" id=\"bCnt\"></span><span class=\"resTag buy\" id=\"bBuy\">买信号</span><span class=\"resTag sell\" id=\"bSell\">卖信号</span></div>";
@@ -3382,7 +3408,7 @@ function buildOption(){
     tooltip:{
       trigger:"axis",
       axisPointer:{type:"cross"},
-      position:[8,8],
+      position:jlTipPos,
       confine:true,
       backgroundColor:"rgba(20,23,28,0.72)",
       borderColor:"#3a4150",
@@ -3411,8 +3437,8 @@ function buildOption(){
       }
     },
     grid:[
-      {left:isMobile?46:60,right:16,top:26,height:"46%"},
-      {left:isMobile?46:60,right:16,top:"62%",height:"22%"}
+      {left:isMobile?46:60,right:16,top:26,height:"36%"},
+      {left:isMobile?46:60,right:16,top:"50%",height:"34%"}   /* 1206e 副图为主加高 */
     ],
     xAxis:[
       {type:"category",data:dates,gridIndex:0,axisLine:{lineStyle:{color:splitColor}},axisTick:{show:false},axisLabel:{show:false},splitLine:{show:false},axisPointer:{label:{show:false}}},
@@ -3650,7 +3676,7 @@ function buildOption(){
   return {
     backgroundColor:"#14171c",animation:false,textStyle:{color:"#c9d1d9"},
     axisPointer:{link:[{xAxisIndex:"all"}],label:{backgroundColor:"#3a4150"}},
-    tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:[8,8],confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:"#c9d1d9",fontSize:10},extraCssText:"line-height:1.5;max-width:210px;box-shadow:none;",
+    tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:jlTipPos,confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:"#c9d1d9",fontSize:10},extraCssText:"line-height:1.5;max-width:210px;box-shadow:none;",
       formatter:function(params){
         if(!params||!params.length)return "";
         var idx=params[0].dataIndex;updateBadges(idx);
@@ -3665,7 +3691,7 @@ function buildOption(){
         if(dd.topSig[idx])s+="<b style='color:#ff7ad9'>逃顶卖出信号</b><br/>";
         return s;
       }},
-    grid:[{left:isMobile?46:60,right:16,top:26,height:"49%"},{left:isMobile?46:60,right:16,top:"64%",height:"18%"}],
+    grid:[{left:isMobile?46:60,right:16,top:26,height:"30%"},{left:isMobile?46:60,right:16,top:"44%",height:"40%"}   /* 1206e 副图为主: 擒妖副图放大 */],
     xAxis:[
       {type:"category",data:dates,gridIndex:0,axisLine:{lineStyle:{color:splitColor}},axisTick:{show:false},axisLabel:{show:false},splitLine:{show:false},axisPointer:{label:{show:false}}},
       {type:"category",data:dates,gridIndex:1,axisLine:{lineStyle:{color:splitColor}},axisTick:{show:false},axisLabel:{color:axColor,fontSize:isMobile?9:11,hideOverlap:true},splitLine:{show:false}}
@@ -3808,7 +3834,7 @@ function buildOption(){
   return {
     backgroundColor:"#14171c",animation:false,textStyle:{color:"#c9d1d9"},
     axisPointer:{link:[{xAxisIndex:"all"}],label:{backgroundColor:"#3a4150"}},
-    tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:[8,8],confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:"#c9d1d9",fontSize:10},extraCssText:"line-height:1.5;max-width:230px;box-shadow:none;",
+    tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:jlTipPos,confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:"#c9d1d9",fontSize:10},extraCssText:"line-height:1.5;max-width:230px;box-shadow:none;",
       formatter:function(params){
         if(!params||!params.length)return "";
         var idx=params[0].dataIndex;updateBadges(idx);
@@ -3824,7 +3850,7 @@ function buildOption(){
         if(dd.kong[idx])s+="<b style='color:#69f0ae'>翻空</b>";
         return s;
       }},
-    grid:[{left:isMobile?46:60,right:16,top:26,height:"49%"},{left:isMobile?46:60,right:16,top:"64%",height:"18%"}],
+    grid:[{left:isMobile?46:60,right:16,top:26,height:"36%"},{left:isMobile?46:60,right:16,top:"50%",height:"34%"}   /* 1206e 副图为主加高 */],
     xAxis:[
       {type:"category",data:dates,gridIndex:0,axisLine:{lineStyle:{color:splitColor}},axisTick:{show:false},axisLabel:{show:false},splitLine:{show:false},axisPointer:{label:{show:false}}},
       {type:"category",data:dates,gridIndex:1,axisLine:{lineStyle:{color:splitColor}},axisTick:{show:false},axisLabel:{color:axColor,fontSize:isMobile?9:11,hideOverlap:true},splitLine:{show:false}}
@@ -3984,14 +4010,14 @@ function build(){
  var start=n>160?Math.max(0,100-160/n*100):0,axC="#c9d1d9",spC="#242a33";
  return{backgroundColor:"#14171c",animation:false,textStyle:{color:axC},
   axisPointer:{link:[{xAxisIndex:"all"}],label:{backgroundColor:"#3a4150"}},
-  tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:[8,8],confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:axC,fontSize:10},extraCssText:"line-height:1.5;max-width:230px;box-shadow:none;",
+  tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:jlTipPos,confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:axC,fontSize:10},extraCssText:"line-height:1.5;max-width:230px;box-shadow:none;",
    formatter:function(ps){if(!ps||!ps.length)return"";var i=ps[0].dataIndex;upBadges(i);var r=rows[i];
     var s="<b>"+esc(r.d)+"</b><br/>开 "+f2(r.o)+"　收 "+f2(r.c)+"　低 "+f2(r.l)+"　高 "+f2(r.h)+"<br/>";
     s+="K "+f2(ind.K[i])+"　D "+f2(ind.D[i])+"　J "+f2(ind.J[i])+"<br/>";
     s+="乖离均值 "+f2(ind.超跌标记[i]===10?"超跌":"--")+(ind.金叉信号[i]?"　<b style='color:#ff9f43'>强势启动</b>":"")+"<br/>";
     s+="形态 "+(ind.低位起爆[i]?"低位起爆":ind.均线突破[i]?"均线突破":"无")+(ind.强势信号[i]?"　<b style='color:#ff5459'>强势</b>":"");
     return s;}},
-  grid:[{left:52,right:16,top:26,height:"49%"},{left:52,right:16,top:"64%",height:"18%"}],
+  grid:[{left:52,right:16,top:26,height:"36%"},{left:52,right:16,top:"50%",height:"34%"}   /* 1206e 副图为主加高 */],
   xAxis:[{type:"category",data:dates,gridIndex:0,axisLine:{lineStyle:{color:spC}},axisTick:{show:false},axisLabel:{show:false},splitLine:{show:false},axisPointer:{label:{show:false}}},
    {type:"category",data:dates,gridIndex:1,axisLine:{lineStyle:{color:spC}},axisTick:{show:false},axisLabel:{color:axC,fontSize:10,hideOverlap:true},splitLine:{show:false}}],
   yAxis:[{scale:true,gridIndex:0,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:axC,fontSize:10},splitLine:{lineStyle:{color:spC}}},
@@ -4105,14 +4131,14 @@ function build(){
  var start=n>160?Math.max(0,100-160/n*100):0,axC="#c9d1d9",spC="#242a33";
  return{backgroundColor:"#14171c",animation:false,textStyle:{color:axC},
   axisPointer:{link:[{xAxisIndex:"all"}],label:{backgroundColor:"#3a4150"}},
-  tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:[8,8],confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:axC,fontSize:10},extraCssText:"line-height:1.5;max-width:230px;box-shadow:none;",
+  tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:jlTipPos,confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:axC,fontSize:10},extraCssText:"line-height:1.5;max-width:230px;box-shadow:none;",
    formatter:function(ps){if(!ps||!ps.length)return"";var i=ps[0].dataIndex;upBadges(i);var r=rows[i];
     var s="<b>"+esc(r.d)+"</b><br/>开 "+f2(r.o)+"　收 "+f2(r.c)+"　低 "+f2(r.l)+"　高 "+f2(r.h)+"<br/>";
     s+="散户 "+f2(散[i])+"　主力 "+f2(主[i])+"<br/>";
     s+="差值 "+f2(差[i])+"　底部 "+f2(底[i])+"<br/>";
     s+="金叉 "+(d.金叉二[i]?"<b style='color:#ff9f43'>金叉二</b>":d.金叉一[i]?"金叉一":"无")+(多[i]?"　<b style='color:#ffe066'>均线多头</b>":"");
     return s;}},
-  grid:[{left:52,right:16,top:26,height:"49%"},{left:52,right:16,top:"64%",height:"18%"}],
+  grid:[{left:52,right:16,top:26,height:"36%"},{left:52,right:16,top:"50%",height:"34%"}   /* 1206e 副图为主加高 */],
   xAxis:[{type:"category",data:dates,gridIndex:0,axisLine:{lineStyle:{color:spC}},axisTick:{show:false},axisLabel:{show:false},splitLine:{show:false},axisPointer:{label:{show:false}}},
    {type:"category",data:dates,gridIndex:1,axisLine:{lineStyle:{color:spC}},axisTick:{show:false},axisLabel:{color:axC,fontSize:10,hideOverlap:true},splitLine:{show:false}}],
   yAxis:[{scale:true,gridIndex:0,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:axC,fontSize:10},splitLine:{lineStyle:{color:spC}}},
@@ -4259,14 +4285,14 @@ function build(){
  var start=n>160?Math.max(0,100-160/n*100):0,axC="#c9d1d9",spC="#242a33";
  return{backgroundColor:"#14171c",animation:false,textStyle:{color:axC},
   axisPointer:{link:[{xAxisIndex:"all"}],label:{backgroundColor:"#3a4150"}},
-  tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:[8,8],confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:axC,fontSize:10},extraCssText:"line-height:1.5;max-width:230px;box-shadow:none;",
+  tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:jlTipPos,confine:true,backgroundColor:"rgba(20,23,28,0.72)",borderColor:"#3a4150",padding:[4,7],textStyle:{color:axC,fontSize:10},extraCssText:"line-height:1.5;max-width:230px;box-shadow:none;",
    formatter:function(ps){if(!ps||!ps.length)return"";var i=ps[0].dataIndex;upBadges(i);var r=rows[i];
     var s="<b>"+esc(r.d)+"</b><br/>开 "+f2(r.o)+"　收 "+f2(r.c)+"　低 "+f2(r.l)+"　高 "+f2(r.h)+"<br/>";
     s+="动能差 "+f2(dw[i])+"<br/>";
     s+="前高 "+f2(前高[i])+"　前低 "+f2(前低[i])+"　本高 "+f2(本高[i])+"<br/>";
     s+="事件 "+(d.确认高[i]?"前高 ":d.过滤高[i]?"本高 ":"")+(d.触低点[i]?"触低 ":"")+(d.低反弹[i]?"本低成立 ":"")+(d.顶确认[i]?"本高成立 ":"无");
     return s;}},
-  grid:[{left:52,right:16,top:26,height:"49%"},{left:52,right:16,top:"64%",height:"18%"}],
+  grid:[{left:52,right:16,top:26,height:"36%"},{left:52,right:16,top:"50%",height:"34%"}   /* 1206e 副图为主加高 */],
   xAxis:[{type:"category",data:dates,gridIndex:0,axisLine:{lineStyle:{color:spC}},axisTick:{show:false},axisLabel:{show:false},splitLine:{show:false},axisPointer:{label:{show:false}}},
    {type:"category",data:dates,gridIndex:1,axisLine:{lineStyle:{color:spC}},axisTick:{show:false},axisLabel:{color:axC,fontSize:10,hideOverlap:true},splitLine:{show:false}}],
   yAxis:[{scale:true,gridIndex:0,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:axC,fontSize:10},splitLine:{lineStyle:{color:spC}}},
@@ -4401,7 +4427,7 @@ function renderChart(data){
     backgroundColor:"transparent",
     animation:false,
     axisPointer:{link:[{xAxisIndex:"all"}],label:{backgroundColor:"#333a45"}},
-    tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:[8,8],confine:true,backgroundColor:"rgba(25,29,36,0.72)",borderColor:"#333a45",padding:[4,7],textStyle:{color:"#e8eaed",fontSize:10},extraCssText:"line-height:1.45;max-width:230px;box-shadow:none;",
+    tooltip:{trigger:"axis",axisPointer:{type:"cross"},position:jlTipPos,confine:true,backgroundColor:"rgba(25,29,36,0.72)",borderColor:"#333a45",padding:[4,7],textStyle:{color:"#e8eaed",fontSize:10},extraCssText:"line-height:1.45;max-width:230px;box-shadow:none;",
       formatter:function(ps){
         if(!ps||!ps.length)return "";
         var i=ps[0].dataIndex,r=data[i];
@@ -5289,7 +5315,7 @@ function renderInlineWave() {
 window.FTJRenderWavePane=renderInlineWave;
 document.addEventListener('click',function(e){
   if(!e.target.closest('[data-expand-wave]')||!waveDetail)return;
-  drawWaveDetail('m1');showDialogStable($('waveDialog'));
+  showDialogStable($('waveDialog'));drawWaveDetail('m1');
 });
 function drawWaveDetail(period) {
   var d=waveDetail && waveDetail[period];
@@ -5298,14 +5324,80 @@ function drawWaveDetail(period) {
   dialog.querySelectorAll('[data-wave-period]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.wavePeriod===period))});
   dialog.dataset.period=period;
   $('waveDialogTitle').textContent=d.title;
-  $('waveDialogChart').innerHTML=available?(period==='day'?miniWaveSVG(d.values,d.end,d.bars,false,180):intradaySVG(d,period)):'该时点没有可绘制的波段位置。';
   $('waveDialogNote').textContent=(d.end<0?'':shortT(d.bars[d.end].t)+' · '+waveLabel(d.values[d.end])+'　')+d.note+(period==='day'?'':' · 红点为确认高点，绿点为确认低点，空心为候选。');
+  if (!available) { $('waveDialogChart').innerHTML='该时点没有可绘制的波段位置。'; if(window._waveChart){try{window._waveChart.dispose();}catch(e){} window._waveChart=null;} return; }
+  /* 1206e: 弹窗改双格(K线+波段位置副图), 与其他模块页同款; 分时/15分上格画当日分钟K线 */
+  var el=$('waveDialogChart'); el.innerHTML=''; el.style.height='clamp(360px,58vh,520px)'; el.style.background='#14171c'; el.style.borderRadius='8px';
+  if(window._waveChart){try{window._waveChart.dispose();}catch(e){} window._waveChart=null;}
+  var bars=d.bars, end=d.end, start=end, j;
+  if(period==='day'){ start=Math.max(0,end-179); }
+  else{
+    var day=bars[end].t.slice(0,8);
+    while(start>0 && bars[start-1].t.slice(0,8)===day) start--;
+    if(period==='m1' && d.from){ while(start<end && bars[start].t<d.from) start++; }
+  }
+  var dates=[],kd=[],vals=[],idxMap={},ii=0;
+  for(j=start;j<=end;j++){
+    var b=bars[j]; if(!b) continue;
+    var ds=String(b.t).slice(4); idxMap[ds]=ii++;
+    dates.push(ds); kd.push([+b.o,+b.c,+b.l,+b.h]);
+    vals.push(Number.isFinite(d.values[j])?+d.values[j].toFixed(1):null);
+  }
+  var dots=[];
+  if(period!=='day' && d.level && d.level.piv){
+    d.level.piv.forEach(function(p){
+      var confirmed=p.tc || (bars[p.i]||{}).t;
+      var t=p.t || (bars[p.i]||{}).t;
+      if(!confirmed || confirmed>bars[end].t || !t) return;
+      var k=idxMap[String(t).slice(4)]; if(k==null) return;
+      var high=p.k==='H';
+      dots.push({value:[k,high?100:0],symbol:'circle',symbolSize:6,itemStyle:{color:high?'#ff666e':'#45d99f'},label:{show:true,formatter:high?'高':'低',position:high?'bottom':'top',color:high?'#ff8a8d':'#6ce3b2',fontSize:9}});
+    });
+    var cand=d.level.cand;
+    if(end===bars.length-1 && cand){ var t2=cand.t || (bars[cand.i]||{}).t, k2=t2!=null?idxMap[String(t2).slice(4)]:null;
+      if(k2!=null) dots.push({value:[k2,cand.k==='H'?100:0],symbol:'circle',symbolSize:6,itemStyle:{color:'transparent',borderColor:cand.k==='H'?'#ff666e':'#45d99f',borderWidth:1.5},label:{show:true,formatter:'候',position:cand.k==='H'?'bottom':'top',color:'#9aa79d',fontSize:9}}); }
+  }
+  var markLines=[{yAxis:80,lineStyle:{color:'#ce626a',type:'dashed',width:1},label:{formatter:'80',color:'#ce626a',fontSize:9}},{yAxis:20,lineStyle:{color:'#56ab88',type:'dashed',width:1},label:{formatter:'20',color:'#56ab88',fontSize:9}}];
+  try{
+    var code=String(FTJ.data().code||'').replace(/^(sh|sz|bj)/i,''),saved=JSON.parse(localStorage.getItem('zp_huo_hl_v1')||'{}'),sym=window.JLHL?JLHL.pfx(code):code;
+    (saved[code]||saved[sym]||[]).forEach(function(line){
+      var v=line.v,lv=period==='m1'?'1分':'15分';
+      if(!String(line.id).startsWith('波段位置|') || String(line.lv)!==lv || !Number.isFinite(v) || v<0 || v>100) return;
+      markLines.push({yAxis:v,lineStyle:{color:'#8cbbff',type:'dashed',width:1.2},label:{formatter:v.toFixed(1),color:'#8cbbff',fontSize:9}});
+    });
+  }catch(e){}
+  var chart=echarts.init(el); window._waveChart=chart;
+  var axC='#c9d1d9',spC='#242a33';
+  chart.setOption({
+    backgroundColor:'#14171c',animation:false,textStyle:{color:axC},
+    axisPointer:{link:[{xAxisIndex:'all'}],label:{backgroundColor:'#3a4150'}},
+    tooltip:{trigger:'axis',axisPointer:{type:'cross'},position:jlTipPos,confine:true,backgroundColor:'rgba(20,23,28,0.72)',borderColor:'#3a4150',padding:[4,7],textStyle:{color:axC,fontSize:10},extraCssText:'line-height:1.5;max-width:230px;box-shadow:none;',
+      formatter:function(ps){if(!ps||!ps.length)return'';var i2=idxMap[ps[0].axisValue];if(i2==null)return'';var b=bars[start+i2];return '<b>'+shortT(b.t)+'</b><br/>开 '+fmt(b.o)+'　收 '+fmt(b.c)+'　低 '+fmt(b.l)+'　高 '+fmt(b.h)+'<br/>波段位置 '+(Number.isFinite(d.values[start+i2])?d.values[start+i2].toFixed(1)+'/100':'--');}},
+    grid:[{left:52,right:16,top:24,height:'50%'},{left:52,right:16,top:'62%',height:'30%'}],
+    xAxis:[
+      {type:'category',data:dates,gridIndex:0,axisLine:{lineStyle:{color:spC}},axisTick:{show:false},axisLabel:{show:false},splitLine:{show:false},axisPointer:{label:{show:false}}},
+      {type:'category',data:dates,gridIndex:1,axisLine:{lineStyle:{color:spC}},axisTick:{show:false},axisLabel:{color:axC,fontSize:9,hideOverlap:true},splitLine:{show:false}}
+    ],
+    yAxis:[
+      {scale:true,gridIndex:0,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:axC,fontSize:10},splitLine:{lineStyle:{color:spC}}},
+      {min:0,max:100,gridIndex:1,name:'波段',nameTextStyle:{color:axC,fontSize:10},axisLine:{show:false},axisTick:{show:false},axisLabel:{color:axC,fontSize:10},splitLine:{lineStyle:{color:spC}}}
+    ],
+    dataZoom:[{type:'inside',xAxisIndex:[0,1],start:0,end:100},
+      {type:'slider',xAxisIndex:[0,1],bottom:2,height:14,borderColor:'#3a4150',backgroundColor:'#1b2027',fillerColor:'rgba(139,147,163,0.2)',handleStyle:{color:'#8b93a3'},textStyle:{color:axC,fontSize:9}}],
+    series:[
+      {name:'K线',type:'candlestick',xAxisIndex:0,yAxisIndex:0,data:kd,itemStyle:{color:'rgba(0,0,0,0)',color0:'#00c2c2',borderColor:'#ec0000',borderColor0:'#00c2c2'}},
+      {name:'波段位置',type:'line',xAxisIndex:1,yAxisIndex:1,data:vals,showSymbol:false,connectNulls:false,lineStyle:{color:'#8ab4ff',width:1.6},itemStyle:{color:'#8ab4ff'},
+       markLine:{silent:true,symbol:'none',data:markLines}},
+      {name:'高低点',type:'scatter',xAxisIndex:1,yAxisIndex:1,data:dots,silent:true}
+    ]
+  },true);
+  requestAnimationFrame(function(){try{window._waveChart&&window._waveChart.resize();}catch(e){}});
 }
 $('waveDialog').addEventListener('click',function(e){var b=e.target.closest('[data-wave-period]');if(b)drawWaveDetail(b.dataset.wavePeriod);});
-$('recentRead').addEventListener('click',function(e){var b=e.target.closest('[data-wave-open]');if(!b||!waveDetail)return;drawWaveDetail(b.dataset.waveOpen);showDialogStable($('waveDialog'));});
+$('recentRead').addEventListener('click',function(e){var b=e.target.closest('[data-wave-open]');if(!b||!waveDetail)return;showDialogStable($('waveDialog'));drawWaveDetail(b.dataset.waveOpen);});
 $('waveOverview').addEventListener('click',function(e){
   var b=e.target.closest('[data-wave-open]');if(!b)return;
-  drawWaveDetail(b.dataset.waveOpen);showDialogStable($('waveDialog'));
+  showDialogStable($('waveDialog'));drawWaveDetail(b.dataset.waveOpen);
 });
 var flowHistoryCache = new WeakMap();
 var drawnTurns = [];
