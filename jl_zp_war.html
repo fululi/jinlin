@@ -1043,7 +1043,8 @@ try { var _mh = +localStorage.getItem('zp_mainh_v1'); if (_mh >= 220 && _mh <= 6
 var YLO = 21.55, YHI = 23.85;
 var X = function (i) { return PX0 + i * (PW / 47); };
 function zpVolHeightJL(v) { return Math.max(30, Math.min(Math.round(PH * 0.6), Math.round(v))); }
-var YRES = 56; try { var _yr = +localStorage.getItem('zp_yres_v1'); if (_yr > 0 && isFinite(_yr)) YRES = zpVolHeightJL(_yr); } catch (_eYr) { }   /* 11-19 用户「VOL可以随意拉大拉小(像TradingView)」: 量柱带高度可拖, 存 zp_yres_v1 */
+var YRES = 0;   /* 1207d: 量柱带独立成排(#zpVolRowJL, 可上下排序/置顶), 主图不再给量带留底, 价格画满 PH */
+var VOLH = 56; try { var _yr = +localStorage.getItem('zp_yres_v1'); if (_yr > 0 && isFinite(_yr)) VOLH = zpVolHeightJL(_yr); } catch (_eYr) { }   /* 11-19 用户「VOL可以随意拉大拉小(像TradingView)」: 量柱排高度可拖, 存 zp_yres_v1 */
    /* 11-17晚: 量柱回主图底部(zpVolInJL), 价格只画到 PH-YRES */   /* 11-13 用户: 量柱退回独立VOL格, 主图不再给量带留底(原52) */ //   /* 11-13g 用户: 量柱嵌在主图底部看不清 → 价格只画到 PH-YRES, 最下面 YRES 留给量柱带, 不再重叠 */
 var Y = function (p) { return PY0 + (YHI - p) / (YHI - YLO) * (PH - YRES); };
 var NS = 'http://www.w3.org/2000/svg';
@@ -5997,13 +5998,76 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
     document.addEventListener('click', function () { setTimeout(pass, 60); setTimeout(pass, 450); }, true);   /* 11-26w 用户「一点击它背景什么都没了」: 点开的新面板(波段走势等)原要等2秒扫描才换白, 先闪深色 → 点完马上补扫 */
     window.zpLightPassJL = pass;
   }
-  /* 副图上下换: #zpSub 页签行加「⇅」, 存 zp_huo_below_v1 */
-  window.__zpHuoBelowJL = function () { try { return localStorage.getItem('zp_huo_below_v1') === '1'; } catch (e) { return false; } };
-  setInterval(function () { var sg = document.querySelector('#zpSub .zb-seg'); if (!sg || sg.querySelector('.zpSwJL')) return;
-    var b = document.createElement('button'); b.type = 'button'; b.className = 'fl zpSwJL'; b.title = '这格和乖离格 上下换位置'; b.textContent = '⇅';
-    b.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); try { localStorage.setItem('zp_huo_below_v1', window.__zpHuoBelowJL() ? '0' : '1'); } catch (e2) { }
-      var zs = document.getElementById('zpSub'), hh = document.getElementById('zpHuoJL'); if (zs && hh) { if (window.__zpHuoBelowJL()) zs.parentNode.insertBefore(hh, zs.nextSibling); else zs.parentNode.insertBefore(hh, zs); hh.style.order = window.__zpHuoBelowJL() ? '2' : ''; } }, true);   /* 11-25 用户「点切换没反应」: 工作台里 .chartbox 是 flex, jl_huo 的 #zpHuoJL{order:1} < #zpSub{order:2}, 只挪 DOM 看不出来 → 换到下面时 order 也设成 2 */
-    sg.insertBefore(b, sg.firstChild); }, 1500);
+  /* 1207d 三排排序: VOL排(#zpVolRowJL) / 副图乖离排(#zpHuoJL) / 共振排(#zpSub) —— 每排右侧 ▲▼ 小箭头上下互换, ▲到最上=置顶到K线引擎(#ch)上方; 存 zp_row_order_v1, 旧 zp_huo_below_v1 自动迁移。不改任何缩放/拖高/指标功能 */
+  (function () {
+    var KEYS = ['vol', 'huo', 'reso'], K = 'zp_row_order_v1';
+    var st = document.createElement('style'); st.id = 'zpRowOrdCssJL';
+    st.textContent = '#zpVolRowJL{position:relative;margin:2px 0 1px}#zpVolRowJL .zpRowBtnsJL{position:absolute;right:8px;top:1px;display:flex;gap:3px;z-index:4}'
+      + '.zpRowBtnJL{flex:none;width:15px;height:15px;border:1px solid rgba(255,255,255,.28);border-radius:50%;background:rgba(255,255,255,.06);color:rgba(255,255,255,.85);font:400 8px/13px -apple-system,sans-serif;padding:0;text-align:center;cursor:pointer;margin-left:3px}'
+      + '.zpRowBtnJL[disabled]{opacity:.28;pointer-events:none}'
+      + 'body.injlin #zpVolRowJL{background:transparent!important}';
+    (document.head || document.documentElement).appendChild(st);
+    function elOf(k) { return document.getElementById(k === 'vol' ? 'zpVolRowJL' : k === 'huo' ? 'zpHuoJL' : 'zpSub'); }
+    function load() {
+      try { var v = JSON.parse(localStorage.getItem(K) || 'null'); if (v && Array.isArray(v.order) && v.order.length === 3 && KEYS.every(function (k) { return v.order.indexOf(k) >= 0; }) && (!v.top || v.order.indexOf(v.top) >= 0)) return v; } catch (e) { }
+      var below1 = false; try { below1 = localStorage.getItem('zp_huo_below_v1') === '1'; } catch (e2) { }
+      return { order: below1 ? ['vol', 'reso', 'huo'] : ['vol', 'huo', 'reso'], top: null };   /* 迁移旧「副图下移」状态 */
+    }
+    function save(v) { try { localStorage.setItem(K, JSON.stringify(v)); } catch (e) { } }
+    function effOrder(v) { return v.order.filter(function (k) { return k !== v.top; }); }
+    window.__zpRowApplyJL = function () {
+      var v = load(), ch = document.getElementById('ch'); if (!ch || !ch.parentNode) return;
+      var prev = ch;
+      v.order.forEach(function (k) {
+        var e = elOf(k); if (!e) return;
+        if (v.top === k) ch.parentNode.insertBefore(e, ch);
+        else { prev.parentNode.insertBefore(e, prev.nextSibling); prev = e; }
+        if (document.body.classList && document.body.classList.contains('injlin')) e.style.order = v.top === k ? '0.5' : (effOrder(v).indexOf(k) === 0 ? '1.2' : effOrder(v).indexOf(k) === 1 ? '1.4' : '1.6');   /* 工作台 flex 态用 order */
+      });
+      markBtns(v);
+    };
+    function markBtns(v) {
+      var ef = effOrder(v);
+      KEYS.forEach(function (k) {
+        var e = elOf(k); if (!e) return;
+        var up = e.querySelector('.zpRowUpJL'), dn = e.querySelector('.zpRowDnJL'); if (!up || !dn) return;
+        var i = ef.indexOf(k);
+        up.disabled = v.top === k;   /* 第一格的▲=置顶到K线上方, 不禁用 */
+        dn.disabled = v.top !== k && i >= ef.length - 1;
+      });
+    }
+    function btns(k) {
+      var mk = function (cls, t) { var b = document.createElement('button'); b.type = 'button'; b.className = 'zpRowBtnJL ' + cls; b.textContent = t; b.setAttribute('aria-label', cls === 'zpRowUpJL' ? '上移(到最上=置顶到K线上方)' : '下移'); return b; };
+      var up = mk('zpRowUpJL', '▲'), dn = mk('zpRowDnJL', '▼');
+      up.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); move(k, -1); }, true);
+      dn.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); move(k, 1); }, true);
+      var wrap = document.createElement('span'); wrap.className = 'zpRowBtnsJL'; wrap.style.cssText = 'display:inline-flex;align-items:center;flex:none'; wrap.appendChild(up); wrap.appendChild(dn);
+      return wrap;
+    }
+    function move(k, dir) {
+      var v = load(), ef = effOrder(v), i = ef.indexOf(k), changed = false;
+      if (dir < 0) {
+        if (v.top === k) return;
+        if (i > 0) { var a = v.order.indexOf(k), b = v.order.indexOf(ef[i - 1]); v.order[a] = ef[i - 1]; v.order[b] = k; changed = true; }
+        else { v.top = k; changed = true; }   /* 已是最上 → 置顶到K线引擎上方 */
+      } else {
+        if (v.top === k) { v.top = null; var rest = v.order.filter(function (x) { return x !== k; }); v.order = [k].concat(rest); changed = true; }   /* 从顶上下移 → 第一格 */
+        else if (i < ef.length - 1) { var a2 = v.order.indexOf(k), b2 = v.order.indexOf(ef[i + 1]); v.order[a2] = ef[i + 1]; v.order[b2] = k; changed = true; }
+      }
+      if (!changed) return;
+      save(v); window.__zpRowApplyJL();
+      try { window.zpRedrawSoon && zpRedrawSoon(); } catch (eR) { }
+    }
+    function attach() {
+      var host;
+      host = document.querySelector('#zpVolRowJL .zpRowBtnsJL'); if (host && !host.querySelector('.zpRowUpJL')) host.appendChild(btns('vol'));
+      host = document.querySelector('#zpHuoJL .hh'); if (host && !host.querySelector('.zpRowUpJL')) host.appendChild(btns('huo'));   /* jl_huo 每次重绘重建 .hh → 缺了就补 */
+      host = document.querySelector('#zpSub .zb-seg'); if (host && !host.querySelector('.zpRowUpJL')) { var w = btns('reso'); w.style.marginLeft = '4px'; host.appendChild(w); }
+      window.__zpRowApplyJL();
+    }
+    setInterval(attach, 1000);   /* 常驻补挂(重绘会清按钮), 每秒一次, 查询开销可忽略 */
+    setTimeout(attach, 300);
+  })();
 })();
 </script>
 <script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=5" onload="try{zzMptTakeoverJL()}catch(e){}"></script>
@@ -6309,7 +6373,7 @@ function xhPlusJL(g,px0,py,price){
   function own(on) { var o = window.__xhOwnJL = window.__xhOwnJL || {}; if (on) o.mg = 1; else delete o.mg; }
   function setH(h) {
     h = Math.max(220, Math.min(640, Math.round(h))); if (h === PH) return false;
-    PH = h; YRES = zpVolHeightJL(YRES);
+    PH = h;   /* 1207d: 量带已独立成排, 主图拖高不再联动量带高度 */
     var c = document.getElementById('ch'); if (c) c.setAttribute('viewBox', '0 0 360 ' + (PH + 46)); return true;
   }
   function redraw(soon) { if (soon && window.zpRedrawSoon) zpRedrawSoon(); else if (window.zpRedrawFull) zpRedrawFull(); }
@@ -6351,16 +6415,16 @@ function xhPlusJL(g,px0,py,price){
   var st=null, lastTap=0, lastX=0, lastY=0;
   function own(on) { var o=window.__xhOwnJL=window.__xhOwnJL || {}; if(on) o.vg=1; else delete o.vg; }
   function redraw(soon) { if(soon && window.zpRedrawSoon) zpRedrawSoon(); else if(window.zpRedrawFull) zpRedrawFull(); }
-  function save() { try { localStorage.setItem('zp_yres_v1',String(YRES)); } catch(e) {} }
+  function save() { try { localStorage.setItem('zp_yres_v1',String(VOLH)); } catch(e) {} }
   function begin(e) {
     var t=e.target && e.target.closest && e.target.closest('[data-zpvgrip]'); if(!t || st) return;
     if(e.cancelable) e.preventDefault(); e.stopImmediatePropagation();
     var q=e.touches ? e.touches[0] : e, now=Date.now();
     if(lastTap && now-lastTap<320 && Math.abs(q.clientX-lastX)<24 && Math.abs(q.clientY-lastY)<24) {
-      lastTap=0;YRES=YRES!==56 ? 56 : zpVolHeightJL(PH*.45);save();redraw(false);return;   /* 11-19: 双击 = 不是默认高度就先回默认56, 是默认才放大 */
+      lastTap=0;VOLH=VOLH!==56 ? 56 : zpVolHeightJL(PH*.45);save();redraw(false);return;   /* 11-19: 双击 = 不是默认高度就先回默认56, 是默认才放大 */
     }
     var m=t.ownerSVGElement && t.ownerSVGElement.getScreenCTM();
-    st={y:q.clientY,x:q.clientX,r:YRES,k:m && m.d>0 ? m.d : 1,id:e.pointerId,moved:false};own(true);
+    st={y:q.clientY,x:q.clientX,r:VOLH,k:m && m.d>0 ? m.d : 1,id:e.pointerId,moved:false};own(true);
   }
   function move(e) {
     if(!st || e.pointerId != null && st.id != null && e.pointerId !== st.id) return;
@@ -6368,7 +6432,7 @@ function xhPlusJL(g,px0,py,price){
     var q=e.touches ? e.touches[0] : e;
     if(Math.abs(q.clientY-st.y)>8 || Math.abs(q.clientX-st.x)>8) st.moved=true;   /* 11-19 用户「放大了后无法缩小 不是双击吗」: 手机点一下手指会抖>3px 被当成拖动, 双击认不出 → 8px */
     var h=zpVolHeightJL(st.r-(q.clientY-st.y)/st.k);
-    if(st.moved && h!==YRES) {YRES=h;redraw(true);}   /* 11-19: 没拖过8px不改高度(点按不抖动高度) */
+    if(st.moved && h!==VOLH) {VOLH=h;redraw(true);}   /* 11-19: 没拖过8px不改高度(点按不抖动高度) */
   }
   function end(e) {
     if(!st || e.pointerId != null && st.id != null && e.pointerId !== st.id) return;
@@ -6994,10 +7058,9 @@ function zpDdxScaleJL(rows) {   /* 11-19 用户「线的高低看不清」: 开�
   }
   function atHm(P, hm) { var b = null; for (var i = 0; i < P.length; i++) { if (P[i].hm <= hm) b = i; else break; } return b; }
 
-  /* 11-17晚 用户「成交量 TradingView 一比一, 不用太淡」: 量柱画进主图最底下 YRES 那一条(最底层, 价格线/字都在它上面), 左上一行「VOL 今日 x · 最新 y」; 下面独立 VOL 格藏起 */
+  /* 11-17晚 用户「成交量 TradingView 一比一, 不用太淡」: 量柱带原画主图最底下; 1207d 用户「VOL 这一栏可和乖离排/共振排互切位置」→ 独立成排 #zpVolRowJL(可排序/置顶), 横轴与主图逐根同坐标; 左上一行「VOL 今日 x · 最新 y」 */
   window.zpVolInJL = function () {
-    var M = document.getElementById('ch'); if (!M) return; var o = M.querySelector('#zpVolIn'); if (o) o.remove(); var og=M.querySelector('#zpVolGrip'); if(og) og.remove();
-    if (M.style.display === 'none') return;
+    var M = document.getElementById('ch'); if (!M) return;
     try {   /* 11-23f 主图底边拖动条: 时间轴字下面一条淡横条, 上下拖改主图高度, 双击回默认 */
       var omg = M.querySelector('#zpMainGrip'); if (omg) omg.remove();
       var mgy = PY0 + PH + 27, mg = E('g', { id: 'zpMainGrip' });
@@ -7006,7 +7069,20 @@ function zpDdxScaleJL(rows) {   /* 11-19 用户「线的高低看不清」: 开�
       mg.appendChild(E('rect', { 'data-zpmgrip': '1', x: PX0, y: PY0 + PH + 19, width: LX - 6 - PX0, height: 27, fill: 'transparent', 'pointer-events': 'all', style: 'cursor:ns-resize;touch-action:none' }));
       M.appendChild(mg);
     } catch (eMg) { }
-    var P = ptsNow(), top = PY0 + PH - YRES + 12, bot = PY0 + PH - 1, mx = 0, i;
+    var row = document.getElementById('zpVolRowJL');
+    if (!row) {
+      row = document.createElement('div'); row.id = 'zpVolRowJL';
+      row.innerHTML = '<svg id="zpVolRowSvg" viewBox="0 0 360 ' + (VOLH + 2) + '" style="width:100%;display:block;padding:0 6px" aria-label="成交量"></svg><span class="zpRowBtnsJL"></span>';
+      var cb = document.querySelector('.chartbox'); if (!cb) return;
+      cb.insertBefore(row, M.nextSibling);
+      try { window.__zpRowApplyJL && window.__zpRowApplyJL(); } catch (eRo) { }
+    }
+    var SV = row.querySelector('#zpVolRowSvg');
+    if (M.style.display === 'none') { row.style.display = 'none'; return; }
+    row.style.display = ''; SV.setAttribute('viewBox', '0 0 360 ' + (VOLH + 2));
+    SV.innerHTML = '';
+    var o = SV.querySelector('#zpVolIn'); if (o) o.remove();
+    var P = ptsNow(), top = 14, bot = VOLH - 1, mx = 0, i;
     var aucV = !(window.zpPerOf && zpPerOf() > 0) && LIVE.auc && LIVE.auc.v > 0 ? LIVE.auc.v : 0, xa25 = aucV ? xOfHmJL('0925') : null;
     for (i = 0; i < P.length; i++) if (P[i].vis !== false && P[i].v > mx) mx = P[i].v; if (xa25 != null) mx = Math.max(mx, aucV);
     if (!(mx > 0)) return;
@@ -7026,13 +7102,13 @@ function zpDdxScaleJL(rows) {   /* 11-19 用户「线的高低看不清」: 开�
     var lt = E('text', { x: PX0 + 2, y: top - 3, 'font-size': 7.5, fill: '#cfd8e3', 'font-weight': 400, 'data-fix': '1' }, P.length ? 'VOL 今日 ' + fV(tot) + ' · 最新 ' + fV(P[P.length - 1].v || 0) : 'VOL 竞价 ' + fV(aucV));
     if (m5L != null) lt.appendChild(E('tspan', { fill: '#e6b43c' }, '  MA5 ' + fV(m5L)));
     g.appendChild(lt);
-    /* 11-19: 量柱带上沿=拖动条(上下拖改高度, 双击复原), 中间一小段淡横条提示能拖 */
-    var gy = PY0 + PH - YRES, grip=E('g',{id:'zpVolGrip'});
+    /* 11-19: 量柱排上沿=拖动条(上下拖改高度, 双击复原), 中间一小段淡横条提示能拖 */
+    var gy = 1.5, grip=E('g',{id:'zpVolGrip'});
     grip.appendChild(E('title',{},'上下拖动调整成交量高度；双击还原/放大'));
     grip.appendChild(E('line', { x1: PX0, x2: LX - 6, y1: gy + .5, y2: gy + .5, stroke: 'rgba(255,255,255,.10)', 'stroke-width': .6 }));
     grip.appendChild(E('rect', { x: (PX0 + LX) / 2 - 12, y: gy - 1.2, width: 24, height: 2.4, rx: 1.2, fill: 'rgba(255,255,255,.35)' }));
-    grip.appendChild(E('rect', { 'data-zpvgrip': '1', x: PX0, y: gy - 13, width: LX - 6 - PX0, height: 26, fill: 'transparent', 'pointer-events': 'all', style: 'cursor:ns-resize;touch-action:none' }));
-    M.insertBefore(g, M.firstChild); M.appendChild(grip);
+    grip.appendChild(E('rect', { 'data-zpvgrip': '1', x: PX0, y: gy - 1, width: LX - 6 - PX0, height: 26, fill: 'transparent', 'pointer-events': 'all', style: 'cursor:ns-resize;touch-action:none' }));
+    SV.appendChild(g); SV.appendChild(grip);
   };
   /* ── 成交量: 实心细柱, 红=收≥前一分钟, 绿=跌; 顶部读数 ── */
   function drawVol(P) {
@@ -10269,7 +10345,8 @@ function zpGaugeJL(A) {
 (function () {
   function tick() {
     if (document.hidden || !window.JLHuo) return;
-    try { var zs0 = document.getElementById('zpSub'), bef = zs0; if (zs0 && window.__zpHuoBelowJL && window.__zpHuoBelowJL()) { var an = document.getElementById('zpHuoAnJL'); if (!an) { an = document.createElement('div'); an.id = 'zpHuoAnJL'; } var pv = an.previousSibling; if (an.parentNode !== zs0.parentNode || !(pv === zs0 || (pv && pv.id === 'zpHuoJL' && pv.previousSibling === zs0))) zs0.parentNode.insertBefore(an, zs0.nextSibling); bef = an; } var h = JLHuo.mount(bef); if (h) { try { h.style.order = (window.__zpHuoBelowJL && window.__zpHuoBelowJL()) ? '2' : ''; } catch (eO) { } }   /* 11-25 ⇅换位: 同上, flex order 跟着 */ if (h) JLHuo.render(h, (LIVE.hist && LIVE.hist.day) || [], LIVE.sessDate || ''); } catch (e) { }
+    try { var zs0 = document.getElementById('zpSub'), bef = zs0; var h = JLHuo.mount(bef); if (h) JLHuo.render(h, (LIVE.hist && LIVE.hist.day) || [], LIVE.sessDate || ''); } catch (e) { }
+    try { window.__zpRowApplyJL && setTimeout(window.__zpRowApplyJL, 0); } catch (eRO) { }   /* 1207d: jl_huo.mount 按锚点回插, 渲染后重放三排排序 */
   }
   tick(); setInterval(tick, 2000);
 })();
