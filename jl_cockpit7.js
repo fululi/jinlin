@@ -441,10 +441,13 @@
   var PRIM = { c7tp: "hist", c7ap: "net", c7cf: "cf", c7qy: "amt", c7qp: "J", c7cm: "主力筹码", c7hm: "动能差" };
   var ST = {};   /* key → {cur, lo, hi, T, B} 最近一帧渲染时刷新 */
   function primaryOf(k) {
-    var R = _c7.R, m = PRIM[k];
-    if (!R || !R[k === "c7tp" ? "tp" : k === "c7ap" ? "ap" : k === "c7cf" ? "cf" : k === "c7qy" ? "qy" : k === "c7qp" ? "qp" : k === "c7cm" ? "cm" : "hm"] || !m) return null;
-    var a = R[k === "c7tp" ? "tp" : k === "c7ap" ? "ap" : k === "c7cf" ? "cf" : k === "c7qy" ? "qy" : k === "c7qp" ? "qp" : k === "c7cm" ? "cm" : "hm"];
+    var R = _c7.R;
+    var rk = { c7tp: "tp", c7ap: "ap", c7cf: "cf", c7qy: "qy", c7qp: "qp", c7cm: "cm", c7hm: "hm" }[k];
+    var a = R ? R[rk] : null;
     if (!a) return null;
+    if (k === "c7ap") { for (var i2 = a.length - 1; i2 >= 0; i2--) { if (a[i2] && isF(a[i2].net)) return +a[i2].net; } return null; }   /* 暗盘资金=逐根对象数组, 主值=净额 */
+    if (k === "c7qy") { var q9 = (function () { var arr9 = a[PRIM[k]]; for (var i3 = arr9 ? arr9.length - 1 : -1; i3 >= 0; i3--) if (isF(arr9[i3])) return +arr9[i3]; return null; })(); return q9 == null ? null : q9 / 1e8; }   /* 双模擒妖: 主值=成交额(亿), 与副图值域一致 */
+    var m = PRIM[k]; if (!m) return null;
     var arr = a[m]; if (!arr) return null;
     for (var i = arr.length - 1; i >= 0; i--) if (isF(arr[i])) return +arr[i];
     return null;
@@ -574,7 +577,7 @@
     var r0 = rangeOf([aE, tL, tH], i0, i1);
     var lo = r0[0], hi = r0[1]; if (!(hi > lo)) { lo = 0; hi = 1; }
     var pad = (hi - lo) * 0.15 || 1e-9; lo = Math.min(0, lo); lo -= pad; hi += pad;
-    var sc = mkScale(y2, h2, lo, hi); ST.c7qy = { cur: primaryOf("c7qy") / 1e8, lo: sc.lo, hi: sc.hi, T: sc.T, B: sc.B };
+    var sc = mkScale(y2, h2, lo, hi); ST.c7qy = { cur: primaryOf("c7qy"), lo: sc.lo, hi: sc.hi, T: sc.T, B: sc.B };   /* primaryOf 已返回亿域 */
     ctx.save(); ctx.beginPath(); ctx.rect(v.padL - 1, y2, right - v.padL + 2, h2); ctx.clip();
     var bw = Math.max(1, v.step * 0.62);
     for (i = i0; i < i1; i++) { var col = d.lowSig[i] ? "#2fd6b0" : (d.topSig[i] ? "#ff7ad9" : "#5a6270"); dBar(ctx, v, i, sc, aE[i], col, bw); }
