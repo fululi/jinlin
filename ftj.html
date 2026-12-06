@@ -91,6 +91,9 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
 #tabs button.on{color:#fff;font-weight:600;background:rgba(255,255,255,.12)}
 #tabs button.dim{opacity:.35}
 body{padding-bottom:46px}
+/* 1207d: 首页「当前副图」小窗 —— 左下角选择器切到哪,这里显示哪副图(波段位置/经典指标=真图; 模块页只显名) */
+#homeSub{margin:12px 12px 6px}
+#homeSub[hidden]{display:none}
 </style><style>
 .turnHeading,.turnHistory{display:none}
 .stage.t3d{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;height:460px;background:#18191f}
@@ -3164,7 +3167,7 @@ else if (UI.tab === '波段') drawWave(C);
     else if (t.dataset.clr) { D = null; CC = {}; try { localStorage.removeItem(SK); } catch (e2) { } $('main').innerHTML = '<div class="card empty">已清空，重新上传</div>'; mkTabs(); $('tName').textContent = '副图体检'; $('tRng').textContent = ''; return; }
     else if (t.dataset.cap) { var v = parseFloat(($('capIn') || {}).value); if (v > 0 && D && D.code) { D.cap = v * 1e8; D.capSrc = '手填'; CC = {}; saveCapCache(D.code, D.cap, '手填'); try { localStorage.setItem(SK, JSON.stringify(D)); } catch (e3) { } } }
     else { var g = t.parentNode.dataset.g; if (g === 'hz') UI.hz = +t.dataset.v; else UI.per = t.dataset.v; }
-    saveUI(); draw();
+    saveUI(); draw(); if (window.__renderHomeSub) { try { window.__renderHomeSub(); } catch (eHSX) { } }   /* 1207d: 页签/周期切换后同步首页小窗 */
   });
   $('fIn').addEventListener('change', function () {
     var fs = Array.prototype.slice.call(this.files || []), left = fs.length, out = []; if (!left) return;
@@ -5590,9 +5593,39 @@ function verdictHTML(C,i,a){
   else{var f5=a.flow5;fund='<button type="button" class="vCell" data-inspect="主力资金"><small>资金 · 近5'+a.unit+'主力</small><b class="'+(f5==null?'':f5>=0?'upText':'downText')+'">'+(f5==null?'—':f5>=0?'流入':'流出')+'</b><span>'+(f5==null?'近5根资金不完整':money(f5))+'</span><span>'+esc(source)+' · 金额非估算</span></button>';}
   return '<div class="verdict">'+trend+wave+fund+'</div>';
 }
+/* 1207d: 首页「当前副图」小窗 —— 选择器切到哪,首页中间显示哪副图; 波段位置=waveChartCore真图, 经典指标=previewIndicator真图, 模块页只显名(完整图仍在下方 INSPECTOR); 不跳页不写长文字 */
+function renderHomeSub(C,i){
+  try{
+    if(C==null||i==null){var q=current();if(!q)return;C=q.C;i=q.i;}
+    var el=document.getElementById('homeSub');
+    if(!el){var rr=document.getElementById('recentRead');if(!rr||!rr.parentNode)return;el=document.createElement('div');el.id='homeSub';rr.parentNode.insertBefore(el,rr.nextSibling);}
+    var FTJW=window.FTJ||{};
+    var tab=(FTJW.ui&&FTJW.ui.tab)||'';
+    var HIDE={'波段':1,'汇总':1,'订单流':1,'K线表':1,'主力汇总':1,'筹码':1,'习惯':1,'做T':1,'龙池':1};
+    var NAMEONLY={'ATR':1,'三重共振':1,'暗盘资金':1,'乘风破浪':1,'双模擒妖':1,'低位起爆':1,'筹码共振':1,'黑马拉升':1};
+    if(!C||HIDE[tab]){el.hidden=true;el.innerHTML='';return;}
+    el.hidden=false;
+    if(tab==='波段位置'){
+      if(!waveDetail||!waveDetail.day||!waveDetail.day.bars||!waveDetail.day.bars.length){el.innerHTML='<div class="card empty">波段位置：数据计算中</div>';return;}
+      el.innerHTML='<div class="card"><div class="row" style="margin:0 0 6px"><span class="ct" style="margin:0">波段位置 · 日线</span></div><div id="homeWaveHost"></div></div>';
+      var hw=document.getElementById('homeWaveHost');
+      waveChartCore(hw,waveDetail.day,'day','_homeWave');
+      return;
+    }
+    if(C.sig&&C.sig[tab]){
+      el.innerHTML='<div class="card"><div class="row" style="margin:0 0 6px"><span class="ct" style="margin:0">'+esc(tab)+'</span></div><div id="homeSubPlot"></div></div>';
+      var hp=document.getElementById('homeSubPlot');
+      (FTJW.previewIndicator||previewIndicator)(hp,C,i,tab);
+      return;
+    }
+    if(NAMEONLY[tab]){el.innerHTML='<div class="card"><div class="row" style="margin:0"><span class="ct" style="margin:0">'+esc(tab)+'</span><span style="font-size:11px;color:#8b93a1;margin-left:auto">完整图在下方</span></div></div>';return;}
+    el.hidden=true;el.innerHTML='';
+  }catch(eHS){try{window.__hsErr=String((eHS&&eHS.stack)||eHS)}catch(_d2){}}
+}
+try{window.__renderHomeSub=renderHomeSub}catch(_eHS){}   /* 1207d: 供页签点击(UI闭包)跨闭包刷新小窗 */
 function updatePanel(){var q=current();if(!q)return;var C=q.C,b=q.b,i=q.i,p=i?C.B[i-1].c:b.o,ch=(b.c/p-1)*100;
  $('qPrice').textContent=fmt(b.c);$('qPrice').className='quotePrice '+(ch>=0?'upText':'downText');$('qChange').innerHTML='<span class="'+(ch>=0?'upText':'downText')+'">'+(ch>=0?'+':'')+fmt(ch)+'%</span><small>'+esc(shortT(b.t))+'</small>';
- $('stageReadout').innerHTML=esc(shortT(b.t))+'<b>开 '+fmt(b.o)+' · 高 '+fmt(b.h)+'</b><b>低 '+fmt(b.l)+' · 收 '+fmt(b.c)+'</b>';$('timeLabel').textContent=shortT(b.t);renderWaveOverview(C,i);priceFlowSummary(C,i);renderRecent(C,i);renderFlowHistory(C,i);   /* 12-05b: 概览/体检/近期分析/规则进出全部按当前光标(原来固定按最新一根) */
+ $('stageReadout').innerHTML=esc(shortT(b.t))+'<b>开 '+fmt(b.o)+' · 高 '+fmt(b.h)+'</b><b>低 '+fmt(b.l)+' · 收 '+fmt(b.c)+'</b>';$('timeLabel').textContent=shortT(b.t);renderWaveOverview(C,i);priceFlowSummary(C,i);renderRecent(C,i);renderFlowHistory(C,i);renderHomeSub(C,i);   /* 12-05b: 概览/体检/近期分析/规则进出全部按当前光标(原来固定按最新一根) */
  var cur=resAt(C,i),near=recentRes(C,i),r=cur.net,unit=C.lv==='日'?'日':'根',gap=C.sig['缺口']&&C.sig['缺口'][i]?{k:'缺口',lab:C.sig['缺口'][i],i:i}:null,allUp=cur.up.concat(gap&&sigDir(gap.lab)>0?[gap]:[]),allDn=cur.dn.concat(gap&&sigDir(gap.lab)<0?[gap]:[]),title,tc=palette.text;if(cur.net>=3){title='当前共振多 · '+cur.up.length;tc=palette.up}else if(cur.net<=-3){title='当前共振空 · '+cur.dn.length;tc=palette.down}else if(allUp.length>=3||allDn.length>=3){title='当前信号 · 多'+allUp.length+' / 空'+allDn.length;tc=allUp.length>allDn.length?palette.up:palette.down}else if(near.up.length>=3||near.dn.length>=3){title='近'+near.win+unit+' · 多'+near.up.length+' / 空'+near.dn.length;tc=palette.aqua}else{var nearN=near.up.length+near.dn.length;title='当前 '+allUp.length+'多 · '+allDn.length+'空'+(nearN?' · 近'+near.win+unit+' '+nearN+'个':'')}$('resTitle').textContent=title;$('resTitle').style.color=tc;
  var names=function(a){return a.length?a.map(function(x){return x.k+x.lab}).join('、'):'无'};$('resText').textContent='本根K线（'+shortT(C.B[i].t).slice(C.lv==='日'?5:0)+'）'+(gap?'含缺口，':'')+'看多：'+names(allUp)+'；看空：'+names(allDn)+'。共振只数副图、不算缺口：多 '+cur.up.length+'／空 '+cur.dn.length+'。近'+near.win+unit+'另有 '+(near.up.length+near.dn.length)+' 个旧信号，在下面单独标日期，不计入本根。';$('resText').textContent+=' 三重共振：'+(C.R.triple?(C.R.triple.buy[i]?'买':C.R.triple.sell[i]?'卖':'无触发'):'未计算')+'。';$('resText').textContent+=' 双模擒妖：'+(C.R.qy?(C.R.qy.lowSig[i]?'低吸':C.R.qy.topSig[i]?'逃顶':'无触发'):'未计算')+'。';$('resText').textContent+=' 暗盘资金：'+(C.R.apCross?(C.R.apCross.up[i]?'偏多':C.R.apCross.dn[i]?'偏空':'无穿越'):'未计算')+'。';$('resText').textContent+=' 乘风破浪：'+(C.R.cf?(C.R.cf.cf[i]?'▲机会':'无触发'):'未计算')+'。';$('resText').textContent+=' 低位起爆：'+(C.R.qp?(C.R.qp.金叉信号[i]?'强势启动':'无触发'):'未计算')+'。';$('resText').textContent+=' 筹码共振：'+(C.R.cm?(C.R.cm.金叉二[i]?'金叉二':C.R.cm.多头cond[i]?'均线多头':C.R.cm.金叉一[i]?'金叉一':'无触发'):'缺股本')+'。';$('resText').textContent+=' 黑马拉升：'+(C.R.hm?(C.R.hm.顶确认[i]?'本高成立':C.R.hm.低反弹[i]?'本低成立':C.R.hm.确认高[i]?'前高':C.R.hm.触低点[i]?'触低':'无触发'):'未计算')+'。';
  $('resBars').innerHTML=Array.from({length:Math.min(10,i+1)},function(_,z){return resAt(C,i-Math.min(10,i+1)+1+z).net}).map(function(v){return'<i class="'+(v>=3?'pos':v<=-3?'neg':'')+'" style="transform:scaleY('+Math.max(1,Math.min(3,Math.abs(v)/2))+')" title="实际多空差 '+v+'"></i>'}).join('');
