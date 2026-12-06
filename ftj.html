@@ -85,12 +85,14 @@ body.jlAutoEntry .ph{display:flex;flex-direction:column}body.jlAutoEntry .shellH
 #waveDialog .jlMac button{display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.05);color:#fff}
 #waveDialog .jlMac button:active{background:rgba(255,255,255,.22)}
 #waveDialog.wdMax{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;margin:0;border-radius:0}
-#tabs{position:fixed;left:6px;bottom:6px;z-index:120;display:flex;flex-wrap:nowrap;gap:2px;max-width:min(62vw,330px);overflow-x:auto;overflow-y:hidden;margin:0;padding:2px 4px;background:rgba(14,17,22,.93);border:1px solid rgba(255,255,255,.16);border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.55);-webkit-overflow-scrolling:touch;scrollbar-width:none}
-#tabs::-webkit-scrollbar{display:none}
-#tabs button{flex:none;margin:0;padding:2px 8px;font-size:11px;font-weight:400;line-height:1.5;border:0;border-radius:10px;background:transparent;color:rgba(255,255,255,.55)}
-#tabs button.on{color:#fff;font-weight:600;background:rgba(255,255,255,.12)}
-#tabs button.dim{opacity:.35}
-body{padding-bottom:46px}
+/* 1207c: INSPECTOR 页签行恢复原位（.chips 原样式生效，不删不改）；左下角改为独立 TradingView 式迷你切换器（毛玻璃圆角半透明、亮白小字、上下滑切换） */
+body{padding-bottom:44px}
+#tabMini{position:fixed;left:6px;bottom:6px;z-index:130;display:flex;align-items:center;gap:6px;margin:0;padding:7px 12px;max-width:46vw;background:rgba(18,22,28,.42);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid rgba(255,255,255,.16);border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.4);color:#fff;font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;cursor:pointer}
+#tabMini b{font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis}
+#tabMini .arr{flex:none;font-size:11px;color:rgba(255,255,255,.8)}
+/* 1207c: 中卡内嵌当前副图迷你预览 */
+.vCell .vMiniPlot{margin:4px 0 2px;overflow:hidden;text-align:left}
+.vCell .vMiniPlot svg{width:100%;height:auto;display:block}
 </style><style>
 .turnHeading,.turnHistory{display:none}
 .stage.t3d{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;height:460px;background:#18191f}
@@ -218,7 +220,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
  </div>
  <aside class="radar"><div class="panelLabel"><span>SIGNAL MATRIX</span><span class="liveTag" id="matrixState">实时计算</span></div><div class="resonance"><div class="resTitle" id="resTitle">等待信号</div><div class="resText" id="resText">导入后按原有公式计算，不额外生成买卖结论。</div><div class="resBars" id="resBars"></div></div><div class="signalList" id="signalList"></div><div class="dataMini"><div><small>数据区间</small><b id="mRange">—</b></div><div><small>有效K线</small><b id="mBars">—</b></div><div><small>主力覆盖</small><b id="mFlow">—</b></div><div><small>当前周期</small><b id="mPeriod">—</b></div></div></aside>
 </section>
-<section class="workbench"><div class="workTop"><span class="workTitle">INDICATOR INSPECTOR</span><button type="button" class="more" id="sigCsvBtn" style="width:auto;min-height:36px;padding:4px 10px">导出信号CSV</button><span class="filePill" id="filePill">原公式保留 · 本地存储仅当前浏览器</span></div><div class="tabStick"><div class="chips" id="lvs"></div><div class="chips" id="tabs"></div></div><div id="main"><div class="card empty">正在加载真实行情与资金…</div></div></section>
+<section class="workbench"><div id="tabMini" title="上下滑动切换副图 · 轻点回到副图区"><span class="arr">↕</span><b id="tabMiniName">—</b></div><div class="workTop"><span class="workTitle">INDICATOR INSPECTOR</span><button type="button" class="more" id="sigCsvBtn" style="width:auto;min-height:36px;padding:4px 10px">导出信号CSV</button><span class="filePill" id="filePill">原公式保留 · 本地存储仅当前浏览器</span></div><div class="tabStick"><div class="chips" id="lvs"></div><div class="chips" id="tabs"></div></div><div id="main"><div class="card empty">正在加载真实行情与资金…</div></div></section>
 </div>
 <div class="dropVeil" id="dropVeil"><div><b>松开，开始计算</b><span>CSV / TXT / JSON · 支持一次多文件</span></div></div><div class="toastStack" id="toasts" aria-live="polite"></div>
 <dialog id="inspectDlg" aria-labelledby="inspectTitle"><form method="dialog"><strong id="inspectTitle"></strong><button type="submit" autofocus="">关闭</button></form><div id="inspectPlot"></div></dialog>
@@ -5429,6 +5431,7 @@ function drawWaveTabPane(period){
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-wt]');if(b)drawWaveTabPane(b.dataset.wt);});
 window.FTJWaveTabPane=drawWaveTabPane;
 $('recentRead').addEventListener('click',function(e){var b=e.target.closest('[data-wave-open]');if(!b||!waveDetail)return;showDialogStable($('waveDialog'));drawWaveDetail(b.dataset.waveOpen);});
+$('recentRead').addEventListener('click',function(e){var b=e.target.closest('[data-open-tab]');if(!b)return;if(b.dataset.full){var wb=document.querySelector('.workbench');if(wb&&wb.scrollIntoView)wb.scrollIntoView({behavior:'smooth',block:'start'});return}try{openIndicator(b.dataset.openTab);}catch(eOI){try{var q=current();if(q&&window.FTJ&&FTJ.previewIndicator){var plot=document.createElement('div');FTJ.previewIndicator(plot,q.C,q.i,b.dataset.openTab);$('inspectPlot').replaceChildren(plot);if(!$('inspectDlg').open)showDialogStable($('inspectDlg'));}}catch(eQ){}}});   /* 1207c: 中卡=当前副图预览/状态, 点卡看完整(经典指标=弹窗, 驾驶舱模块=滚到INSPECTOR) */
 $('waveOverview').addEventListener('click',function(e){
   var b=e.target.closest('[data-wave-open]');if(!b)return;
   showDialogStable($('waveDialog'));drawWaveDetail(b.dataset.waveOpen);
@@ -5576,14 +5579,38 @@ function renderRecent(C,i){
  if(alerts.length)warn='<div class="turnAlerts"><b>当日触发 · 转弱（非持续状态）</b><span>'+alerts.map(function(x){var name=x.split(/[「H]/)[0];return ['三线','趋势','DK','庄控','RSO','主力资金','乖离'].includes(name)?'<button type="button" data-inspect="'+name+'">'+esc(x)+'</button>':esc(x)}).join(' ')+'</span></div>';else warn='<div class="turnAlerts quiet"><b>当日触发 · 转弱（非持续状态）</b><span>当前 K 线无转弱触发。</span></div>';
  if(a.flow5==null)missing='<div class="recentMissing">'+(FTJ.data()&&FTJ.data().ffPending?'正在自动补日线主力资金，拉到后按日期对齐。':'近5根主力净额不完整，资金项未计入。')+'</div>';
  try{var D=FTJ.data();if(D&&D.code)localStorage.setItem('jl_cockpit_state_v1',JSON.stringify({code:D.code,lv:C.lv,end:String(C.B[i].t),at:Date.now(),latest:i===C.n-1,state:a.state,why:a.why,alerts:alerts}))}catch(eShare){}
- $('recentRead').innerHTML=returns+verdictHTML(C,i,a)+tradeHTML(C,i)+warn+state+'<details class="vWhy"><summary>看状态依据</summary>'+basis+missing+'</details>'+divergence
+ $('recentRead').innerHTML=returns+verdictHTML(C,i,a)+tradeHTML(C,i)+warn+state+'<details class="vWhy"><summary>看状态依据</summary>'+basis+missing+'</details>'+divergence;
+ /* 1207c: 中卡原地渲染当前副图迷你预览（波段位置卡用自带SVG，不在此列） */
+ try{(function(){var mh=document.querySelector('#recentRead [data-mini-tab]');if(mh&&window.FTJ&&FTJ.previewIndicator)FTJ.previewIndicator(mh,C,i,mh.dataset.miniTab);})()}catch(eMini){}
 }
 function verdictHTML(C,i,a){
   var big=a.cl==='bull'?'偏强':a.cl==='bear'?'偏弱':a.cl==='risk'?'防顶':i<20?'—':'震荡';
   var next=a.ma20==null?'接下来 · 均线样本不足':'接下来 · MA20 '+fmt(a.ma20)+' · 近20'+a.unit+'高 '+fmt(a.hi20)+' / 低 '+fmt(a.lo20);
   var trend='<div class="vCell"><small>趋势 · '+esc(shortT(C.B[i].t))+'</small><b class="recentState '+a.cl+'">'+big+'</b><span>'+esc(a.state)+'</span><span class="trendNext">'+esc(next)+'</span></div>';
   var w=S.wave||{},dv=w.dv,wl=dv==null?'—':Math.round(dv)+' '+(dv>=80?'高位':dv<=20?'低位':'中段');
-  var wave='<button type="button" class="vCell" data-wave-open="day"><small>波段位置 · 日线</small><b style="color:'+waveColor(dv)+'">'+wl+'</b>'+(w.svg||'')+'<span>MA20 观察区 '+esc(w.band||'—')+'</span></button>';
+  /* 1207c: 中卡跟随当前副图并原地显示 —— 波段位置=日线弹窗入口(原样)；经典指标=卡内嵌真实迷你副图(previewIndicator)+点击弹完整弹窗；驾驶舱7模块(无sig)=卡内显示实时触发状态+点击滚到下方完整图(选择不跳页) */
+  var curTab=(window.FTJ&&FTJ.ui&&FTJ.ui.tab)?FTJ.ui.tab:'波段位置';
+  function modStat(C,i,k){
+    var win=30,j,neg=false,R=C.R||{};
+    function dt(j2){try{return markDate(C,j2,i)}catch(e){return shortT(C.B[j2].t)}}
+    if(k==='暗盘资金'){var P=R.ap,X=R.apCross;if(X){for(j=i;j>=Math.max(0,i-win);j--){if(X.up[j]){return{v:'偏多 · '+dt(j),neg:false}}if(X.dn[j]){return{v:'偏空 · '+dt(j),neg:true}}}var nw=P&&P[i]?P[i].net:null;return{v:nw==null?'近期无穿越':'净额 '+(nw>=0?'+':'')+nw.toFixed(1),neg:false}}return{v:'未计算',neg:false}}
+    if(k==='乘风破浪'){var F=R.cf;if(F){for(j=i;j>=Math.max(0,i-win);j--)if(F.cf[j])return{v:'▲机会 · '+dt(j),neg:false};return{v:'近期无触发',neg:false}}return{v:'未计算',neg:false}}
+    if(k==='低位起爆'){var F1=R.qp;if(F1){for(j=i;j>=Math.max(0,i-win);j--)if(F1.金叉信号[j])return{v:'强势启动 · '+dt(j),neg:false};return{v:'近期无触发',neg:false}}return{v:'未计算',neg:false}}
+    if(k==='筹码共振'){var F2=R.cm;if(F2){var zk=['金叉二','多头cond','金叉一'],z;for(z=0;z<3;z++){var a2=F2[zk[z]];if(a2)for(j=i;j>=Math.max(0,i-win);j--)if(a2[j])return{v:zk[z]+' · '+dt(j),neg:false}}return{v:'缺股本',neg:false}}return{v:'缺股本',neg:false}}
+    if(k==='黑马拉升'){var F3=R.hm;if(F3){var zm=[['顶确认','本高成立',1],['低反弹','本低成立',0],['确认高','前高',0],['触低点','触低',0]],z2;for(z2=0;z2<4;z2++){var a3=F3[zm[z2][0]];if(a3)for(j=i;j>=Math.max(0,i-win);j--)if(a3[j])return{v:zm[z2][1]+' · '+dt(j),neg:zm[z2][2]===1}}return{v:'近期无触发',neg:false}}return{v:'未计算',neg:false}}
+    if(k==='双模擒妖'){var Q=R.qy;if(Q){for(j=i;j>=Math.max(0,i-win);j--){if(Q.lowSig[j])return{v:'低吸 · '+dt(j),neg:false};if(Q.topSig[j])return{v:'逃顶 · '+dt(j),neg:true}}return{v:'近期无触发',neg:false}}return{v:'未计算',neg:false}}
+    if(k==='三重共振'){var T=R.triple;if(T){for(j=i;j>=Math.max(0,i-win);j--){if(T.buy[j])return{v:'买 · '+dt(j),neg:false};if(T.sell[j])return{v:'卖 · '+dt(j),neg:true}}return{v:'近期无触发',neg:false}}return{v:'未计算',neg:false}}
+    if(k==='ATR'){var a4=R.atr;return{v:(a4&&isFinite(a4[C.n-1]))?'ATR% '+(a4[C.n-1]/C.B[C.n-1].c*100).toFixed(2):'K线太少',neg:false}}
+    return null;
+  }
+  var st2=curTab==='波段位置'?null:modStat(C,i,curTab);
+  var wave=(curTab==='波段位置')
+    ?'<button type="button" class="vCell" data-wave-open="day"><small>波段位置 · 日线</small><b style="color:'+waveColor(dv)+'">'+wl+'</b>'+(w.svg||'')+'<span>MA20 观察区 '+esc(w.band||'—')+'</span></button>'
+    :(st2
+      ?'<div class="vCell" data-open-tab="'+esc(curTab)+'" data-full="1" role="button"><small>当前副图 · '+esc(C.lv==='日'?'日线':C.lv)+'</small><b>'+esc(curTab)+'</b><span class="'+(st2.neg?'downText':'upText')+'">'+esc(st2.v)+'</span><span>点击看完整副图 · 左下角↕切换</span></div>'
+      :(C.sig&&C.sig[curTab]
+        ?'<div class="vCell" data-open-tab="'+esc(curTab)+'" role="button"><small>当前副图 · '+esc(C.lv==='日'?'日线':C.lv)+'</small><b>'+esc(curTab)+'</b><div class="vMiniPlot" data-mini-tab="'+esc(curTab)+'"></div><span>点击看完整弹窗 · 左下角↕切换</span></div>'
+        :'<div class="vCell" data-open-tab="'+esc(curTab)+'" data-full="1" role="button"><small>当前副图 · '+esc(C.lv==='日'?'日线':C.lv)+'</small><b>'+esc(curTab)+'</b><span>完整视图在下方 INSPECTOR（同步显示中）</span><span>点击前往 · 左下角↕切换</span></div>'));
   var k=S.flowClass||'main',list=divergenceEvents(C,k),ev=list&&list.filter(function(e){return e.i<=i;}).pop(),fresh=ev&&i-ev.i<=(C.lv==='日'?5:30),fund,D=FTJ.data(),source=D&&D.ffSrc||'资金';
   if(fresh){var mx=Math.max(Math.abs(ev.prev),Math.abs(ev.now),1),bar=function(lab,v){return'<div class="vBar"><em>'+lab+'</em><i class="'+(v<0?'out':'into')+'" style="width:'+(Math.abs(v)*100/mx).toFixed(1)+'%"></i><em class="'+(v<0?'downText':'upText')+'">'+money(v)+'</em></div>'};
     fund='<button type="button" class="vCell" data-inspect="主力资金"><small>资金 · '+esc(shortT(ev.t))+'</small><b class="'+(ev.k==='顶背离'?'downText':'upText')+'">'+ev.k+'</b>'+bar('上次',ev.prev)+bar('这次',ev.now)+'<span>'+esc(flowDifference(ev))+'</span></button>';}
@@ -6213,5 +6240,25 @@ if(SAMPLE_BUILD&&W.FTJ&&FTJ.ui&&FTJ.ui.tab==='订单流')setTimeout(function(){v
 })(window);
 </script>
 
+<script>
+/* 1207c: 左下角 TradingView 式副图迷你切换器 —— 手指上下滑/滚轮逐个切换全部页签，与 INSPECTOR 页签行(保留原位)双向同步；轻点回到副图区 */
+(function(){
+  var mini=document.getElementById('tabMini'),name=document.getElementById('tabMiniName'),tabs=document.getElementById('tabs');
+  if(!mini||!name||!tabs)return;
+  function btns(){return Array.prototype.slice.call(tabs.querySelectorAll('button[data-tab]'))}
+  function cur(){return tabs.querySelector('button.on')||btns()[0]}
+  function update(){var b=cur();if(b)name.textContent=b.textContent}
+  function syncPanel(){try{if(window.__qyPanel)window.__qyPanel()}catch(e){}}   /* 1207c: 页签变化后强刷首页概览区(中卡跟随当前副图) */
+  function step(dir){var bs=btns(),b=cur();if(!bs.length)return false;var i=bs.indexOf(b),n=Math.max(0,Math.min(bs.length-1,(i<0?0:i)+dir));if(bs[n]&&bs[n]!==b){bs[n].click();syncPanel();update();return true}return false}
+  if(window.MutationObserver){new MutationObserver(function(){update();syncPanel()}).observe(tabs,{childList:true})}
+  update();
+  var y0=null,acc=0,moved=false;
+  mini.addEventListener('touchstart',function(e){y0=e.touches[0].clientY;acc=0;moved=false},{passive:true});
+  mini.addEventListener('touchmove',function(e){e.preventDefault();if(y0==null)return;var dy=y0-e.touches[0].clientY;if(dy-acc>=34){acc+=34;moved=step(1)||moved}while(acc-dy>=34){acc-=34;moved=step(-1)||moved}},{passive:false});
+  mini.addEventListener('touchend',function(){y0=null});
+  mini.addEventListener('wheel',function(e){e.preventDefault();step(e.deltaY>0?1:-1)},{passive:false});
+  mini.addEventListener('click',function(){if(moved){moved=false;return}var w=document.querySelector('.workbench');if(w&&w.scrollIntoView)w.scrollIntoView({behavior:'smooth',block:'start'})});
+})();
+</script>
 
 </body></html>
