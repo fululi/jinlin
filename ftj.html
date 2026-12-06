@@ -2584,12 +2584,11 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
       inds.forEach(function (k) { var lab = C.sig[k] && C.sig[k][x]; if (lab) labs.push('<span class="waveSig' + (BEAR[lab] ? ' bear' : '') + '">' + k + '·' + lab + '</span>'); });
       var res = C.R.res[x] || 0, resText = res >= 3 ? '共振多 +' + res : res <= -3 ? '共振空 ' + res : '未达共振（净 ' + (res > 0 ? '+' : '') + res + '）';
       return '<button type="button" class="waveDay" data-wave-i="' + x + '" aria-label="联动 ' + dShort(q.t) + ' 主图"><div class="waveDayHead"><b>' + dShort(q.t) + '</b><span>' + q.c.toFixed(2) + ' · ' + pc(chg, 1) + '</span></div><small style="color:var(--muted)">当日主力净额</small><div class="waveDayMain" style="color:' + (f == null ? '#edc265' : f >= 0 ? '#ff5459' : '#2fd17a') + '">' + (f == null ? '—' : yi(f)) + '</div><div class="waveDayFlow">资金日期 ' + (f == null ? '未对齐' : dShort(q.t)) + '<br>不按相邻日期递补</div><div class="waveDaySigs">' + (labs.join('') || '<span style="color:var(--muted);font-size:10px">当日无触发信号</span>') + '</div><div class="waveRes" style="color:' + (Math.abs(res) >= 3 ? (res > 0 ? '#ff5459' : '#69bfff') : 'var(--muted)') + '">' + resText + '</div></button>';
-    }).join('') + '</div>';
-    h += '<p class="waveNote">点任意日卡，主图指针、当日读数同步联动。指标在全部 ' + n + ' 根日线上计算，这里只并排展示最近 5 日；资金缺数显示“—”，不做估算补位。</p></div>';
+    }).join('') + '</div></div>';
     h += '<div class="card"><h3 class="ct">最新指标读数 · 点项进入对应副图</h3><div class="waveLatest">' + inds.map(function (k) {
       var lab = C.sig[k] && C.sig[k][last], missing = !C.sig[k];
       return '<button type="button" class="waveInd" data-tab="' + k + '"><small>' + k + '</small><b style="color:' + (missing ? '#edc265' : lab ? (BEAR[lab] ? '#69bfff' : '#ff8b88') : 'var(--muted)') + '">' + (missing ? (C.miss[k] || '缺数据') : lab || '当日无触发') + '</b></button>';
-    }).join('') + '</div><p class="waveNote">“无触发”不等于看空；共振沿用原口径：同一根至少 3 个副图同向。以上均为指标观察，不构成买卖建议。</p></div>';
+    }).join('') + '</div></div>';
     $('main').innerHTML = h;
   }
 
