@@ -479,7 +479,7 @@
 <script src="jl_chart_cache.js?v=1"></script>
 <script src="jl_markets.js?v=9"></script>
 <script src="jl_tri.js?v=1"></script>
-<script src="jl_huo.js?v=3"></script><script src="jl_sx.js?v=14"></script><script src="jl_zd.js?v=17"></script><script src="jl_hy.js?v=2"></script><script src="jl_dk.js?v=2"></script><script src="jl_subcv.js?v=2"></script><script src="jl_cockpit7.js?v=4"></script>   <!-- 1207a v4: 删顶部信号条+卖柱描圈改亮白细线+低位起爆分钟级y自适应+筹码散户/主力线调细+黑马密视图藏4点线; 1206e v3; 1206d v2 -->
+<script src="jl_huo.js?v=3"></script><script src="jl_sx.js?v=14"></script><script src="jl_zd.js?v=17"></script><script src="jl_hy.js?v=2"></script><script src="jl_dk.js?v=2"></script><script src="jl_subcv.js?v=2"></script><script src="jl_cockpit7.js?v=5"></script>   <!-- 1207 v5: capOf 第三兜底读 ftj 同源 zp_sx_cap_(股本互通,治东财通道被拦时筹码共振缺股本); 1207a v4: 删顶部信号条+卖柱描圈改亮白细线+低位起爆分钟级y自适应+筹码散户/主力线调细+黑马密视图藏4点线; 1206e v3; 1206d v2 -->
 </head>
 <body data-page-node-id="HNiVlflFjLy4h9C7kZni9s">
 
@@ -763,7 +763,9 @@ function parseTxQJL(f, code) {
   if (!(price > 0)) return null;
   var fmv = parseFloat(f[44]), hi = parseFloat(f[33]), lo = parseFloat(f[34]);
   var tm = String(f[30] || "").replace(/\D/g, "");
-  return { code: code, price: price, name: f[1], prev: prev, pct: prev > 0 ? (price / prev - 1) * 100 : 0, floatMV: fmv > 0 ? fmv * 1e8 : 0,
+  var fsh = fmv > 0 ? Math.round(fmv * 1e8 / price) : 0;   /* 12-07: 腾讯口径股本=流通市值/现价(与驾驶舱 ftj 同源); 写入 ks_float_v1, 东财 f84 通道失败时筹码共振/DDX 仍有股本 */
+  if (fsh > 0) { try { var _fsC = JSON.parse(localStorage.getItem("ks_float_v1") || "{}"); if (!(_fsC[code] && _fsC[code].n > 0 && _fsC[code].d === tm.slice(0, 8))) { _fsC[code] = { n: fsh, d: tm.slice(0, 8) }; localStorage.setItem("ks_float_v1", JSON.stringify(_fsC)); } } catch (_eF) { } }
+  return { code: code, price: price, name: f[1], prev: prev, pct: prev > 0 ? (price / prev - 1) * 100 : 0, floatMV: fmv > 0 ? fmv * 1e8 : 0, floatShares: fsh,
     open: parseFloat(f[5]) > 0 ? parseFloat(f[5]) : 0, high: hi > 0 ? hi : 0, low: lo > 0 ? lo : 0, vol: parseFloat(f[6]) || 0, amt: parseFloat(f[37]) || 0, turn: parseFloat(f[38]) || 0,
     time: tm, d: tm.length >= 8 ? tm.slice(0, 8) : "", at: Date.now() };
 }
