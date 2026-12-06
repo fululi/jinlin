@@ -476,7 +476,7 @@
     if (!isF(val)) return;
     var y0 = sc.B - (0 - sc.lo) / (sc.hi - sc.lo) * (sc.B - sc.T), y1 = sc.B - (val - sc.lo) / (sc.hi - sc.lo) * (sc.B - sc.T);
     var x = v.X(i) - bw / 2, top = Math.min(y0, y1), hh = Math.max(1, Math.abs(y1 - y0));
-    ctx.strokeStyle = color; ctx.lineWidth = 1.4; ctx.strokeRect(x - 0.5, top - 0.5, bw + 1, hh + 1);
+    ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, top - 0.5, bw + 1, hh + 1);   /* 1207a 描圈调细(1.4→1), 亮而细 */
   }
   function dStick(ctx, v, i, sc, a, b, color, w, hollow) { /* a→b 区间柱(空心/实心), 黑马/筹码范式 */
     if (!isF(a) || !isF(b)) return;
@@ -537,7 +537,7 @@
     for (i = i0; i < i1; i++) { dBar(ctx, v, i, sc, a[i].buy, a[i].buy > 0 ? "#ec0000" : "#2e9e6b", bw); }
     for (i = i0; i < i1; i++) { dBar(ctx, v, i, sc, a[i].sell, a[i].sell > 0 ? "#e040fb" : "#f48fb1", bw); }
     for (i = i0; i < i1; i++) { if (cr.up[i]) barRing(ctx, v, i, sc, a[i].buy, "#ffd23f", bw); }   /* 1206d 净额上穿日: 红买柱描亮金圈(v9 L4396同口径) */
-    for (i = i0; i < i1; i++) { if (cr.dn[i]) barRing(ctx, v, i, sc, a[i].sell, "#00e5ff", bw); }  /* 1206d 净额下穿日: 粉卖柱描亮青蓝圈(v9源为白,按用户口径改亮青蓝) */
+    for (i = i0; i < i1; i++) { if (cr.dn[i]) barRing(ctx, v, i, sc, a[i].sell, "#ffffff", bw); }  /* 1207a 用户: 粉卖柱描圈改回亮白(v9源码口径), 亮而细 */
     zeroLine(ctx, sc, v, right, "#ffffff", null);
     dLine(ctx, v, a.map(function (r) { return r.net; }), sc, i0, i1, "#e6c34a", 1, null);
     for (i = i0; i < i1; i++) { if (cr.up[i]) tx(ctx, v.X(i) - 3, sc.B - 6, "B", "#ffd23f", 9); if (cr.dn[i]) tx(ctx, v.X(i) - 3, sc.T + 5, "S", "#ff80ab", 9); }
@@ -547,7 +547,7 @@
     leg.push({ t: "明卖 " + fmt(r.sell), c: "#e040fb" });
     leg.push({ t: "净额 " + fmt(r.net), c: "#e6c34a" });
     leg.push({ t: "量比 " + fmt(r.vr), c: "#e8eaed" });
-    leg.push({ t: "柱圈 金=上穿·青蓝=下穿", c: "#00e5ff" });
+    leg.push({ t: "柱圈 金=上穿·白=下穿", c: "#ffffff" });
     if (r.netWan != null) leg.push({ t: "净额万 " + fmt(r.netWan, 1), c: "#e6c34a" });
     if (cr.up[li]) leg.push({ t: "B·净额上穿", c: "#ffd23f", b: true });
     if (cr.dn[li]) leg.push({ t: "S·净额下穿", c: "#ff80ab", b: true });
@@ -611,17 +611,19 @@
     var r0 = rangeOf([d.K, d.D, d.J], i0, i1);
     var lo = r0[0], hi = r0[1];
     if (!(hi > lo)) { lo = -30; hi = 40; }
-    lo = Math.min(lo, -30) * 1.05; hi = Math.max(hi, 40, 25) * 1.08;   /* 与驾驶舱同款固定扩边: 超跌柱10/金叉20/图标有空间 */
+    if (hi - lo < 12) { var mid = (hi + lo) / 2; lo = mid - 6; hi = mid + 6; }   /* 1207a 分钟级K/D/J数值小, 固定±30/40会压成一条线 → 自适应放大, 高低起伏看得见; 数值口径不变 */
+    lo -= (hi - lo) * 0.12; hi += (hi - lo) * 0.12;
+    var f10 = lo + (hi - lo) * 0.56, f14 = lo + (hi - lo) * 0.61, f17 = lo + (hi - lo) * 0.65, f20 = lo + (hi - lo) * 0.69;   /* 超跌10/图标14/文字17/金叉20: 按原±31.5/43.2档位比例映射, 不再写死数值 */
     var sc = mkScale(y2, h2, lo, hi); ST.c7qp = { cur: primaryOf("c7qp"), lo: sc.lo, hi: sc.hi, T: sc.T, B: sc.B };
     ctx.save(); ctx.beginPath(); ctx.rect(v.padL - 1, y2, right - v.padL + 2, h2); ctx.clip();
     var i0v = i0;
-    for (i = i0v; i < i1; i++) { if (d.超跌标记[i] === 10) dStick(ctx, v, i, sc, 0, 10, "#FF6666", Math.max(1.6, v.step * 0.3), false); }
-    for (i = i0v; i < i1; i++) { if (d.金叉信号[i]) dStick(ctx, v, i, sc, 0, 20, "#FFFF00", Math.max(1.2, v.step * 0.22), false); }
+    for (i = i0v; i < i1; i++) { if (d.超跌标记[i] === 10) dStick(ctx, v, i, sc, 0, f10, "#FF6666", Math.max(1.6, v.step * 0.3), false); }
+    for (i = i0v; i < i1; i++) { if (d.金叉信号[i]) dStick(ctx, v, i, sc, 0, f20, "#FFFF00", Math.max(1.2, v.step * 0.22), false); }
     zeroLine(ctx, sc, v, right, "#FFFF00", null);
     dLine(ctx, v, d.K, sc, i0v, i1, "#FF00FF", 1.4, null);
     dLine(ctx, v, d.D, sc, i0v, i1, "#FFFFFF", 1.2, null);
     dLine(ctx, v, d.J, sc, i0v, i1, "#FFFF00", 1.2, null);
-    if (h2 >= 64 && v.step >= 5) { for (i = i0v; i < i1; i++) { if (d.金叉信号[i]) { var yy = sc.B - (20 - sc.lo) / (sc.hi - sc.lo) * (sc.B - sc.T); ctx.fillStyle = "#FF5500"; ctx.fillRect(v.X(i) - 3, yy - 7, 6, 8); tx(ctx, v.X(i) + 5, yy - 4, "强势启动", "#FFFF00", 8.5); } } }
+    if (h2 >= 64 && v.step >= 5) { for (i = i0v; i < i1; i++) { if (d.金叉信号[i]) { var yy = sc.B - (f20 - sc.lo) / (sc.hi - sc.lo) * (sc.B - sc.T); ctx.fillStyle = "#FF5500"; ctx.fillRect(v.X(i) - 3, yy - 7, 6, 8); tx(ctx, v.X(i) + 5, yy - 4, "强势启动", "#FFFF00", 8.5); } } }
     ctx.restore();
     leg.push({ t: "K " + fmt(d.K[li], 2), c: "#FF00FF", b: true });
     leg.push({ t: "D " + fmt(d.D[li], 2), c: "#FFFFFF" });
@@ -652,8 +654,8 @@
       if (多[i]) dStick(ctx, v, i, sc, 0, 18, "#FFBB00", Math.max(0.9, v.step * 0.16), false);
     }
     zeroLine(ctx, sc, v, right, "#5a6270", [2, 2]);
-    dLine(ctx, v, 散, sc, i0, i1, "#00E5FF", 3.2, null);   /* 1206e 对齐设计稿"散户青粗": 线宽拉开差距 */
-    dLine(ctx, v, 主, sc, i0, i1, "#FF3B3B", 1.8, null);
+    dLine(ctx, v, 散, sc, i0, i1, "#00E5FF", 1.6, null);   /* 1207a 用户: 散户线太粗太丑(3.2) → 调细1.6, 分时/5/15分不挤; 主力同步调细 */
+    dLine(ctx, v, 主, sc, i0, i1, "#FF3B3B", 1.4, null);
     dLine(ctx, v, 差, sc, i0, i1, "#00BBFF", 1.1, null);
     if (h2 >= 64 && v.step >= 5) { for (i = i0; i < i1; i++) { if (多[i]) tx(ctx, v.X(i) - 6, sc.B - (35 - sc.lo) / (sc.hi - sc.lo) * (sc.B - sc.T), "多头", "#FFE066", 8.5); } }
     ctx.restore();
@@ -692,10 +694,12 @@
     dLine(ctx, v, 前高, sc, i0, i1, "#FF00FF", 1.3, null);
     dLine(ctx, v, 前低, sc, i0, i1, "#FFFFFF", 1.2, null);
     dLine(ctx, v, 本高, sc, i0, i1, "rgba(255,255,255,0.65)", 1, null);
-    dLine(ctx, v, 上轨, sc, i0, i1, "#008000", 1, [2, 2]);
-    dLine(ctx, v, 下轨, sc, i0, i1, "#FF8080", 1, [2, 2]);
-    dLine(ctx, v, 中轴, sc, i0, i1, "#00C0C0", 1, [2, 2]);
-    dLine(ctx, v, 波半, sc, i0, i1, "#FF0000", 1, [2, 2]);
+    if (v.step >= 3) {   /* 1207a 用户: 分时/5/15分密视图(每根<3px)7条线挤成一团 → 只画前高/前低/本高三条主结构, 点线(上轨/下轨/中轴/波半)密视图先藏 */
+      dLine(ctx, v, 上轨, sc, i0, i1, "#008000", 1, [2, 2]);
+      dLine(ctx, v, 下轨, sc, i0, i1, "#FF8080", 1, [2, 2]);
+      dLine(ctx, v, 中轴, sc, i0, i1, "#00C0C0", 1, [2, 2]);
+      dLine(ctx, v, 波半, sc, i0, i1, "#FF0000", 1, [2, 2]);
+    }
     for (i = i0; i < i1; i++) { if (d.上穿零[i]) { ctx.fillStyle = "#FFD700"; ctx.save(); ctx.translate(v.X(i), sc.B - (0 - sc.lo) / (sc.hi - sc.lo) * (sc.B - sc.T)); ctx.rotate(Math.PI / 4); ctx.fillRect(-2.6, -2.6, 5.2, 5.2); ctx.restore(); } }
     if (h2 >= 70 && v.step >= 5.5) {   /* 文字标注: 前高/本高/触低(带天数)/本高成立/本低成立 —— 图够大才画, 防小图糊成一团 */
       for (i = i0; i < i1; i++) {
@@ -735,65 +739,9 @@
       else { try { RENDER[k](ctx, v, y2, h2, R, li, right, leg); } catch (e) { leg.push({ t: "计算异常", c: WARN }); if (window.console) console.warn("[c7." + k + "]", e); } }
       paneLegendJL(ctx, v, y2, NAME[k], leg);
     });
-    sigStrip(R);
   }
 
-  /* ============ 1206e 顶部信号条: 7模块最新一根触发 + 近期(20/60/120/全部根)触发提醒 ============ */
-  var RF = { c7tp: "tp", c7ap: "apCr", c7cf: "cf", c7qy: "qy", c7qp: "qp", c7cm: "cm", c7hm: "hm" };
-  var C7SIG = {
-    c7tp: [["buy", "买", 1], ["sell", "卖", -1]],
-    c7ap: [["up", "偏多", 1], ["dn", "偏空", -1]],
-    c7cf: [["cf", "▲机会", 1]],
-    c7qy: [["lowSig", "低吸", 1], ["topSig", "逃顶", -1]],
-    c7qp: [["金叉信号", "强势启动", 1]],
-    c7cm: [["金叉二", "金叉二", 1], ["多头cond", "均线多头", 1], ["金叉一", "金叉一", 1]],
-    c7hm: [["顶确认", "本高成立", -1], ["低反弹", "本低成立", 1], ["确认高", "前高", 1], ["触低点", "触低", 1]]
-  };
-  var C7WIN = (function () { try { var x = +(localStorage.getItem("jl_c7win_v1") || "60"); return [20, 60, 120, 0].indexOf(x) >= 0 ? x : 60; } catch (e) { return 60; } })();
-  function _d8(t) { var s = String(t); return s.length >= 12 ? s.slice(4, 6) + "-" + s.slice(6, 8) + " " + s.slice(8, 10) + ":" + s.slice(10, 12) : s.slice(4, 6) + "-" + s.slice(6, 8); }
-  function sigStrip(R) {
-    var host = document.getElementById("jlC7Strip");
-    var on = KEYS.filter(function (k) { return S.ind[k]; });
-    if (!on.length || !S.kl || S.kl.length < 2) { if (host) host.style.display = "none"; return; }
-    if (!host) {
-      var ref = document.querySelector("[data-inds]");
-      host = document.createElement("div"); host.id = "jlC7Strip";
-      host.style.cssText = "display:flex;align-items:center;gap:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:3px 6px;font-size:11px;line-height:1.4;background:rgba(16,20,15,.92);border-bottom:1px solid rgba(120,140,125,.18);-webkit-overflow-scrolling:touch;white-space:nowrap;color:#c9d3c9";
-      if (ref && ref.parentNode) ref.parentNode.insertBefore(host, ref.nextSibling); else document.body.insertBefore(host, document.body.firstChild);
-      host.addEventListener("click", function (e) {
-        var b = e.target.closest("[data-c7w]"); if (!b) return;
-        C7WIN = +b.dataset.c7w; try { localStorage.setItem("jl_c7win_v1", String(C7WIN)); } catch (e2) { }
-        host._sigKey = ""; sigStrip(_c7.R);
-      });
-    }
-    host.style.display = "flex";
-    var kl = S.kl, n = kl.length, i = n - 1;
-    var key = [S.active, S.klt, n, String(kl[i][0]), C7WIN, on.join(",")].join("|");
-    if (host._sigKey === key) return;
-    host._sigKey = key;
-    var w = C7WIN > 0 ? C7WIN : Math.min(n, 480), from = Math.max(0, i - w + 1), cur = [], rec = [];
-    on.forEach(function (k) {
-      var d = R[RF[k]];
-      (C7SIG[k] || []).forEach(function (sd) {
-        var arr = d ? d[sd[0]] : null; if (!arr) return;
-        for (var j = i; j >= from; j--) {
-          if (!arr[j]) continue;
-          var it = { h: '<span style="color:' + (sd[2] > 0 ? "#47d185" : "#ff6b6b") + ';font-weight:600">' + NAME[k] + "「" + sd[1] + "」</span>", j: j };
-          if (j === i) cur.push(it); else rec.push(it);
-          break;
-        }
-      });
-    });
-    rec.sort(function (a, b) { return b.j - a.j; }); rec = rec.slice(0, 10);
-    var h = '<span style="color:#8b93a3;margin-right:4px">🔔信号</span>'
-      + [[20, "近20根"], [60, "近60根"], [120, "近120根"], [0, "全部"]].map(function (o) {
-        return '<button data-c7w="' + o[0] + '" style="margin:0 2px 0 0;padding:1px 7px;font-size:10px;border:1px solid ' + (C7WIN === o[0] ? "#47d185" : "rgba(140,160,145,.35)") + ';border-radius:8px;background:' + (C7WIN === o[0] ? "rgba(71,209,133,.14)" : "transparent") + ';color:' + (C7WIN === o[0] ? "#47d185" : "#9aa79d") + '">' + o[1] + '</button>';
-      }).join("");
-    if (cur.length) h += '<span style="margin-left:4px">● ' + cur.map(function (x) { return x.h; }).join(" · ") + "</span>";
-    else h += '<span style="margin-left:4px;color:#8b93a3">最新一根无触发</span>';
-    if (rec.length) h += '<span style="color:#8b93a3;margin:0 4px">|近' + (C7WIN > 0 ? C7WIN : Math.min(n, 480)) + "根: </span>" + rec.map(function (x) { return x.h + '<span style="color:#8b93a3;font-size:10px">' + _d8(kl[x.j][0]) + "</span>"; }).join(" · ");
-    host.innerHTML = h;
-  }
+  /* 1207a 用户: 顶部信号条(1206e)整块删除 —— 没用且占一行灰色空间 */
 
   /* ============ 主图 K 线照搬层: 驾驶舱各模块「上格K线」的能力原样搬到 ks 主图 ============ */
   function paintCandle(ctx, v, kl, i, color, hollow) {   /* 与 ks 蜡烛同几何(bw/影线/空心规则), 颜色按模块源码 */
