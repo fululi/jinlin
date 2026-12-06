@@ -3,7 +3,7 @@
 <html lang="zh-CN" data-page-node-id="6D2T8EvdYeQCCUJBLfBYbE">
 <head data-page-node-id="RFoIjQ3gWo31cj0DVYxMoy">
 <meta charset="utf-8" data-page-node-id="e4EwOyQyDp841sEuZeXoET">
-<!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=6" data-src="ks"></script>
+<!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=7" data-src="ks"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" data-page-node-id="pehxIgTSYZNgtnwKRor3iI">
 <meta name="apple-mobile-web-app-capable" content="yes" data-page-node-id="tfL1FGuCVNgg6BA8kGUie2">
 <meta name="mobile-web-app-capable" content="yes" data-page-node-id="bR7jIh0ergSmtRWmT78yP7">
@@ -479,7 +479,7 @@
 <script src="jl_chart_cache.js?v=1"></script>
 <script src="jl_markets.js?v=9"></script>
 <script src="jl_tri.js?v=1"></script>
-<script src="jl_huo.js?v=3"></script><script src="jl_sx.js?v=14"></script><script src="jl_zd.js?v=17"></script><script src="jl_hy.js?v=2"></script><script src="jl_dk.js?v=2"></script><script src="jl_subcv.js?v=2"></script>   <!-- 11-24h 指标副图: 公式同作战屏 -->
+<script src="jl_huo.js?v=3"></script><script src="jl_sx.js?v=14"></script><script src="jl_zd.js?v=17"></script><script src="jl_hy.js?v=2"></script><script src="jl_dk.js?v=2"></script><script src="jl_subcv.js?v=2"></script><script src="jl_cockpit7.js?v=1"></script>   <!-- 11-24h 指标副图: 公式同作战屏; 1206 驾驶舱7副图: TP/AP/CF/QY/JLQP/JLCM/JLHM 同源 -->
 </head>
 <body data-page-node-id="HNiVlflFjLy4h9C7kZni9s">
 
@@ -917,14 +917,20 @@ function fetchFFlowMin(code, cb) {
   }
   function lose() { if (!done) { done = true; if (code !== S.active) return; S.rtflowErr = true; if (cb) cb(new Error("无盘中资金流")); } }
   function fire2() {
+    /* 12-06 请求治理: 限流期只发 push2his, 2.5s 没结果再发 push2; 正常时仍双通道竞速 */
+    var limited = false;
+    try { limited = !!(window.jlReq && (jlReq.isOpen("push2.eastmoney.com") || jlReq.isOpen("push2his.eastmoney.com"))); } catch (eL) {}
+    var second = function () {
+      jsonp("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?" + q, function (err, d) {
+        var rows = !err && parse(d);
+        if (rows) win(rows);
+      }, 8000);
+    };
     jsonp("https://push2his.eastmoney.com/api/qt/stock/fflow/kline/get?" + q, function (err, d) {
       var rows = !err && parse(d);
       if (rows) win(rows); else if (done) {} // 另一通道可能已成功
     }, 8000);
-    jsonp("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?" + q, function (err, d) {
-      var rows = !err && parse(d);
-      if (rows) win(rows);
-    }, 8000);
+    if (limited) setTimeout(function () { if (!done) second(); }, 2500); else second();
     setTimeout(function () { if (!done) { if (++tried2 < 2) fire2(); else lose(); } }, 9000);
   }
   fire2();
@@ -959,8 +965,14 @@ function fetchFFlowMinK(code, klt, cb) {
   }
   function lose() { if (!done) { done = true; if (code !== S.active) return; S.rtflowKErr = true; if (cb) cb(new Error("无分钟资金流")); } }
   function fire2() {
+    /* 12-06 请求治理: 限流期只发 push2his, 2.5s 没结果再发 push2; 正常时仍双通道竞速 */
+    var limited = false;
+    try { limited = !!(window.jlReq && (jlReq.isOpen("push2.eastmoney.com") || jlReq.isOpen("push2his.eastmoney.com"))); } catch (eL) {}
+    var second = function () {
+      jsonp("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?" + q, function (err, d) { var rows = !err && parse(d); if (rows) win(rows); }, 8000);
+    };
     jsonp("https://push2his.eastmoney.com/api/qt/stock/fflow/kline/get?" + q, function (err, d) { var rows = !err && parse(d); if (rows) win(rows); }, 8000);
-    jsonp("https://push2.eastmoney.com/api/qt/stock/fflow/kline/get?" + q, function (err, d) { var rows = !err && parse(d); if (rows) win(rows); }, 8000);
+    if (limited) setTimeout(function () { if (!done) second(); }, 2500); else second();
     setTimeout(function () { if (!done) { if (++tried2 < 2) fire2(); else lose(); } }, 9000);
   }
   fire2();
@@ -1077,6 +1089,7 @@ function restore() {
     if (o.klt) S.klt = (o.klt === "TS") ? "TS" : normalizeKlt(o.klt);
     S.ts.on = (S.klt === "TS");
     if (o.ind) { S.ind = o.ind; if (S.ind.amp == null) S.ind.amp = true; if (S.ind.ma == null) S.ind.ma = true; if (S.ind.tsline == null) S.ind.tsline = true; if (S.ind.lr == null || S.ind.lr === true) S.ind.lr = "view"; if (S.ind.solid == null) S.ind.solid = false; if (S.ind.rlm == null) S.ind.rlm = false;  if (S.ind.sixsig == null) S.ind.sixsig = true;  if (S.ind.jitu == null) S.ind.jitu = false;  if (S.ind.atri == null) S.ind.atri = true;if (S.ind.ddx == null) S.ind.ddx = false; if (S.ind.rso == null) S.ind.rso = false; if (S.ind.pdhl == null) S.ind.pdhl = true; if (S.ind.tdhl == null) S.ind.tdhl = true; if (S.ind.rtflow == null) S.ind.rtflow = false; if (S.ind.hma == null) S.ind.hma = true; if (S.ind.boll == null) S.ind.boll = true; if (S.ind.monitor == null) S.ind.monitor = true; if (S.ind.macd == null) S.ind.macd = true; if (S.ind.tqs == null) S.ind.tqs = true; if (S.ind.paneTop == null) S.ind.paneTop = false; if (S.ind.cost == null) S.ind.cost = true; if (S.ind.cyq == null) S.ind.cyq = true; if (S.ind.zz == null) S.ind.zz = true; if (S.ind.zzl == null) S.ind.zzl = true;  } S.yZoom = 1; S.yOff = 0;
+    if (window.JLC7) JLC7.keys().forEach(function (k7) { if (S.ind[k7] == null) S.ind[k7] = false; });   /* 1206 驾驶舱7副图: 默认关 */
     if (o.lineMode != null) S.lineMode = !!o.lineMode;
     if (o.lineColor) S.lineColor = o.lineColor;
     if (o.pdhlMode) S.pdhlMode = o.pdhlMode;
@@ -1424,12 +1437,18 @@ function tsLayoutJL(hh) {
   var tqsH = S.ind.tqs ? Math.round(avail * 0.12) : 0;
   var rsoH = S.ind.rso ? Math.round(avail * subHfJL("rso", 0.11)) : 0;   /* 11-19晚2批: RSO副图; 11-24h 高度可 +/− */
   var huoH = huoIndJL() ? Math.round(avail * subHfJL("huo", 0.14)) : 0;   /* 11-24h 指标副图 */
-  var mainH = avail - volH - ddxH - zlyyH - ctrlH - rtH - tqsH - rsoH - huoH - 6 * (1 + (ddxH ? 1 : 0) + (zlyyH ? 1 : 0) + (ctrlH ? 1 : 0) + (rtH ? 1 : 0) + (tqsH ? 1 : 0) + (rsoH ? 1 : 0) + (huoH ? 1 : 0));
-  if (mainH < 120) { huoH = 0; rsoH = 0; tqsH = 0; ctrlH = 0; zlyyH = 0; ddxH = 0; rtH = 0; mainH = avail - volH - 6; }
+  var C7K = (window.JLC7 ? JLC7.keys().filter(function (k) { return S.ind[k]; }) : []);   /* 1206 驾驶舱7副图 */
+  var C7H = {}, c7Tot = 0;
+  C7K.forEach(function (k) { var h = Math.round(avail * subHfJL(k, 0.11)); if (S.bigPane === k) h = Math.round(avail * 0.32); C7H[k] = h; c7Tot += h; });
+  var mainH = avail - volH - ddxH - zlyyH - ctrlH - rtH - tqsH - rsoH - huoH - c7Tot - 6 * (1 + (ddxH ? 1 : 0) + (zlyyH ? 1 : 0) + (ctrlH ? 1 : 0) + (rtH ? 1 : 0) + (tqsH ? 1 : 0) + (rsoH ? 1 : 0) + (huoH ? 1 : 0) + C7K.length);
+  if (mainH < 120) { huoH = 0; rsoH = 0; tqsH = 0; ctrlH = 0; zlyyH = 0; ddxH = 0; rtH = 0; C7K.forEach(function (k) { C7H[k] = 0; }); c7Tot = 0; mainH = avail - volH - 6; }
   var engineH = Math.max(60, padT + mainH);
   var volY = engineH + 6, ddxY = volY + volH + 6, rtY = ddxY + (ddxH ? ddxH + 6 : 0), zlyyY = rtY + (rtH ? rtH + 6 : 0), ctrlY = zlyyY + (zlyyH ? zlyyH + 6 : 0), tqsY = ctrlY + (ctrlH ? ctrlH + 6 : 0), rsoY = tqsY + (tqsH ? tqsH + 6 : 0), huoY = rsoY + (rsoH ? rsoH + 6 : 0);
-  var bottom = huoH ? huoY + huoH : rsoH ? rsoY + rsoH : (tqsH ? tqsY + tqsH : (ctrlH ? ctrlY + ctrlH : (zlyyH ? zlyyY + zlyyH : (rtH ? rtY + rtH : (ddxH ? ddxY + ddxH : volY + volH)))));
-  return { engineH: engineH, mainH: mainH, volH: volH, volY: volY, ddxH: ddxH, ddxY: ddxY, rtH: rtH, rtY: rtY, zlyyH: zlyyH, zlyyY: zlyyY, ctrlH: ctrlH, ctrlY: ctrlY, tqsH: tqsH, tqsY: tqsY, rsoH: rsoH, rsoY: rsoY, huoH: huoH, huoY: huoY, bottom: bottom };
+  var C7Y = {}, c7y = huoY + (huoH ? huoH + 6 : 0);
+  C7K.forEach(function (k) { if (!C7H[k]) return; C7Y[k] = c7y; c7y += C7H[k] + 6; });
+  var c7Bot = 0; C7K.forEach(function (k) { if (C7H[k]) c7Bot = C7Y[k] + C7H[k]; });
+  var bottom = c7Bot ? c7Bot : (huoH ? huoY + huoH : rsoH ? rsoY + rsoH : (tqsH ? tqsY + tqsH : (ctrlH ? ctrlY + ctrlH : (zlyyH ? zlyyY + zlyyH : (rtH ? rtY + rtH : (ddxH ? ddxY + ddxH : volY + volH))))));
+  return { engineH: engineH, mainH: mainH, volH: volH, volY: volY, ddxH: ddxH, ddxY: ddxY, rtH: rtH, rtY: rtY, zlyyH: zlyyH, zlyyY: zlyyY, ctrlH: ctrlH, ctrlY: ctrlY, tqsH: tqsH, tqsY: tqsY, rsoH: rsoH, rsoY: rsoY, huoH: huoH, huoY: huoY, c7H: C7H, c7Y: C7Y, bottom: bottom };
 }
 function tsVolJL(ctx, v) {
   var kl = S.kl, i0 = v.i0, i1 = v.i1, bw = Math.max(1, v.step * 0.62), v0 = v.volY;
@@ -1465,7 +1484,7 @@ function tsViewJL(g, lay) {
   var inset = (g.plotBottom < 70) ? 6 : 16, yT = inset, yB = g.plotBottom - inset;
   return { w: g.w, hh: g.h, ts: true, i0: dayStart, i1: n, n: n, step: (g.w - g.l - g.r) / 240, plotW: (n - dayStart) * (g.w - g.l - g.r) / 240, padL: g.l, padR: 48, padT: yT,
     priceH: yB - yT, pTop: yT, bottom: lay.bottom, vMax: 1,
-    volY: lay.volY, volH: lay.volH, macdY: 0, macdH: 0, zzY: 0, zzH: 0, rtY: lay.rtY, rtH: lay.rtH, ddxY: lay.ddxY, ddxH: lay.ddxH, zlyyY: lay.zlyyY, zlyyH: lay.zlyyH, ctrlY: lay.ctrlY, ctrlH: lay.ctrlH, tqsY: lay.tqsY, tqsH: lay.tqsH, rsoY: lay.rsoY, rsoH: lay.rsoH, huoY: lay.huoY, huoH: lay.huoH,
+    volY: lay.volY, volH: lay.volH, macdY: 0, macdH: 0, zzY: 0, zzH: 0, rtY: lay.rtY, rtH: lay.rtH, ddxY: lay.ddxY, ddxH: lay.ddxH, zlyyY: lay.zlyyY, zlyyH: lay.zlyyH, ctrlY: lay.ctrlY, ctrlH: lay.ctrlH, tqsY: lay.tqsY, tqsH: lay.tqsH, rsoY: lay.rsoY, rsoH: lay.rsoH, huoY: lay.huoY, huoH: lay.huoH, c7Y: lay.c7Y || {}, c7H: lay.c7H || {},
     X: function (i) { return i >= dayStart ? g.xOfIdx(i - dayStart) : -1e4; },
     I: function (x) { var i = g.idxAtX(x) + dayStart; return Math.max(dayStart, Math.min(n - 1, i)); },
     Y: function (p) { return g.yOfPrice(p); }, P: function (y) { return g.priceAtY(y); },
@@ -1554,6 +1573,11 @@ function view() {
   var tqsH = S.ind.tqs ? Math.round(avail * 0.12) : 0; // 强弱T面板(零轴柱状,全周期可读)
   var huoH = huoIndJL() ? Math.round(avail * subHfJL("huo", 0.14)) : 0;   /* 11-24h 指标副图 */
   var rsoH = S.ind.rso ? Math.round(avail * subHfJL("rso", 0.11)) : 0;   /* 11-24h 高度可 +/−; 11-19晚2批: RSO副图(回归斜率摆动, 算法与作战屏 jl-zprso 同源) */
+  var C7K = (window.JLC7 ? JLC7.keys().filter(function (k) { return S.ind[k]; }) : []);   /* 1206 驾驶舱7副图 */
+  var C7H = {}, c7Tot = 0;
+  C7K.forEach(function (k) { var h = Math.round(avail * subHfJL(k, 0.11)); if (S.bigPane === k) h = Math.round(avail * 0.32); C7H[k] = h; c7Tot += h; });
+  var _c7base = avail - volH - macdH - zzH - ddxH - zlyyH - ctrlH - rtH - tqsH - rsoH - huoH - 6 * ((volH ? 1 : 0) + (macdH ? 1 : 0) + (zzH ? 1 : 0) + (ddxH ? 1 : 0) + (zlyyH ? 1 : 0) + (ctrlH ? 1 : 0) + (rtH ? 1 : 0) + (tqsH ? 1 : 0) + (rsoH ? 1 : 0) + (huoH ? 1 : 0) + C7K.length);
+  if (c7Tot > 0 && _c7base - c7Tot < 90) { var _f7 = Math.max(0.05, _c7base - 90) / c7Tot; c7Tot = 0; C7K.forEach(function (k) { C7H[k] = Math.round(C7H[k] * _f7); c7Tot += C7H[k]; }); }   /* 7图全开时保住主图≥90px, 按比例压副图高 */
   if (S.bigPane === "vol") volH = Math.round(avail * 0.32);
   else if (S.bigPane === "macd" && macdH) macdH = Math.round(avail * 0.32);
   else if (S.bigPane === "zz" && zzH) zzH = Math.round(avail * 0.32);
@@ -1564,8 +1588,8 @@ function view() {
   else if (S.bigPane === "tqs" && tqsH) tqsH = Math.round(avail * 0.32);
   else if (S.bigPane === "rso" && rsoH) rsoH = Math.round(avail * 0.32);
   else if (S.bigPane === "huo" && huoH) huoH = Math.round(avail * 0.32);
-  var subN = (volH ? 1 : 0) + (macdH ? 1 : 0) + (zzH ? 1 : 0) + (ddxH ? 1 : 0) + (zlyyH ? 1 : 0) + (ctrlH ? 1 : 0) + (rtH ? 1 : 0) + (tqsH ? 1 : 0) + (rsoH ? 1 : 0) + (huoH ? 1 : 0);
-  var priceH = avail - volH - macdH - zzH - ddxH - zlyyH - ctrlH - rtH - tqsH - rsoH - huoH - 6 * subN;
+  var subN = (volH ? 1 : 0) + (macdH ? 1 : 0) + (zzH ? 1 : 0) + (ddxH ? 1 : 0) + (zlyyH ? 1 : 0) + (ctrlH ? 1 : 0) + (rtH ? 1 : 0) + (tqsH ? 1 : 0) + (rsoH ? 1 : 0) + (huoH ? 1 : 0) + C7K.length;
+  var priceH = avail - volH - macdH - zzH - ddxH - zlyyH - ctrlH - rtH - tqsH - rsoH - huoH - c7Tot - 6 * subN;
   if (!S.count) S.count = loadZoom();
   if (!S.count) {
     if (S.klt === "101" || isMultiDayJL(S.klt)) S.count = Math.max(S.klt === "Y" ? 10 : 30, Math.round(plotW / (TVL ? 9 : 6.5))); /* 11-18 TV风格: 日线默认每根≈9px */
@@ -1606,12 +1630,15 @@ function view() {
   var tqsY = ctrlY + (ctrlH ? ctrlH + 6 : 0);
   var rsoY = tqsY + (tqsH ? tqsH + 6 : 0);
   var huoY = rsoY + (rsoH ? rsoH + 6 : 0);   /* 11-24h */
-  var bottom = S.ind.paneTop ? pTop + priceH : (huoH ? huoY + huoH : rsoH ? rsoY + rsoH : (tqsH ? tqsY + tqsH : (ctrlH ? ctrlY + ctrlH : (zlyyH ? zlyyY + zlyyH : (ddxH ? ddxY + ddxH : (rtH ? rtY + rtH : (zzH ? zzY + zzH : (macdH ? macdY + macdH : (volH ? volY + volH : pTop + priceH)))))))));
+  var C7Y = {}, c7y = huoY + (huoH ? huoH + 6 : 0);
+  C7K.forEach(function (k) { if (!C7H[k]) return; C7Y[k] = c7y; c7y += C7H[k] + 6; });
+  var c7Bot = 0; C7K.forEach(function (k) { if (C7H[k]) c7Bot = C7Y[k] + C7H[k]; });
+  var bottom = S.ind.paneTop ? pTop + priceH : (c7Bot ? c7Bot : (huoH ? huoY + huoH : rsoH ? rsoY + rsoH : (tqsH ? tqsY + tqsH : (ctrlH ? ctrlY + ctrlH : (zlyyH ? zlyyY + zlyyH : (ddxH ? ddxY + ddxH : (rtH ? rtY + rtH : (zzH ? zzY + zzH : (macdH ? macdY + macdH : (volH ? volY + volH : pTop + priceH))))))))));
   return {
     w: w, hh: hh, i0: i0, i1: i1, n: n, step: step, plotW: plotW, rb: rb, padL: padL, padR: padR, padT: padT,
     priceH: priceH, pTop: pTop, volY: volY, volH: volH, macdY: macdY, macdH: macdH, zzY: zzY, zzH: zzH, vMax: vMax,
     rtY: rtY, rtH: rtH,
-    ddxY: ddxY, ddxH: ddxH, zlyyY: zlyyY, zlyyH: zlyyH, ctrlY: ctrlY, ctrlH: ctrlH, tqsY: tqsY, tqsH: tqsH, rsoY: rsoY, rsoH: rsoH, huoY: huoY, huoH: huoH, bottom: bottom,
+    ddxY: ddxY, ddxH: ddxH, zlyyY: zlyyY, zlyyH: zlyyH, ctrlY: ctrlY, ctrlH: ctrlH, tqsY: tqsY, tqsH: tqsH, rsoY: rsoY, rsoH: rsoH, huoY: huoY, huoH: huoH, c7Y: C7Y, c7H: C7H, bottom: bottom,
     X: function (i) { return padL + (i - left + 0.5) * step; },
     I: function (x) { return Math.max(0, Math.min(n - 1, Math.round(left + (x - padL) / step - 0.5))); },
     Y: isLog ? function (p) { return pTop + (hf - Math.log(Math.max(p, 1e-9))) / (hf - lf) * priceH; } : function (p) { return pTop + (hi - p) / (hi - lo) * priceH; },
@@ -1635,6 +1662,7 @@ function paneLabelAt(v, x, y) {
   if (v.zlyyH && inLbl(v.zlyyY, v.zlyyH)) return "zlyy";
   if (v.ctrlH && inLbl(v.ctrlY, v.ctrlH)) return "ctrl";
   if (v.tqsH && inLbl(v.tqsY, v.tqsH)) return "tqs";
+  if (window.JLC7 && v.c7H) for (var ck1 in v.c7H) { if (v.c7H[ck1] && inLbl(v.c7Y[ck1], v.c7H[ck1])) return ck1; }   /* 1206 驾驶舱7副图 */
   return null;
 }
 /* ---- 副图双击放大：判断点击落在哪个副图 ---- */
@@ -1650,6 +1678,7 @@ function paneAt(v, y) {
   if (v.tqsH && y >= v.tqsY && y <= v.tqsY + v.tqsH) return "tqs";
   if (v.rsoH && y >= v.rsoY && y <= v.rsoY + v.rsoH) return "rso";   /* 11-24h 原来漏了 → RSO 点了不放大 */
   if (v.huoH && y >= v.huoY && y <= v.huoY + v.huoH) return "huo";
+  if (window.JLC7 && v.c7H) for (var ck2 in v.c7H) { if (v.c7H[ck2] && y >= v.c7Y[ck2] && y <= v.c7Y[ck2] + v.c7H[ck2]) return ck2; }   /* 1206 驾驶舱7副图 */
   return null;
 }
 function togglePane(p2) {
@@ -1681,6 +1710,7 @@ function paneRectOf(v, pn) {
   else if (pn === "zlyy") { y = v.zlyyY; h = v.zlyyH; }
   else if (pn === "ctrl") { y = v.ctrlY; h = v.ctrlH; }
   else if (pn === "tqs") { y = v.tqsY; h = v.tqsH; }
+  else if (window.JLC7 && JLC7.keys().indexOf(pn) >= 0) { var _c7r = (v.c7Y || {})[pn]; y = _c7r; h = (v.c7H || {})[pn]; }   /* 1206 驾驶舱7副图: 画线比例落锚 */
   else return null;
   return h ? { y: y, h: h } : null;
 }
@@ -2070,7 +2100,7 @@ function renderPaneDrawings(ctx, v) {
     }
   }
   // 副图画线通道(泛化): 强弱T/VOL/MACD/实时主力/主力净额/控盘, 按比例锚渲染, 裁在各自副图区
-  ["tqs", "vol", "macd", "zz", "rt", "zlyy", "ctrl"].forEach(function (pn) {
+  ["tqs", "vol", "macd", "zz", "rt", "zlyy", "ctrl"].concat(window.JLC7 ? JLC7.keys() : []).forEach(function (pn) {
     var rc = paneRectOf(v, pn);
     if (!rc) return;
     var _hasP = false;
@@ -2097,6 +2127,7 @@ function renderPaneDrawings(ctx, v) {
     _alArr.forEach(function (a, ai) {
       var y, loB, hiB;
       if (a.kind === "tqs") { var rcA = paneRectOf(v, "tqs"); if (!rcA) return; y = yOfPane(v, "tqs", a.val); loB = rcA.y - 6; hiB = rcA.y + rcA.h + 6; }
+      else if (String(a.kind).indexOf("c7") === 0 && window.JLC7) { var _sc7 = JLC7.state(a.kind), _rc7 = _sc7 ? paneRectOf(v, a.kind) : null; if (!_sc7 || !_rc7) return; y = JLC7.yOfVal(a.kind, a.val); if (y == null || !isFinite(y)) return; loB = _rc7.y - 6; hiB = _rc7.y + _rc7.h + 6; }   /* 1206 c7副图值域铃铛 */
       else { y = v.Y(a.val); loB = v.pTop - 6; hiB = v.pTop + v.priceH + 6; }
       if (y < loB || y > hiB) return;
       var _at = a.note ? (a.note.length > 6 ? a.note.slice(0, 6) + "…" : a.note) : "";
@@ -2118,6 +2149,21 @@ function renderPaneDrawings(ctx, v) {
 function lineLevelNow(v, im, da) { // 画线在最新K线处的水平值+屏幕Y; 支持主图/强弱T附图
   if (!da.pts || !da.pts.length) return null;
   var pane = da.pts[0].pane || null;
+  if (pane && String(pane).indexOf("c7") === 0 && window.JLC7) {   /* 1206 c7副图: pr比例锚→指标值(最近一帧值域) */
+    var st7 = JLC7.state(pane); if (!st7) return null;
+    function valOfY7(y) { return st7.lo + (1 - (y - st7.T) / (st7.B - st7.T || 1)) * (st7.hi - st7.lo); }
+    var a07 = da.pts[0], lv07 = null, rc07 = paneRectOf(v, pane);
+    if ((da.type === "hline" || da.type === "buy") && a07.pr != null && rc07) lv07 = valOfY7(rc07.y + a07.pr * rc07.h);
+    else if ((da.type === "trend" || da.type === "ray") && da.pts.length >= 2) {
+      var qA7 = anchorXY(v, im, da.pts[0]), qB7 = anchorXY(v, im, da.pts[1]);
+      if (qA7 && qB7 && qB7.i !== qA7.i && da.pts[0].pr != null && da.pts[1].pr != null && rc07) {
+        var prL7 = da.pts[0].pr + (da.pts[1].pr - da.pts[0].pr) / (qB7.i - qA7.i) * (S.kl.length - 1 - qA7.i);
+        lv07 = valOfY7(rc07.y + Math.max(0, Math.min(1, prL7)) * rc07.h);
+      }
+    }
+    if (lv07 == null || !isFinite(lv07)) return null;
+    return { val: lv07, y: JLC7.yOfVal(pane, lv07), kind: pane };
+  }
   if (pane && pane !== "tqs") return null;
   var lv = null;
   if ((da.type === "hline" || da.type === "buy") && da.pts[0].p != null) lv = da.pts[0].p;
@@ -2272,7 +2318,7 @@ function addKsAlert(lv, dg) {
   var note = dg && lv.kind === "px" && dg.type === "hline" ? fwp(+lv.val) : dg ? (dg.tag || ksToolName(dg.type)) : "价位";
   ALERTS[code].push({ kind: lv.kind, val: +lv.val.toFixed(lv.kind === "tqs" ? 1 : 3), note: note, armed: true, ts: Date.now() });
   storeAlerts();
-  hint("🔔 已挂提醒: " + (lv.kind === "px" ? "价 " + lv.val.toFixed(2) : "强弱T " + lv.val.toFixed(0)) + " · " + note + " · 现价触及时横幅+提示音(+系统通知) · 图上线变细虚线");
+  hint("🔔 已挂提醒: " + (lv.kind === "px" ? "价 " + lv.val.toFixed(2) : (String(lv.kind).indexOf("c7") === 0 && window.JLC7 ? JLC7.name(lv.kind) + " " + lv.val.toFixed(2) : "强弱T " + lv.val.toFixed(0))) + " · " + note + " · 现价触及时横幅+提示音(+系统通知) · 图上线变细虚线");
   try { if (window.Notification && Notification.permission === "default") Notification.requestPermission(); } catch (e) {}
   draw();
 }
@@ -2289,7 +2335,8 @@ function openAlMenu(pt, cx, cy) { // pt=画布内坐标; cx/cy=屏幕坐标(菜�
   if (lv) alv = { lv: lv, dg: dg };
   else if (pn == null && pt.y >= v.pTop && pt.y <= v.pTop + v.priceH) { var pv = v.P(pt.y); if (isFinite(pv) && pv > 0) alv = { lv: { kind: "px", val: pv }, dg: null }; }
   else if (pn === "tqs" && v.tqsH) { var t0 = v.tqsY + 11, b0 = v.tqsY + v.tqsH - 3; alv = { lv: { kind: "tqs", val: Math.max(0, Math.min(100, 100 - (pt.y - t0) / (b0 - t0) * 100)) }, dg: null }; }
-  var PANE_IND = { macd: "macd", zz: "zz", rt: "rtflow", ddx: "ddx", zlyy: "zlyy", ctrl: "ctrl", tqs: "tqs" };
+  else if (window.JLC7 && pn && pn.indexOf("c7") === 0) { var _c7v = JLC7.valAtY(pn, pt.y); if (_c7v != null && isFinite(_c7v)) alv = { lv: { kind: pn, val: _c7v }, dg: null }; }   /* 1206 驾驶舱7副图: 指标值位置提醒 */
+  var PANE_IND = { macd: "macd", zz: "zz", rt: "rtflow", ddx: "ddx", zlyy: "zlyy", ctrl: "ctrl", tqs: "tqs", c7tp: "c7tp", c7ap: "c7ap", c7cf: "c7cf", c7qy: "c7qy", c7qp: "c7qp", c7cm: "c7cm", c7hm: "c7hm" };
   var indK = !dg && pn ? PANE_IND[pn] : null; // 副图上右键=这个指标(可直接关掉)
   var SUB_IND = { tqs: 1, rtflow: 1, ctrl: 1, zlyy: 1, ddx: 1, macd: 1, zz: 1, solid: 1 };
   var mainOn = (!dg && pn == null && pt.y >= v.pTop && pt.y <= v.pTop + v.priceH) ? INDS.filter(function (t) { return !SUB_IND[t[0]] && S.ind[t[0]]; }) : [];
@@ -2368,7 +2415,7 @@ function buildAlList() {
       var row = document.createElement("div");
       row.className = "alrow" + (a.armed ? "" : " off");
       var vv = document.createElement("span"); vv.className = "vv";
-      vv.textContent = a.kind === "px" ? ("价 " + (+a.val).toFixed(2)) : ("强弱T " + (+a.val).toFixed(0));
+      vv.textContent = a.kind === "px" ? ("价 " + (+a.val).toFixed(2)) : (String(a.kind).indexOf("c7") === 0 ? ((window.JLC7 ? JLC7.name(a.kind) : a.kind) + " " + (+a.val).toFixed(2)) : ("强弱T " + (+a.val).toFixed(0)));
       var nt = document.createElement("span"); nt.className = "nt";
       nt.textContent = (a.note || "提醒") + (a.armed ? "" : alFiredTxtJL(a));
       var bGo = document.createElement("button"); bGo.type = "button"; bGo.textContent = "去";
@@ -2428,7 +2475,7 @@ function alClaimJL(cd, a) { // 触发前重读存储: 别的标签页/iframe 已
 function alFireJL(cd, a, cur, dir, q) {
   a.armed = false; a.firedAt = Date.now(); a.firedPx = +(+cur).toFixed(3);
   var nm = alNameOf(cd, q);
-  var what = a.kind === "px" ? ((dir > 0 ? "涨到 " : (dir < 0 ? "跌到 " : "触及 ")) + (+a.val).toFixed(2) + " · 现价 " + (+cur).toFixed(2)) : ("强弱T " + (+cur).toFixed(0) + " 触及 " + (+a.val).toFixed(0));
+  var what = a.kind === "px" ? ((dir > 0 ? "涨到 " : (dir < 0 ? "跌到 " : "触及 ")) + (+a.val).toFixed(2) + " · 现价 " + (+cur).toFixed(2)) : (String(a.kind).indexOf("c7") === 0 ? ((window.JLC7 ? JLC7.name(a.kind) : a.kind) + " " + (+cur).toFixed(2) + " 触及 " + (+a.val).toFixed(2)) : ("强弱T " + (+cur).toFixed(0) + " 触及 " + (+a.val).toFixed(0)));
   var msg = nm + " · " + (a.note || "提醒") + " · " + what;
   try { AL_LOG = JSON.parse(localStorage.getItem("ksm_allog_v1") || "[]"); } catch (e) {}
   AL_LOG.unshift({ c: cd, n: nm, k: a.kind, v: +a.val, px: a.firedPx, t: a.firedAt, note: a.note || "", dir: dir || 0 });
@@ -2482,6 +2529,17 @@ function checkAlerts() { // 当前票: 每次行情/K线刷新后调; 触发后�
   arr.forEach(function (a) { // 强弱T(0-100 附图值): 只有当前票算得出, 仍按两次值穿越
     if (!a.armed || a.kind !== "tqs") return;
     var cur = tq; if (cur == null || cur <= 0) return;
+    var prev = a._last; a._last = cur;
+    if (prev == null) return;
+    if ((prev - a.val) * (cur - a.val) < 0 || Math.abs(cur / a.val - 1) < 0.001) {
+      if (!alClaimJL(cd, a)) return;
+      alFireJL(cd, a, cur, 0, null); fired = true;
+    }
+  });
+  arr.forEach(function (a) { /* 1206 驾驶舱7副图: 指标值提醒, 两次值穿越(同强弱T范式) */
+    if (!a.armed || String(a.kind).indexOf("c7") !== 0) return;
+    var cur = window.JLC7 ? JLC7.primary(a.kind) : null;
+    if (cur == null || !isFinite(cur)) return;
     var prev = a._last; a._last = cur;
     if (prev == null) return;
     if ((prev - a.val) * (cur - a.val) < 0 || Math.abs(cur / a.val - 1) < 0.001) {
@@ -2593,7 +2651,7 @@ function ksImportCodeJL(code) { // 合并导入: 同票同价位的提醒、一�
   if (!o || o.v !== 1) throw new Error("同步码版本不认识");
   var na = 0, nd = 0, now = Date.now();
   if (o.alerts && typeof o.alerts === "object") for (var c in o.alerts) (o.alerts[c] || []).forEach(function (a) {
-    if (!a || (a.kind !== "px" && a.kind !== "tqs") || !isFinite(+a.val)) return;
+    if (!a || (a.kind !== "px" && a.kind !== "tqs" && String(a.kind).indexOf("c7") !== 0) || !isFinite(+a.val)) return;
     if (!ALERTS[c]) ALERTS[c] = [];
     if (ALERTS[c].some(function (x) { return x.kind === a.kind && Math.abs(x.val - a.val) <= Math.abs(+a.val) * 0.002 + 1e-9; })) return;
     var n = { kind: a.kind, val: +a.val, note: a.note || "", armed: a.armed !== false, ts: a.armed !== false ? now + na : (a.ts || now) }; // 挂着的用导入时刻当起点, 防把导入前的走势算成穿越
@@ -2837,6 +2895,7 @@ function drawReal() {
     ctx.fillStyle = up ? UP : DN;
     ctx.fillRect(x - bw / 2, bt0, bw, bh0);
   } }
+  try { if (window.JLC7 && !v.ts) JLC7.renderMain(ctx, v); } catch (eC7M) { if (window.console) console.warn("[c7main]", eC7M); }   /* 1206 驾驶舱7副图: 各模块上格K线层照搬(染色/叠加线/信号标记) */
   // 蜡烛可透进量柱区; 主图指标仍按原价格区裁切。
   ctx.restore(); ctx.save();
   ctx.beginPath(); ctx.rect(0, v.pTop - 2, w, v.priceH + 4); ctx.clip();
@@ -3086,6 +3145,7 @@ function drawReal() {
   renderDdxPane(ctx, v);
   renderRsoPane(ctx, v);   /* 11-19晚2批: RSO副图 */
   try { renderHuoPane(ctx, v); } catch (eHuo) { if (window.console) console.warn("[huo]", eHuo); }   /* 11-24h 指标副图 */
+  try { if (window.JLC7) JLC7.render(ctx, v); } catch (eC7) { if (window.console) console.warn("[c7]", eC7); }   /* 1206 驾驶舱7副图 */
   renderCtrl(ctx, v);
   renderTqs(ctx, v);
   renderExtraPanes(ctx, v);
@@ -3169,6 +3229,7 @@ function xhLayerJL(ctx, v, kl, d2, w) {
       { y: v.tqsY, h: v.tqsH, id: "tqs" },
       { y: v.rsoY, h: v.rsoH, id: "rso" },
       { y: v.huoY, h: v.huoH, id: "huo" }];   /* 11-25 用户「副图上面都要能显示十字线」: RSO/指标副图也出横线 */
+    if (window.JLC7 && v.c7H) JLC7.keys().forEach(function (k7c) { if (v.c7H[k7c] > 0) xps.push({ y: v.c7Y[k7c], h: v.c7H[k7c], id: k7c }); });   /* 1206 驾驶舱7副图也出横线 */
     var curP = null;
     for (var xpi = 0; xpi < xps.length; xpi++) { var xp = xps[xpi]; if (xp.h > 0 && ry >= xp.y && ry <= xp.y + xp.h) { curP = xp; break; } }
     ctx.strokeStyle = "rgba(228,237,230,0.45)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
@@ -5575,12 +5636,22 @@ function renderRollers(ctx, v) {
   btn("yO", ax, v.bottom - 17, aw, 15, "−");
   if (v.ddxH >= 22 && v.ddxY >= 0) { btn("dzI:ddx", ax, v.ddxY + 1, aw, 14, "+"); btn("dzO:ddx", ax, Math.min(Math.max(v.ddxY + 17, v.ddxY + v.ddxH - 15), v.bottom - 34), aw, 14, "−"); }   /* 11-19晚: DDX副图右侧轴列 +/− 调高度 */
   ["rso", "huo"].forEach(function (pk) { var py = v[pk + "Y"], ph = v[pk + "H"]; if (ph >= 22 && py >= 0) { btn("dzI:" + pk, ax, py + 1, aw, 14, "+"); btn("dzO:" + pk, ax, Math.min(Math.max(py + 17, py + ph - 15), v.bottom - 34), aw, 14, "−"); } });   /* 11-24h RSO/指标副图 +/− 调高 */
+  if (window.JLC7 && v.c7H) JLC7.keys().forEach(function (k7) { var py = (v.c7Y || {})[k7], ph = (v.c7H || {})[k7]; if (ph >= 22 && py >= 0) { btn("dzI:" + k7, ax, py + 1, aw, 14, "+"); btn("dzO:" + k7, ax, Math.min(Math.max(py + 17, py + ph - 15), v.bottom - 34), aw, 14, "−"); } });   /* 1206 驾驶舱7副图 +/− 调高 */
   var rx = v.w - v.padR - 6;
   [["macd", "macdY", "macdH"], ["zz", "zzY", "zzH"], ["rt", "rtY", "rtH"], ["ddx", "ddxY", "ddxH"], ["zlyy", "zlyyY", "zlyyH"], ["ctrl", "ctrlY", "ctrlH"], ["tqs", "tqsY", "tqsH"], ["rso", "rsoY", "rsoH"], ["huo", "huoY", "huoH"]].forEach(function (pp) {   /* 11-24h +rso(原来漏了)/huo */
     var py = v[pp[1]], ph = v[pp[2]];
     if (!(ph >= 22) || !(py >= 0)) return;
     (pp[0] === "ddx" ? [["ff:", "↓", rx - 60], ["pe:", "\u2922", rx - 36], ["pc:", "\u2715", rx - 16]] : [["pe:", "\u2922", rx - 36], ["pc:", "\u2715", rx - 16]]).forEach(function (g) {
       rr.push({ id: g[0] + pp[0], x: g[2] - 2, y: py, w: 20, h: 16 });
+      ctx.fillStyle = "rgba(255,255,255,0.78)"; ctx.font = "13px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(g[1], g[2] + 8, py + 8);
+    });
+  });
+  if (window.JLC7 && v.c7H) JLC7.keys().forEach(function (k7) {   /* 1206 驾驶舱7副图: ⤢放大/✕关 */
+    var py = (v.c7Y || {})[k7], ph = (v.c7H || {})[k7];
+    if (!(ph >= 22) || !(py >= 0)) return;
+    [["pe:", "\u2922", rx - 36], ["pc:", "\u2715", rx - 16]].forEach(function (g) {
+      rr.push({ id: g[0] + k7, x: g[2] - 2, y: py, w: 20, h: 16 });
       ctx.fillStyle = "rgba(255,255,255,0.78)"; ctx.font = "13px -apple-system, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(g[1], g[2] + 8, py + 8);
     });
@@ -5596,7 +5667,7 @@ function rollerDo(id) {
   if (id === "ff:ddx") { ffOpenJL(); return true; }
   if (id.indexOf("pe:") === 0) return togglePane(id.slice(3));
   if (id === "pc:huo") { HUOK.forEach(function (h) { S.ind[h[0]] = false; }); if (S.bigPane === "huo") S.bigPane = null; store(); try { buildInds(); } catch (eB) { } draw(); return true; }   /* 11-24h */
-  if (id.indexOf("pc:") === 0) { var _pk = { macd: "macd", zz: "zz", rt: "rtflow", ddx: "ddx", zlyy: "zlyy", ctrl: "ctrl", tqs: "tqs", rso: "rso" }[id.slice(3)]; if (_pk) { closeIndJL(_pk); return true; } return false; }
+  if (id.indexOf("pc:") === 0) { var _pk = { macd: "macd", zz: "zz", rt: "rtflow", ddx: "ddx", zlyy: "zlyy", ctrl: "ctrl", tqs: "tqs", rso: "rso", c7tp: "c7tp", c7ap: "c7ap", c7cf: "c7cf", c7qy: "c7qy", c7qp: "c7qp", c7cm: "c7cm", c7hm: "c7hm" }[id.slice(3)]; if (_pk) { closeIndJL(_pk); return true; } return false; }
   var n = S.kl.length; if (!n) return false;
   var step9 = Math.max(3, Math.round((S.count || 60) * 0.25));
   if (id === "panL") panEndJL(-step9, true);
@@ -5606,7 +5677,7 @@ function rollerDo(id) {
   else if (id === "yI") { S.yZoom = Math.min(6, (S.yZoom || 1) * 1.25); S.yOff = 0; }
   else if (id === "yO") { S.yZoom = Math.max(1, (S.yZoom || 1) / 1.25); if (S.yZoom === 1) S.yOff = 0; }
   else if (id === "dzI:ddx") { S.ddxHf = Math.min(0.42, Math.round((S.ddxHf || 0.12) * 130) / 100); store(); }   /* 11-19晚: DDX副图放大 */
-  else if (id === "dzI:rso" || id === "dzO:rso" || id === "dzI:huo" || id === "dzO:huo") subHfSetJL(id.slice(4), id.charAt(2) === "I");   /* 11-24h */
+  else if ((id.indexOf("dzI:") === 0 || id.indexOf("dzO:") === 0) && id.slice(4) !== "ddx") subHfSetJL(id.slice(4), id.charAt(2) === "I");   /* 11-24h + 1206: rso/huo/c7* 通用调高(避开 ddx 的 S.ddxHf 专属档位) */
   else if (id === "dzO:ddx") { S.ddxHf = Math.max(0.07, Math.round((S.ddxHf || 0.12) * 77) / 100); store(); }   /* 11-19晚: DDX副图缩小 */
   else return false;
   draw(); return true;
@@ -6689,6 +6760,7 @@ function drawTSJL(ctx, w, hh) {
   try { renderDdxPane(ctx, v); } catch (e10) { if (window.console) console.warn("[ts.ddx]", e10); }
   try { renderRsoPane(ctx, v); } catch (e11) { if (window.console) console.warn("[ts.rso]", e11); }   /* 11-19晚2批: RSO副图 */
   try { renderHuoPane(ctx, v); } catch (e12) { if (window.console) console.warn("[ts.huo]", e12); }   /* 11-24h 指标副图 */
+  try { if (window.JLC7) JLC7.render(ctx, v); } catch (eC7t) { if (window.console) console.warn("[ts.c7]", eC7t); }   /* 1206 驾驶舱7副图 */
   try { renderCtrl(ctx, v); } catch (e11) { if (window.console) console.warn("[ts.ctrl]", e11); }
   try { renderTqs(ctx, v); } catch (e12) { if (window.console) console.warn("[ts.tqs]", e12); }
   try { renderRtflow(ctx, v); } catch (e13) { if (window.console) console.warn("[ts.rt]", e13); }
@@ -8785,7 +8857,7 @@ var HLP_ST = {};
 function hlpStateJL(code) {
   var st = HLP_ST[code] || (HLP_ST[code] = { res: null, at: 0, ok: 0, err: "", busy: 0 });
   if (!window.JLHL) {
-    if (!hlpStateJL._ld) { hlpStateJL._ld = 1; var sc = document.createElement("script"); sc.src = "jl_hlpiv.js?v=4"; sc.onload = function () { scheduleDraw(); }; sc.onerror = function () { hlpStateJL._ld = 0; st.err = "jl_hlpiv.js 没加载到"; }; document.head.appendChild(sc); }
+    if (!hlpStateJL._ld) { hlpStateJL._ld = 1; var sc = document.createElement("script"); sc.src = "jl_hlpiv.js?v=2"; sc.onload = function () { scheduleDraw(); }; sc.onerror = function () { hlpStateJL._ld = 0; st.err = "jl_hlpiv.js 没加载到"; }; document.head.appendChild(sc); }
     return st;
   }
   var d = new Date(), w = d.getDay(), m = d.getHours() * 60 + d.getMinutes(), live = w >= 1 && w <= 5 && (m >= 555 && m <= 692 || m >= 778 && m <= 902);
@@ -9085,7 +9157,7 @@ var JITU_KS = (function () {
   return { render: render, marks: marksKS, __eng: JtEng }; /* __eng=引擎类仅供回归测试(scripts/test_jitu_port.js)与调试dump, 不参与画图路径 */
 })();
 /* ================= 指标开关行 ================= */
-var INDS = [["absorb", "波段走势"], ["tqs", "强弱T"], ["rtflow", "实时主力"], ["ctrl", "资金控盘"], ["boll", "BOLL"], ["zlyy", "主力净额"], ["ddx", "DDX"], ["rso", "RSO"], ["hgl", "乖离"], ["hcy", "穿越"], ["hsx", "三线"], ["hqs", "趋势"], ["hzk", "庄控"], ["hyy", "阴阳"], ["hdk", "DK"], ["hbw", "波段位置"], ["macd", "MACD"],["zz", "共振"], ["zzl", "共振线"], ["hlp", "高低点"], ["tsline", "分时线"], ["lr", "回归通道"], ["rlm", "反应位"], ["phvl", "高低区"], ["sixsig", "六信号"], ["jitu", "积突"], ["fvg", "FVG"], ["vi", "VI"], ["liq", "BSL·SSL"], ["ms", "BOS"], ["ob", "OB"], ["cost", "成本线"], ["tdhl", "今高低"], ["amp", "振幅"], ["monitor", "监测"], ["atri", "三角形"], ["vp", "量分布"], ["cyq", "筹码"], ["hma", "变色MA"], ["ma", "EMA"], ["volMain", "VOL叠加"]];
+var INDS = [["absorb", "波段走势"], ["tqs", "强弱T"], ["rtflow", "实时主力"], ["ctrl", "资金控盘"], ["boll", "BOLL"], ["zlyy", "主力净额"], ["ddx", "DDX"], ["rso", "RSO"], ["hgl", "乖离"], ["hcy", "穿越"], ["hsx", "三线"], ["hqs", "趋势"], ["hzk", "庄控"], ["hyy", "阴阳"], ["hdk", "DK"], ["hbw", "波段位置"], ["c7tp", "三重共振"], ["c7ap", "暗盘资金"], ["c7cf", "乘风破浪"], ["c7qy", "双模擒妖"], ["c7qp", "低位起爆"], ["c7cm", "筹码共振"], ["c7hm", "黑马拉升"], ["macd", "MACD"],["zz", "共振"], ["zzl", "共振线"], ["hlp", "高低点"], ["tsline", "分时线"], ["lr", "回归通道"], ["rlm", "反应位"], ["phvl", "高低区"], ["sixsig", "六信号"], ["jitu", "积突"], ["fvg", "FVG"], ["vi", "VI"], ["liq", "BSL·SSL"], ["ms", "BOS"], ["ob", "OB"], ["cost", "成本线"], ["tdhl", "今高低"], ["amp", "振幅"], ["monitor", "监测"], ["atri", "三角形"], ["vp", "量分布"], ["cyq", "筹码"], ["hma", "变色MA"], ["ma", "EMA"], ["volMain", "VOL叠加"]];
 function favName(id) {
   var p2 = id.split(":"), kd = p2[0], ky = p2[1];
   if (kd === "tool") return toolName(ky);
@@ -9230,6 +9302,7 @@ function buildInds() {
       store(); buildInds(); draw();
       if ((t[0] === "ddx" || t[0] === "zlyy") && S.ind[t[0]] && !S.fflow.length) fetchFFlow(S.active, function () { draw(); });
       if (t[0] === "rtflow" && S.ind.rtflow && !S.rtflow.length) fetchFFlowMin(S.active, function () { draw(); });
+      if (t[0].indexOf("c7") === 0 && S.ind[t[0]] && window.JLC7) hint("「" + JLC7.name(t[0]) + "」副图+主图K线层已开 · 公式与驾驶舱同源 · 与蜡烛/VOL逐根对齐 · 右侧+/−调高 ⤢放大 · 副图上可画线/右键挂提醒");   /* 1206 驾驶舱7副图 */
     });
     el.appendChild(b);
   });
