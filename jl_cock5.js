@@ -381,9 +381,9 @@
     var pad = (hi - lo) * .15 || 1e-9; lo -= pad; hi += pad;
     var sc = { T: L.T, B: L.Bt, lo: lo, hi: hi }, Y = fY(sc), g = [], bw = Math.max(1, L.cw * .62);
     grid(g, L, sc, Y);
-    /* 柱: 红柱(暗买)上穿那天描亮金边 / 粉柱(明卖)下穿那天描亮青蓝边 —— v9 borderColor 还原(sell>0=#e040fb, sell<0=#f48fb1, 描边只认上/下穿那天) */
+    /* 柱: 红柱(暗买)上穿那天描亮金边 / 粉柱(明卖)下穿那天描亮白边(1207a 青蓝改回白, v9源码口径) —— v9 borderColor 还原(sell>0=#e040fb, sell<0=#f48fb1, 描边只认上/下穿那天) */
     for (k = 0; k < N; k++) { i = i0 + k; var bv = a[i].buy; if (!isF(bv)) continue; g.push(rbar(L.X(k), bw, Y(0), Y(bv), bv > 0 ? '#ec0000' : '#2e9e6b', cr.up[i] ? '#ffd23f' : null, 1.2)); }
-    for (k = 0; k < N; k++) { i = i0 + k; var sv = a[i].sell; if (!isF(sv)) continue; g.push(rbar(L.X(k), bw, Y(0), Y(sv), sv > 0 ? '#e040fb' : '#f48fb1', cr.dn[i] ? '#00e5ff' : null, 1.2)); }
+    for (k = 0; k < N; k++) { i = i0 + k; var sv = a[i].sell; if (!isF(sv)) continue; g.push(rbar(L.X(k), bw, Y(0), Y(sv), sv > 0 ? '#e040fb' : '#f48fb1', cr.dn[i] ? '#ffffff' : null, 1)); }
     g.push(zero(L, Y, sc, '#ffffff', null));
     g.push(poly(L, Y, a.map(function (r) { return r.net; }), '#e6c34a', 1));
     if (L.cw >= 5) { for (k = 0; k < N; k++) { i = i0 + k; if (cr.up[i]) g.push(txS(L.X(k) - 3, sc.B - 6, 'B', '#ffd23f', 9)); if (cr.dn[i]) g.push(txS(L.X(k) - 3, sc.T + 5, 'S', '#ff80ab', 9)); } }
@@ -397,7 +397,7 @@
     var s = [{ t: '暗买 ' + fmt(r.buy), c: '#ec0000' }, { t: '明卖 ' + fmt(r.sell), c: '#e040fb' }, { t: '净额 ' + fmt(r.net), c: '#e6c34a' }, { t: '量比 ' + fmt(r.vr), c: '#e8eaed' }];
     if (r.netWan != null) s.push({ t: '净额万 ' + fmt(r.netWan, 1), c: '#e6c34a' });
     if (cr.up[li]) s.push({ t: 'B·净额上穿', c: '#ffd23f' });
-    if (cr.dn[li]) s.push({ t: 'S·净额下穿', c: '#00e5ff' });
+    if (cr.dn[li]) s.push({ t: 'S·净额下穿', c: '#ffffff' });
     return s;
   }
   function drawCf(el, st, L, R) {
@@ -456,15 +456,17 @@
     if (!d) { el.innerHTML = ssl([{ t: '数据不足(需≥92根)', c: WARN }]); el.__ax = null; el.__g = null; return; }
     var r0 = rng([d.K, d.D, d.J], i0, i0 + N);
     var lo = r0[0], hi = r0[1]; if (!(hi > lo)) { lo = -30; hi = 40; }
-    lo = Math.min(lo, -30) * 1.05; hi = Math.max(hi, 40, 25) * 1.08;   /* 与驾驶舱同款固定扩边 */
+    if (hi - lo < 12) { var mid = (hi + lo) / 2; lo = mid - 6; hi = mid + 6; }   /* 1207a 分钟级K/D/J数值小, 固定±30/40会压成一条线 → 自适应放大, 高低起伏看得见; 数值口径不变 */
+    lo -= (hi - lo) * 0.12; hi += (hi - lo) * 0.12;
+    var f10 = lo + (hi - lo) * 0.56, f20 = lo + (hi - lo) * 0.69;   /* 超跌10/金叉20/图标: 按原±31.5/43.2档位比例映射, 不再写死数值 */
     var sc = { T: L.T, B: L.Bt, lo: lo, hi: hi }, Y = fY(sc), g = [];
     grid(g, L, sc, Y);
     var w2 = Math.max(1.6, L.cw * .3), w3 = Math.max(1.2, L.cw * .22);
-    for (k = 0; k < N; k++) { i = i0 + k; if (d.超跌标记[i] === 10) g.push(rbar(L.X(k), w2, Y(0), Y(10), '#FF6666')); }
-    for (k = 0; k < N; k++) { i = i0 + k; if (d.金叉信号[i]) g.push(rbar(L.X(k), w3, Y(0), Y(20), '#FFFF00')); }
+    for (k = 0; k < N; k++) { i = i0 + k; if (d.超跌标记[i] === 10) g.push(rbar(L.X(k), w2, Y(0), Y(f10), '#FF6666')); }
+    for (k = 0; k < N; k++) { i = i0 + k; if (d.金叉信号[i]) g.push(rbar(L.X(k), w3, Y(0), Y(f20), '#FFFF00')); }
     g.push(zero(L, Y, sc, '#FFFF00', null));
     g.push(poly(L, Y, d.K, '#FF00FF', 1.2)); g.push(poly(L, Y, d.D, '#FFFFFF', 1.1)); g.push(poly(L, Y, d.J, '#FFFF00', 1.1));
-    if (L.cw >= 5) { for (k = 0; k < N; k++) { i = i0 + k; if (d.金叉信号[i]) { var yy = Y(20); g.push('<rect x="' + (L.X(k) - 3).toFixed(1) + '" y="' + (yy - 7).toFixed(1) + '" width="6" height="8" fill="#FF5500" shape-rendering="crispEdges"/>'); if (L.cw >= 9) g.push(txS(L.X(k) + 5, yy - 4, '强势启动', '#FFFF00', 8.5)); } } }
+    if (L.cw >= 5) { for (k = 0; k < N; k++) { i = i0 + k; if (d.金叉信号[i]) { var yy = Y(f20); g.push('<rect x="' + (L.X(k) - 3).toFixed(1) + '" y="' + (yy - 7).toFixed(1) + '" width="6" height="8" fill="#FF5500" shape-rendering="crispEdges"/>'); if (L.cw >= 9) g.push(txS(L.X(k) + 5, yy - 4, '强势启动', '#FFFF00', 8.5)); } } }
     g.push('<g class="hx"></g>');
     el.innerHTML = ssl(legQp(d, li)) + wrap(L, g);
     el.__ax = { on: !!L.AX, X: L.X, Y: Y, T: sc.T, Bt: sc.B, i0: i0, N: N, lo: lo, hi: hi, pv: function (i2) { return d.J[i2]; } };
