@@ -405,11 +405,18 @@
   function isF(x) { return x != null && !isNaN(x) && isFinite(x); }
   function fmt(x, d) { return isF(x) ? Number(x).toFixed(d == null ? 2 : d) : "--"; }
   function rowsA(kl) { var out = []; for (var i = 0; i < kl.length; i++) { var r = kl[i]; out.push({ d: String(r[0]), o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] || 0, amt: (r.length > 6 && r[6] > 0) ? +r[6] : 0 }); } return out; }
-  function capOf() { /* 流通股本(股): 行情快照优先, 本地缓存兜底(与 DDX 同源) */
+  function capOf() { /* 流通股本(股): 行情快照优先, 本地缓存兜底(与 DDX 同源); 再兜底读同源驾驶舱(ftj)缓存 zp_sx_cap_ (cap 或 s 字段) */
     var fs = 0;
     try {
       if (W.S && W.S.quote && W.S.quote.code === W.S.active && W.S.quote.floatShares > 0) fs = W.S.quote.floatShares;
-      else { var c = JSON.parse(localStorage.getItem("ks_float_v1") || "{}"); if (c[W.S.active] && c[W.S.active].n > 0) fs = c[W.S.active].n; }
+      else {
+        var c = JSON.parse(localStorage.getItem("ks_float_v1") || "{}"); if (c[W.S.active] && c[W.S.active].n > 0) fs = c[W.S.active].n;
+        if (!fs) { /* 东财通道无缓存时, 尝试 ftj 同源缓存(腾讯口径, 12h/手填) */
+          var z = JSON.parse(localStorage.getItem("zp_sx_cap_" + W.S.active) || "null");
+          var zc = z && (z.cap > 0 ? z.cap : (z.s > 0 ? z.s : 0));
+          if (zc > 0) fs = zc;
+        }
+      }
     } catch (e) { }
     return fs;
   }
