@@ -6243,6 +6243,11 @@ if(SAMPLE_BUILD&&W.FTJ&&FTJ.ui&&FTJ.ui.tab==='订单流')setTimeout(function(){v
 <script>
 /* 1207c: 左下角 TradingView 式副图迷你切换器 —— 手指上下滑/滚轮逐个切换全部页签，与 INSPECTOR 页签行(保留原位)双向同步；轻点回到副图区 */
 (function(){
+  /* 1207c-fix: 打开页面一律回到顶部 —— 禁用浏览器滚动位置还原(否则重开页面会跳回上次停留位置) */
+  try{if('scrollRestoration' in history)history.scrollRestoration='manual'}catch(e){}
+  try{window.scrollTo(0,0)}catch(e){}
+  window.addEventListener('load',function(){try{window.scrollTo(0,0)}catch(e){}});
+  setTimeout(function(){try{window.scrollTo(0,0)}catch(e){}},400);
   var mini=document.getElementById('tabMini'),name=document.getElementById('tabMiniName'),tabs=document.getElementById('tabs');
   if(!mini||!name||!tabs)return;
   function btns(){return Array.prototype.slice.call(tabs.querySelectorAll('button[data-tab]'))}
