@@ -94,6 +94,8 @@ body{padding-bottom:46px}
 /* 1207d: 首页「当前副图」小窗 —— 左下角选择器切到哪,这里显示哪副图(波段位置/经典指标=真图; 模块页只显名) */
 #homeSub{margin:12px 12px 6px}
 #homeSub[hidden]{display:none}
+#homeSub .hsFull{margin-left:auto;display:flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.05);color:#fff;cursor:pointer}
+#homeSub .hsFull:active{background:rgba(255,255,255,.22)}
 </style><style>
 .turnHeading,.turnHistory{display:none}
 .stage.t3d{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;height:460px;background:#18191f}
@@ -118,7 +120,11 @@ body{padding-bottom:46px}
 </style><style>
 .verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}.vCell{display:flex;flex-direction:column;gap:3px;min-width:0;text-align:left;background:var(--panel);border:1px solid var(--line);padding:10px;color:var(--text);font:inherit;cursor:pointer}div.vCell{cursor:default}.vCell small{font-size:11px;color:var(--muted)}.vCell b{font-size:28px;line-height:1.1;font-weight:650}.vCell span{font-size:11px;color:var(--muted);line-height:1.5}.vCell svg{width:100%;height:30px}.vCell .trace,.vCell .guide{fill:none;stroke:#8ab4ff;stroke-width:1.3;vector-effect:non-scaling-stroke}.vCell .guide{stroke:#ffffff48;stroke-width:.7;stroke-dasharray:3 2}.vBar{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:6px;font-size:11px}.vBar em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums}.vBar i{display:block;height:8px;border-radius:2px;min-width:2px}.vBar i.into{background:var(--up)}.vBar i.out{background:var(--down)}.vWhy summary{cursor:pointer;font-size:11px;color:var(--muted);padding:4px 0}.cmpCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}.cmpCards .divEvent{border:1px solid var(--line);padding:8px;border-top:1px solid var(--line)}.cmpCards .cmpRow{grid-template-columns:auto 1fr;max-width:none}.cmpCards .cmpRow b{grid-column:1/-1;text-align:left;font-size:11px}@media(max-width:520px){.vCell{padding:8px 6px}.vCell b{font-size:22px}.vBar{grid-template-columns:24px 1fr}.vBar em:last-child{display:none}}
 #inspectLayer{background:transparent;color:var(--text);border:1px solid var(--line);padding:4px 8px;cursor:pointer}.cmpDates{display:flex;gap:5px;flex-wrap:wrap}.cmpDates button,#inspectDlg button{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:6px 10px;cursor:pointer;font:inherit}.cmpDates button[aria-pressed="true"]{color:#a5ccff;border-color:#799ac0}
-.divEvent h3{font-size:17px;color:var(--text);margin:2px 0 5px}.cmpRow{display:grid;grid-template-columns:auto minmax(30px,1fr) minmax(104px,auto);align-items:center;gap:9px;max-width:510px}.cmpRow b{font-variant-numeric:tabular-nums;text-align:right}.cmpTrack{height:9px;background:#343943;border-radius:2px;overflow:hidden}.cmpTrack i{display:block;height:100%}.cmpTrack .into{background:#ff9086}.cmpTrack .out{background:var(--down)}.cmpMath summary{cursor:pointer;font-size:11px;color:var(--muted)}.cmpMath p{margin:3px 0}.divEvent{padding:9px 0;gap:6px}#inspectDlg{width:min(610px,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:12px}#inspectDlg::backdrop{background:#080b12a8}#inspectDlg form{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}#inspectPlot svg{display:block;width:100%;height:auto}#fmCard .fh{align-items:center}#fmCard.compactMap .fh{margin-bottom:4px}#fmCard.compactMap #fmT{margin:0}
+.divEvent h3{font-size:17px;color:var(--text);margin:2px 0 5px}.cmpRow{display:grid;grid-template-columns:auto minmax(30px,1fr) minmax(104px,auto);align-items:center;gap:9px;max-width:510px}.cmpRow b{font-variant-numeric:tabular-nums;text-align:right}.cmpTrack{height:9px;background:#343943;border-radius:2px;overflow:hidden}.cmpTrack i{display:block;height:100%}.cmpTrack .into{background:#ff9086}.cmpTrack .out{background:var(--down)}.cmpMath summary{cursor:pointer;font-size:11px;color:var(--muted)}.cmpMath p{margin:3px 0}.divEvent{padding:9px 0;gap:6px}#inspectDlg{width:min(610px,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;background:var(--panel);color:var(--text);border:1px solid var(--line);padding:12px}#inspectDlg::backdrop{background:#080b12a8}#inspectDlg form{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#inspectDlg .jlMac{margin-left:auto;display:flex;gap:6px;align-items:center}
+#inspectDlg .jlMac button{display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.32);background:rgba(255,255,255,.05);color:#fff}
+#inspectDlg .jlMac button:active{background:rgba(255,255,255,.22)}
+#inspectDlg.wdMax{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;margin:0;border-radius:0}#inspectPlot svg{display:block;width:100%;height:auto}#fmCard .fh{align-items:center}#fmCard.compactMap .fh{margin-bottom:4px}#fmCard.compactMap #fmT{margin:0}
 @media(max-width:650px){.cmpDates button,#inspectDlg button{min-height:44px}}
 .jlAutoEntry .command{width:min(1160px,100%);margin:0 auto;border-bottom:0;min-height:0;grid-template-columns:minmax(0,1fr) 300px}
 .jlAutoEntry .stageWrap{padding-top:14px;padding-bottom:12px}
@@ -224,7 +230,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
 <section class="workbench"><div class="workTop"><span class="workTitle">INDICATOR INSPECTOR</span><button type="button" class="more" id="sigCsvBtn" style="width:auto;min-height:36px;padding:4px 10px">导出信号CSV</button><span class="filePill" id="filePill">原公式保留 · 本地存储仅当前浏览器</span></div><div class="tabStick"><div class="chips" id="lvs"></div><div class="chips" id="tabs"></div></div><div id="main"><div class="card empty">正在加载真实行情与资金…</div></div></section>
 </div>
 <div class="dropVeil" id="dropVeil"><div><b>松开，开始计算</b><span>CSV / TXT / JSON · 支持一次多文件</span></div></div><div class="toastStack" id="toasts" aria-live="polite"></div>
-<dialog id="inspectDlg" aria-labelledby="inspectTitle"><form method="dialog"><strong id="inspectTitle"></strong><button type="submit" autofocus="">关闭</button></form><div id="inspectPlot"></div></dialog>
+<dialog id="inspectDlg" aria-labelledby="inspectTitle"><form method="dialog"><strong id="inspectTitle"></strong><span class="jlMac"><button type="button" id="insSize" aria-label="铺满全屏或还原小窗" title="铺满全屏 / 还原小窗"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button type="submit" autofocus="" aria-label="关闭副图弹窗" title="关闭"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></form><div id="inspectPlot"></div></dialog>
 <dialog id="waveDialog" aria-labelledby="waveDialogTitle"><form method="dialog"><b id="waveDialogTitle"></b><span class="jlMac"><button type="button" id="wdSize" aria-label="铺满全屏或还原小窗" title="铺满全屏 / 还原小窗"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button><button aria-label="关闭波段副图" title="关闭"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></form><nav aria-label="波段级别"><button data-wave-period="m1">分时 · 1分</button><button data-wave-period="minute">15分</button><button data-wave-period="day">日线</button></nav><div id="waveDialogChart"></div><p id="waveDialogNote"></p><small>上虚线 80 · 下虚线 20</small></dialog>
 <dialog id="helpDlg"><div class="dlgHead"><b>CSV 数据格式</b><button class="iconBtn" id="helpClose" style="margin-left:auto" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div><div class="dlgBody"><h3>最省事的上传方式</h3>把行情软件导出的 CSV 直接拖进来。日期、开高低收、成交量、主力净额会自动识别；UTF-8 和通达信常见 GBK 编码都能读。<h3>行情 + 资金，一张表也行</h3><code>日期,开盘,最高,最低,收盘,成交量,成交额,主力净额</code><br/>分钟数据用 <code>2026-01-05 09:31</code>，日线用 <code>2026-01-05</code>。金额支持「万 / 亿」单位。<h3>分文件也可以</h3>K 线一份、主力资金一份，同一股票会自动按时间对齐。多只股票一起传，会进入原来的「龙池」排行。<h3>这些升级能做什么</h3>上方是真实 K 线、MA5／10／20、横向价位网格和主力净额柱；移动指针可看开高低收。右侧「近期」汇总近 5／10／20／60 根涨幅，并按均线、三线顶、共振和资金给出偏空或到顶风险提示；没有资金文件时明确标出，不参与判断。回放、PNG 导出和全屏保留，下方原公式不变。<br/><br/>数据仅保存在当前浏览器，清理浏览器数据会删除，不会跨设备同步。指标信号不等于投资建议。<button class="primaryBtn" id="helpTpl">下载一份标准 CSV 模板</button></div></dialog>
 <script>
@@ -2687,6 +2693,41 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     } else sub.innerHTML = subOwn(C, AX, k);
   }
 
+  /* 1207d: 副图预览十字线 —— 透明覆盖层, 竖线吸附K线中心, 横线随手指, 浮标显示日期+OHLC; 触摸按下拖动/鼠标悬停 */
+  function attachCrossOverlay(host,view,AX){
+    try{
+      if(!host||host.__xh)return;host.__xh=1;
+      var ksvg=host.querySelector('svg');if(!ksvg||!ksvg.viewBox||!ksvg.viewBox.baseVal||!ksvg.viewBox.baseVal.width)return;
+      var vb=ksvg.viewBox.baseVal;
+      var st=getComputedStyle(host);if(st.position==='static')host.style.position='relative';
+      var ns='http://www.w3.org/2000/svg',ov=document.createElement('div');
+      ov.style.cssText='position:absolute;inset:0;z-index:5;touch-action:none;cursor:crosshair';
+      var svg=document.createElementNS(ns,'svg');svg.setAttribute('width','100%');svg.setAttribute('height','100%');
+      function mk(){var e=document.createElementNS(ns,'line');e.setAttribute('stroke','rgba(255,255,255,.55)');e.setAttribute('stroke-width','0.8');e.setAttribute('stroke-dasharray','3 3');e.setAttribute('visibility','hidden');svg.appendChild(e);return e;}
+      var vl=mk(),hl=mk(),tip=document.createElementNS(ns,'text');
+      tip.setAttribute('fill','#e8edf3');tip.setAttribute('font-size','8.5');tip.setAttribute('paint-order','stroke');tip.setAttribute('stroke','rgba(10,12,16,.85)');tip.setAttribute('stroke-width','2.5');tip.setAttribute('visibility','hidden');svg.appendChild(tip);
+      ov.appendChild(svg);host.appendChild(ov);
+      function dt(t){var s=String(t);return s.length>=8?s.slice(4,6)+'-'+s.slice(6,8)+(s.length>9?' '+s.slice(9,11)+':'+s.slice(11,13):''):s;}
+      function move(ev){
+        var r=ov.getBoundingClientRect();if(!r.width)return;
+        var px=ev.clientX-r.left,py=ev.clientY-r.top,sx=vb.width/r.width;
+        var xu=px*sx,k=Math.round((xu-AX.PL)/AX.cw-0.5),i=AX.i0+Math.max(0,Math.min(AX.N-1,k));
+        var b=view.B[i];if(!b)return;
+        var cx=(AX.x(i))/sx;
+        vl.setAttribute('x1',cx);vl.setAttribute('x2',cx);vl.setAttribute('y1',0);vl.setAttribute('y2',r.height);
+        hl.setAttribute('x1',0);hl.setAttribute('x2',r.width);hl.setAttribute('y1',py);hl.setAttribute('y2',py);
+        vl.setAttribute('visibility','visible');hl.setAttribute('visibility','visible');
+        tip.textContent=dt(b.t)+'  开'+(Math.round(b.o*100)/100)+' 高'+(Math.round(b.h*100)/100)+' 低'+(Math.round(b.l*100)/100)+' 收'+(Math.round(b.c*100)/100);
+        var tw=tip.textContent.length*4.8,tx=px+7;if(tx+tw>r.width-3)tx=px-7-tw;
+        tip.setAttribute('x',Math.max(2,tx));tip.setAttribute('y',Math.max(9,Math.min(r.height-4,py-6)));
+        tip.setAttribute('visibility','visible');
+      }
+      function hide(){[vl,hl,tip].forEach(function(e){e.setAttribute('visibility','hidden')});}
+      ov.addEventListener('pointerdown',function(e){move(e);});
+      ov.addEventListener('pointermove',function(e){if(e.pointerType==='touch'&&!(e.buttons&1))return;move(e);});
+      ['pointerup','pointercancel','pointerleave'].forEach(function(t){ov.addEventListener(t,hide);});
+    }catch(eXH){}
+  }
   function previewIndicator(host,C,index,k) {
     var bars=C.B.slice(0,index+1),view=Object.assign({},C,{B:bars,n:bars.length}),axis=axOf(view,110);
     if(!C.sig[k]){host.textContent=C.miss[k]||'该周期缺少副图数据';return;}
@@ -2695,6 +2736,7 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
       return label?{c:BEAR[label]?'#69bfff':'#ff827d',dn:!!BEAR[label],t:'●',fs:7}:null;
     },{h:95});
     var sub=document.createElement('div');host.appendChild(sub);
+    attachCrossOverlay(host,view,axis);   /* 1207d: 十字线 */
     if(k==='缺口'){sub.textContent=C.sig[k][index]||'本根K线没有缺口信号';return;}
     var previousAxis=W.__zpSubAx,previousN=W.__zpHuoN;
     try{mountIndicator(sub,view,axis,k);}
@@ -5416,7 +5458,8 @@ function waveChartCore(el,d,period,key){
   requestAnimationFrame(function(){try{window[key]&&window[key].resize();}catch(e){}});
 }
 $('waveDialog').addEventListener('click',function(e){var b=e.target.closest('[data-wave-period]');if(b)drawWaveDetail(b.dataset.wavePeriod);});
-$('wdSize').addEventListener('click',function(){var dg=$('waveDialog');dg.classList.toggle('wdMax');var mx=dg.classList.contains('wdMax');this.setAttribute('aria-pressed',mx?'true':'false');this.firstElementChild.innerHTML=mx?'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5':'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5';try{window._waveChart&&window._waveChart.resize();}catch(e){}requestAnimationFrame(function(){try{window._waveChart&&window._waveChart.resize();}catch(e2){}});});   /* 1207a 苹果式铺满全屏/还原小窗 */
+$('wdSize').addEventListener('click',function(){var dg=$('waveDialog');dg.classList.toggle('wdMax');var mx=dg.classList.contains('wdMax');this.setAttribute('aria-pressed',mx?'true':'false');this.firstElementChild.innerHTML=mx?'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5':'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5';try{window._waveChart&&window._waveChart.resize();}catch(e){}requestAnimationFrame(function(){try{window._waveChart&&window._waveChart.resize();}catch(e2){}});});
+$('insSize').addEventListener('click',function(){var dg=$('inspectDlg');dg.classList.toggle('wdMax');var mx=dg.classList.contains('wdMax');this.setAttribute('aria-pressed',mx?'true':'false');this.firstElementChild.innerHTML=mx?'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5':'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5';});   /* 1207d: 副图弹窗铺满/还原 */   /* 1207a 苹果式铺满全屏/还原小窗 */
 /* 1207a 用户: INSPECTOR「波段位置」页签 → 与最上面弹窗同款双格(K线+波段位置副图)搬进页内, 左上周期钮切换 */
 var _waveTabLvSel='m1';
 function drawWaveTabPane(period){
@@ -5576,7 +5619,7 @@ function renderRecent(C,i){
  var basis='<p class="recentWhy"><b>状态依据（最多3条）：</b>'+a.why.map(reasonHTML).join('；')+'。距近20'+a.unit+'高点 '+signedHTML(a.dd,(a.dd>0?'+':'')+fmt(a.dd,1)+'%')+'。</p>',warn='',missing='';
  var state='<div class="currentState"><b>当前状态</b><span>近5'+a.unit+'主力 '+(a.flow5==null?'—':signedHTML(a.flow5,money(a.flow5)))+'</span><span>距近20'+a.unit+'高点 '+signedHTML(a.dd,(a.dd>0?'+':'')+fmt(a.dd,1)+'%')+'</span></div>';
  var divergence=latestDivergenceHTML(C,i);
- if(alerts.length)warn='<div class="turnAlerts"><b>当日触发 · 转弱（非持续状态）</b><span>'+alerts.map(function(x){var name=x.split(/[「H]/)[0];return ['三线','趋势','DK','庄控','RSO','主力资金','乖离'].includes(name)?'<button type="button" data-inspect="'+name+'">'+esc(x)+'</button>':esc(x)}).join(' ')+'</span></div>';else warn='<div class="turnAlerts quiet"><b>当日触发 · 转弱（非持续状态）</b><span>当前 K 线无转弱触发。</span></div>';
+ if(alerts.length)warn='<div class="turnAlerts"><b>当日触发 · 转弱（非持续状态）</b><span>'+alerts.map(function(x){var name=x.split(/[「H]/)[0];return ['三线','趋势','DK','庄控','RSO','主力资金','乖离','三重共振','双模擒妖','暗盘资金','乘风破浪','低位起爆','筹码共振','黑马拉升'].includes(name)?'<button type="button" data-inspect="'+name+'">'+esc(x)+'</button>':esc(x)}).join(' ')+'</span></div>';else warn='<div class="turnAlerts quiet"><b>当日触发 · 转弱（非持续状态）</b><span>当前 K 线无转弱触发。</span></div>';
  if(a.flow5==null)missing='<div class="recentMissing">'+(FTJ.data()&&FTJ.data().ffPending?'正在自动补日线主力资金，拉到后按日期对齐。':'近5根主力净额不完整，资金项未计入。')+'</div>';
  try{var D=FTJ.data();if(D&&D.code)localStorage.setItem('jl_cockpit_state_v1',JSON.stringify({code:D.code,lv:C.lv,end:String(C.B[i].t),at:Date.now(),latest:i===C.n-1,state:a.state,why:a.why,alerts:alerts}))}catch(eShare){}
  $('recentRead').innerHTML=returns+verdictHTML(C,i,a)+tradeHTML(C,i)+warn+state+'<details class="vWhy"><summary>看状态依据</summary>'+basis+missing+'</details>'+divergence
@@ -5607,13 +5650,13 @@ function renderHomeSub(C,i){
     el.hidden=false;
     if(tab==='波段位置'){
       if(!waveDetail||!waveDetail.day||!waveDetail.day.bars||!waveDetail.day.bars.length){el.innerHTML='<div class="card empty">波段位置：数据计算中</div>';return;}
-      el.innerHTML='<div class="card"><div class="row" style="margin:0 0 6px"><span class="ct" style="margin:0">波段位置 · 日线</span></div><div id="homeWaveHost"></div></div>';
+      el.innerHTML='<div class="card"><div class="row" style="margin:0 0 6px"><span class="ct" style="margin:0">波段位置 · 日线</span><button type="button" class="hsFull" data-hs-full="1" aria-label="放大查看" title="放大查看"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div><div id="homeWaveHost"></div></div>';
       var hw=document.getElementById('homeWaveHost');
       waveChartCore(hw,waveDetail.day,'day','_homeWave');
       return;
     }
     if(C.sig&&C.sig[tab]){
-      el.innerHTML='<div class="card"><div class="row" style="margin:0 0 6px"><span class="ct" style="margin:0">'+esc(tab)+'</span></div><div id="homeSubPlot"></div></div>';
+      el.innerHTML='<div class="card"><div class="row" style="margin:0 0 6px"><span class="ct" style="margin:0">'+esc(tab)+'</span><button type="button" class="hsFull" data-hs-full="1" aria-label="放大查看" title="放大查看"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div><div id="homeSubPlot"></div></div>';
       var hp=document.getElementById('homeSubPlot');
       (FTJW.previewIndicator||previewIndicator)(hp,C,i,tab);
       return;
@@ -5623,6 +5666,16 @@ function renderHomeSub(C,i){
   }catch(eHS){try{window.__hsErr=String((eHS&&eHS.stack)||eHS)}catch(_d2){}}
 }
 try{window.__renderHomeSub=renderHomeSub}catch(_eHS){}   /* 1207d: 供页签点击(UI闭包)跨闭包刷新小窗 */
+try{   /* 1207d: 首页小窗 ⛶ 放大钮 → 打开对应弹窗(经典指标/波段位置); 一次绑定 */
+  if(!window.__hsFullBound){window.__hsFullBound=1;
+    document.addEventListener('click',function(evHS){
+      var b=evHS.target&&evHS.target.closest&&evHS.target.closest('[data-hs-full]');
+      if(!b)return;
+      var t=(window.FTJ&&window.FTJ.ui&&window.FTJ.ui.tab)||'';
+      if(t){try{openIndicator(t)}catch(eHSo){}}
+    });
+  }
+}catch(_eHS2){}
 function updatePanel(){var q=current();if(!q)return;var C=q.C,b=q.b,i=q.i,p=i?C.B[i-1].c:b.o,ch=(b.c/p-1)*100;
  $('qPrice').textContent=fmt(b.c);$('qPrice').className='quotePrice '+(ch>=0?'upText':'downText');$('qChange').innerHTML='<span class="'+(ch>=0?'upText':'downText')+'">'+(ch>=0?'+':'')+fmt(ch)+'%</span><small>'+esc(shortT(b.t))+'</small>';
  $('stageReadout').innerHTML=esc(shortT(b.t))+'<b>开 '+fmt(b.o)+' · 高 '+fmt(b.h)+'</b><b>低 '+fmt(b.l)+' · 收 '+fmt(b.c)+'</b>';$('timeLabel').textContent=shortT(b.t);renderWaveOverview(C,i);priceFlowSummary(C,i);renderRecent(C,i);renderFlowHistory(C,i);renderHomeSub(C,i);   /* 12-05b: 概览/体检/近期分析/规则进出全部按当前光标(原来固定按最新一根) */
@@ -5722,9 +5775,15 @@ function openIndicator(name){
   var q=current();if(!q)return;
   S.playing=false;$('playBtn').textContent='回放';
   if(name==='波段位置'){if(!waveDetail)return;var m1=waveDetail.m1;drawWaveDetail(m1&&m1.end>=0&&Number.isFinite(m1.values[m1.end])?'m1':'day');if(!$('waveDialog').open)showDialogStable($('waveDialog'));return;}
+  var HS_MODS={'三重共振':1,'暗盘资金':1,'乘风破浪':1,'双模擒妖':1,'低位起爆':1,'筹码共振':1,'黑马拉升':1,'ATR':1};   /* 1207d: 模块页无卡内预览数据, 点击=切页签+滚到下方完整图 */
+  if(HS_MODS[name]&&!(q.C.sig&&q.C.sig[name])){
+    var tb=document.querySelector('#tabs [data-tab="'+name+'"]');
+    if(tb){tb.click();var wb=document.querySelector('.workbench');if(wb)wb.scrollIntoView({behavior:(typeof reduced!=='undefined'&&reduced)?'auto':'smooth',block:'start'});}
+    return;
+  }
   $('inspectTitle').textContent=name+' · '+(q.C.lv==='日'?'日线':q.C.lv)+' · '+shortT(q.b.t);
   var plot=$('inspectPlot');
-  plot.replaceChildren();delete plot.dataset.signature;
+  plot.replaceChildren();delete plot.dataset.signature;plot.__xh=0;   /* 1207d: 重挂十字线覆盖层 */
   if(name==='量价背离'){
     var events=(divergenceEvents(q.C,'main')||[]).filter(function(e){return e.i<=q.i;}).slice(-3).reverse();
     renderComparisons(plot,events,q.C.lv,'main','截至所选时间没有可展示的背离。');
