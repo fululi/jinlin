@@ -1,3 +1,4 @@
+/* 12-06晚 v6.9(驾驶舱5副图): +三重共振/暗盘资金/乘风破浪/低位起爆/双模擒妖 五指标钮(jl_cock5.js, 计算逐字自 ftj v9→ks jl_cockpit7); 名称取前两字显示; 乖离标题删周期后缀(「一分」)与「线上·照常接」; ◐小图标(最右侧⤢下方, 整排一个开关)控制主图染色/叠加层(zp_c5_main_v1)。 */
 /* 12-04 三副图手画线越线提醒：乖离/三线/波段位置，1/5/15分/日；首次记基准不补报。 */
 /* jl_huo.js v6.8 (11-25c 用户「做T屏…副图你画到哪里去了」: 指标钮加「波段位置」= jl_bw.js, 口径表 HL3) · v6.7 (11-25) 用户「把穿越 趋势庄控 阴阳删掉吧从zp html副图里…多空留着」: 页面设 window.ZP_HUO_INDS 就只出这几个钮(作战屏=乖离|三线|多空|DK), 多空=jl_zd 的多空窗单独成钮; ks/副图体检不设=照旧.
    以下为 v6.6 ——
@@ -293,11 +294,13 @@
   }
   function chips(lv) { return '<span class="hps">' + LVS.map(function (l) { return '<button class="hp' + (l === lv ? ' on' : '') + '" data-lv="' + l + '" type="button">' + (l === '日' ? '日' : l.replace('分', '')) + '</button>'; }).join('') + '</span>'; }
   /* v6: 指标切换 【乖离|穿越|三线】 */
-  var INDS = ['乖离', '穿越', '三线', '趋势', '庄控', '阴阳', 'DK', '波段位置'], INDK = 'zp_huo_ind_v1', SXV = '?v=14', ZDV = '?v=17', HYV = '?v=2', DKV = '?v=2';
+  var INDS = ['乖离', '穿越', '三线', '趋势', '庄控', '阴阳', 'DK', '波段位置', '三重共振', '暗盘资金', '乘风破浪', '低位起爆', '双模擒妖'], INDK = 'zp_huo_ind_v1', SXV = '?v=14', ZDV = '?v=17', HYV = '?v=2', DKV = '?v=2';
   function INDL() { return W.ZP_HUO_INDS && W.ZP_HUO_INDS.length ? W.ZP_HUO_INDS : INDS; }   /* 11-25 v6.7: 页面可指定只显示哪几个钮(作战屏=乖离|三线|多空|DK), 没指定=全7个 */
   function indOf() { try { var v = localStorage.getItem(INDK); if (v === '趋势' && INDL().indexOf('多空') >= 0) v = '多空'; if (INDL().indexOf(v) >= 0) return v; } catch (e) { } return '乖离'; }
-  function GRPOF(x) { return x === '穿越' || x === '三线' ? { m: 'JLSx', k: '__sxSt', f: 'jl_sx.js' } : x === '趋势' || x === '庄控' || x === '多空' ? { m: 'JLZd', k: '__zdSt', f: 'jl_zd.js' } : x === '阴阳' ? { m: 'JLHy', k: '__hySt', f: 'jl_hy.js' } : x === '波段位置' ? { m: 'JLBw', k: '__bwSt', f: 'jl_bw.js' } : { m: 'JLDk', k: '__dkSt', f: 'jl_dk.js' }; }   /* v6.5: 指标→副图模块查表 */
-  function indChips(ind) { return '<span class="hps">' + INDL().map(function (t) { return '<button class="hp hi' + (t === ind ? ' on' : '') + '" data-ind="' + t + '" type="button">' + t + '</button>'; }).join('') + '</span>'; }
+  function GRPOF(x) { return x === '三重共振' || x === '暗盘资金' || x === '乘风破浪' || x === '低位起爆' || x === '双模擒妖' ? { m: 'JLC5', k: '__c5St', f: 'jl_cock5.js' } : x === '穿越' || x === '三线' ? { m: 'JLSx', k: '__sxSt', f: 'jl_sx.js' } : x === '趋势' || x === '庄控' || x === '多空' ? { m: 'JLZd', k: '__zdSt', f: 'jl_zd.js' } : x === '阴阳' ? { m: 'JLHy', k: '__hySt', f: 'jl_hy.js' } : x === '波段位置' ? { m: 'JLBw', k: '__bwSt', f: 'jl_bw.js' } : { m: 'JLDk', k: '__dkSt', f: 'jl_dk.js' }; }   /* v6.5: 指标→副图模块查表 */
+  var C5SHORT = { '三重共振': '三重', '暗盘资金': '暗盘', '乘风破浪': '乘风', '低位起爆': '低位', '双模擒妖': '双模' };   /* 1206晚: 副图指标名过长, 名称取前两字显示 */
+  function shortN(t) { return C5SHORT[t] || t; }
+  function indChips(ind) { return '<span class="hps">' + INDL().map(function (t) { return '<button class="hp hi' + (t === ind ? ' on' : '') + '" data-ind="' + t + '" type="button">' + shortN(t) + '</button>'; }).join('') + '</span>'; }
   var CSS = '#zpHuoJL{margin:0 0 3px;padding:4px 6px 2px;color:#fff;font:400 11px/1.35 -apple-system,"PingFang SC",ui-rounded,sans-serif;font-variant-numeric:tabular-nums}' +
     '#zpHuoJL .hh{display:flex;align-items:center;gap:7px;height:19px;white-space:nowrap;overflow:hidden}#zpHuoJL .ht{font-weight:500}' +
     '#zpHuoJL .hs{margin-left:auto;font-size:10.5px}#zpHuoJL .hf{flex:none;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.06);color:#fff;font-size:9px;line-height:14px;padding:0;text-align:center}' +
@@ -313,7 +316,8 @@
     '#zpHuoJL .hp.on{border-color:#2fd17a;color:#2fd17a}' +
     /* v6: 指标钮 + sx 容器 */
     '#zpHuoJL .hi{border-color:rgba(120,200,255,.45)}#zpHuoJL .hi.on{border-color:#3d8bff;color:#7ab8ff}' +
-    '#zpHuoJL .sxbox{display:block}#zpHuoJL.fold .sxbox{display:none}#zpHuoJL .sxbox .ssx{background:rgba(255,255,255,.03);border-radius:6px;padding:3px 4px 2px;margin:0 0 3px}';
+    '#zpHuoJL .sxbox{display:block}#zpHuoJL.fold .sxbox{display:none}#zpHuoJL .sxbox .ssx{background:rgba(255,255,255,.03);border-radius:6px;padding:3px 4px 2px;margin:0 0 3px}' +
+    '#zpHuoJL{position:relative}#zpHuoJL .c5m{position:absolute;right:2px;top:21px;width:13px;height:13px;line-height:12px;padding:0;border-radius:50%;border:1px solid rgba(122,184,255,.55);background:rgba(14,20,28,.78);color:#7ab8ff;font:400 8px/12px -apple-system,sans-serif;cursor:pointer;z-index:3}#zpHuoJL .c5m.off{color:rgba(255,255,255,.42);border-color:rgba(255,255,255,.25)}#zpHuoJL.fold .c5m{display:none}';
   var FK = 'zp_huo_fold_v1';
   function mount(before) {
     if (!before || !before.parentNode) return null;
@@ -323,8 +327,10 @@
       host = document.createElement('section'); host.id = 'zpHuoJL'; host.setAttribute('aria-label', '乖离副图');
       try { if (localStorage.getItem(FK) === '1') host.classList.add('fold'); } catch (e) { }
       host.addEventListener('click', function (e) {
+        var cb5 = e.target && e.target.closest && e.target.closest('.c5m');   /* 1206晚: ◐ 主图模块层整排开关 */
+        if (cb5) { var on5 = localStorage.getItem('zp_c5_main_v1') !== '0'; try { localStorage.setItem('zp_c5_main_v1', on5 ? '0' : '1'); } catch (eC5m) { } cb5.classList.toggle('off', on5); cb5.title = on5 ? '模块主图层已隐藏(点击显示)' : '驾驶舱模块·主图染色叠加层(点击隐藏)'; try { W.zpRedrawSoon && W.zpRedrawSoon(); } catch (eR5) { } return; }
         var xzb = e.target && e.target.closest && e.target.closest('.xz');
-        if (xzb) { var big = !(function () { try { return localStorage.getItem('zp_huo_big_v1') === '1'; } catch (eB2) { return false; } })(); try { localStorage.setItem('zp_huo_big_v1', big ? '1' : '0'); localStorage.removeItem(HK2); } catch (eB3) { } HV = 0; xzb.textContent = big ? '⤡' : '⤢'; host.__key = ''; redraw(host); if (W.JLSx && host.__sxSt && host.__sxSt.bars) { try { W.JLSx.feed(host.__sxSt, host.__sxSt.bars, host.__sxSt.lv, host.__sxSt.which, host.__sxSt.code); } catch (eS) { } } return; }
+        if (xzb) { var big = !(function () { try { return localStorage.getItem('zp_huo_big_v1') === '1'; } catch (eB2) { return false; } })(); try { localStorage.setItem('zp_huo_big_v1', big ? '1' : '0'); localStorage.removeItem(HK2); } catch (eB3) { } HV = 0; xzb.textContent = big ? '⤡' : '⤢'; host.__key = ''; redraw(host); if (W.JLSx && host.__sxSt && host.__sxSt.bars) { try { W.JLSx.feed(host.__sxSt, host.__sxSt.bars, host.__sxSt.lv, host.__sxSt.which, host.__sxSt.code); } catch (eS) { } } if (W.JLC5 && host.__c5St && host.__c5St.bars) { try { W.JLC5.feed(host.__c5St, host.__c5St.bars, host.__c5St.lv, host.__c5St.which, host.__c5St.code); } catch (eC5z) { } } return; }
         var b = e.target && e.target.closest && e.target.closest('.hf');
         if (b) { host.classList.toggle('fold'); try { localStorage.setItem(FK, host.classList.contains('fold') ? '1' : '0'); } catch (e2) { } b.textContent = host.classList.contains('fold') ? '+' : '−'; return; }
         var p = e.target && e.target.closest && e.target.closest('.hp');
@@ -366,6 +372,7 @@
           if (W.JLHy && W.JLHy.xhKey) W.JLHy.xhKey(key);   /* v6.5: 阴阳/DK 副图跟随十字线 */
           if (W.JLDk && W.JLDk.xhKey) W.JLDk.xhKey(key);
           if (W.JLBw && W.JLBw.xhKey) W.JLBw.xhKey(key);
+          if (W.JLC5 && W.JLC5.xhKey) W.JLC5.xhKey(key);   /* 1206晚: 驾驶舱5副图跟随十字线 */
           if (h && h.__ax) { if (key == null) h.__touch = null; paintHx(h, key == null || !(h.__xi >= 0) ? null : h.__xi); }   /* 11-24: 十字横线+读数 */
         } catch (e) { }
       };
@@ -376,6 +383,7 @@
       host.__zdSt = { node: null, s1: null, s2: null, ready: false, code: '', cap: 0, which: '趋势', bars: null, lv: null };
       host.__hySt = { node: null, s1: null, s2: null, ready: false, code: '', cap: 0, which: '阴阳', bars: null, lv: null };   /* v6.5 */
       host.__dkSt = { node: null, s1: null, s2: null, ready: false, code: '', cap: 0, which: 'DK', bars: null, lv: null };    /* v6.5 */
+      host.__c5St = { node: null, sec: null, ready: false, code: '', which: '三重共振', bars: null, lv: null };   /* 1206晚: 驾驶舱5副图(jl_cock5.js, 页面已 <script> 引入) */
       host.__ind = indOf();
       var sx = document.createElement('script');
       sx.src = 'jl_sx.js' + SXV;
@@ -423,6 +431,7 @@
       };
       bw.onerror = function () { host.__bwSt = { node: null, ready: false }; };
       document.head.appendChild(bw);
+      if (W.JLC5) { try { Object.assign(host.__c5St, W.JLC5.embedNode({ code: codeOf() }), { ready: true }); } catch (eC5) { } }   /* 1206晚 */
     }
     return host;
   }
@@ -451,9 +460,9 @@
       if (!mb.bars || mb.bars.length < 40) {
         host.__key = ''; host.__g = null;
         var indM = host.__ind || indOf(); host.__ind = indM;
-        host.innerHTML = '<div class="hh"><span class="ht">' + (indM === '乖离' ? '乖离 · ' + lv : indM + ' · ' + lv) + '</span>' + '<span class="hcs">' + indChips(indM) + CHP + '</span>' + '<button class="hf xz" type="button" aria-label="放大缩小">⤢</button><button class="hf" type="button" aria-label="折叠">' + (fd ? '+' : '−') + '</button></div><div class="hh"><span class="hs">' + mb.msg + '</span></div><div class="sxbox"></div>';
+        host.innerHTML = '<div class="hh"><span class="ht">' + (indM === '乖离' ? '乖离' : shortN(indM) + ' · ' + lv) + '</span>' + '<span class="hcs">' + indChips(indM) + CHP + '</span>' + '</button></div><button class="c5m' + (localStorage.getItem('zp_c5_main_v1') === '0' ? ' off' : '') + '" type="button" aria-label="模块主图层隐藏显示" title="驾驶舱模块·主图染色叠加层 隐藏/显示(整排一个开关)">◐</button><div class="hh"><span class="hs">' + mb.msg + '</span></div><div class="sxbox"></div>';
         var sxbM = host.querySelector('.sxbox');
-        ['sxSt', 'zdSt', 'hySt', 'dkSt', 'bwSt'].forEach(function (kn) { if (host['__' + kn] && host['__' + kn].node) sxbM.appendChild(host['__' + kn].node); });
+        ['sxSt', 'zdSt', 'hySt', 'dkSt', 'bwSt', 'c5St'].forEach(function (kn) { if (host['__' + kn] && host['__' + kn].node) sxbM.appendChild(host['__' + kn].node); });
         if (indM !== '乖离') { var gm = GRPOF(indM), modM = W[gm.m], sttM = host[gm.k]; if (modM && sttM && sttM.ready) { try { modM.feed(sttM, mb.bars || sttM.bars, lv, indM, codeOf()); } catch (e6) { } } }
         return;
       }
@@ -466,7 +475,7 @@
       return;
     }
     host.__key = key;
-    if (!CB || CB.length < 40) { host.__g = null; host.innerHTML = '<div class="hh"><span class="ht">' + ((host.__ind || indOf()) === '乖离' ? '日线乖离' : (host.__ind || indOf()) + ' · ' + lv) + '</span>' + '<span class="hcs">' + indChips(host.__ind || indOf()) + CHP + '</span>' + '<span class="hs">日K还没到（一直这样=日K拉不到）</span></div><div class="sxbox"></div>'; var sxbK = host.querySelector('.sxbox'); ['sxSt', 'zdSt', 'hySt', 'dkSt', 'bwSt'].forEach(function (kn) { if (host['__' + kn] && host['__' + kn].node) sxbK.appendChild(host['__' + kn].node); }); return; }
+    if (!CB || CB.length < 40) { host.__g = null; host.innerHTML = '<div class="hh"><span class="ht">' + ((host.__ind || indOf()) === '乖离' ? '日线乖离' : shortN(host.__ind || indOf()) + ' · ' + lv) + '</span>' + '<span class="hcs">' + indChips(host.__ind || indOf()) + CHP + '</span>' + '<span class="hs">日K还没到（一直这样=日K拉不到）</span></div><div class="sxbox"></div>'; var sxbK = host.querySelector('.sxbox'); ['sxSt', 'zdSt', 'hySt', 'dkSt', 'bwSt'].forEach(function (kn) { if (host['__' + kn] && host['__' + kn].node) sxbK.appendChild(host['__' + kn].node); }); return; }
     host.__CB = CB;   /* v6.2: 供 zpSubXH 十字线匹配 */
     var zb = CB[CB.length - 1], rk = CB.length + '|' + CB[0].t + '|' + zb.t + '|' + zb.c + '|' + zb.h + '|' + zb.l, R = host.__rk === rk && host.__R ? host.__R : (host.__R = calc(CB)); host.__rk = rk;   /* 11-24: 同一批K不重算 */
     var N = AX ? AX.N : Math.min(90, R.n), i0 = AX ? AX.i0 : R.n - N, D = labels(CB, lv);
@@ -491,15 +500,15 @@
     for (k = 0; k < N; k++) { i = i0 + k; if (R.DZ[i]) g.push('<line x1="' + X(k).toFixed(1) + '" x2="' + X(k).toFixed(1) + '" y1="' + Y(3).toFixed(1) + '" y2="' + Y(-2).toFixed(1) + '" stroke="#ff80ff" stroke-width="3"/><text x="' + X(k).toFixed(1) + '" y="' + (Y(0.35) - 2).toFixed(1) + '" text-anchor="start" font-size="10" fill="#3d8bff" stroke="#000" stroke-width=".6" paint-order="stroke">...升</text>'); }
     for (k = 0; !AX && k < N; k += Math.ceil(N / 5)) g.push('<text x="' + X(k).toFixed(1) + '" y="' + (Hh - 3) + '" text-anchor="middle" font-size="10" fill="#fff">' + D[i0 + k] + '</text>');
     g.push('<g class="hx"></g>');   /* 十字线覆盖层, legend() 里填 */
-    var st = !S ? '' : S.below ? '<span style="color:#8fb8ff">线下 · 卖后多等≈' + S.wait.toFixed(1) + '%</span>' : '<span>线上 · 照常接</span>';   /* 依据 tools/bt/huo2_adaptive_1123.js / 1114总账 11-23c; 参考, 不改尺子 */
+    var st = !S ? '' : S.below ? '<span style="color:#8fb8ff">线下 · 卖后多等≈' + S.wait.toFixed(1) + '%</span>' : '';   /* 1206晚 用户: 乖离栏删「线上·照常接」(保留线下·卖后多等); 依据 tools/bt/huo2_adaptive_1123.js / 1114总账 11-23c */
     var ind = host.__ind || indOf(); host.__ind = ind;
     var indIsHu = ind === '乖离';
-    host.innerHTML = '<div class="hh"><span class="ht">' + (indIsHu ? (lv === '日' ? '日线乖离' : '乖离 · ' + lv) : (ind + ' · ' + lv)) + '</span>' + (indIsHu && S && !inMain ? '<span>20日线 ' + S.m20.toFixed(2) + '</span>' : '') + '<span class="hcs">' + indChips(ind) + CHP + '</span><span class="hs">' + st + '</span><button class="hf xz" type="button" aria-label="放大缩小">' + (bigJL ? '⤡' : '⤢') + '</button><button class="hf" type="button" aria-label="折叠">' + (fd ? '+' : '−') + '</button></div><div class="hl" style="display:' + (indIsHu ? '' : 'none') + '"></div><div class="hb" style="display:' + (indIsHu ? '' : 'none') + '"><svg viewBox="0 0 ' + Wd + ' ' + Hh + '">' + g.join('') + '</svg></div><div class="sxbox"></div>' + (AX ? taxSVG(AX, CB, lv) : '') + (inMain ? '<div class="hgr" data-zphgrip="1" title="上下拖动改高度; 双击还原"></div>' : '');
+    host.innerHTML = '<div class="hh"><span class="ht">' + (indIsHu ? (lv === '日' ? '日线乖离' : '乖离') : (shortN(ind) + ' · ' + lv)) + '</span>' + (indIsHu && S && !inMain ? '<span>20日线 ' + S.m20.toFixed(2) + '</span>' : '') + '<span class="hcs">' + indChips(ind) + CHP + '</span><span class="hs">' + st + '</span><button class="hf xz" type="button" aria-label="放大缩小">' + (bigJL ? '⤡' : '⤢') + '</button><button class="hf" type="button" aria-label="折叠">' + (fd ? '+' : '−') + '</button></div><button class="c5m' + (localStorage.getItem('zp_c5_main_v1') === '0' ? ' off' : '') + '" type="button" aria-label="模块主图层隐藏显示" title="驾驶舱模块·主图染色叠加层 隐藏/显示(整排一个开关)">◐</button><div class="hl" style="display:' + (indIsHu ? '' : 'none') + '"></div><div class="hb" style="display:' + (indIsHu ? '' : 'none') + '"><svg viewBox="0 0 ' + Wd + ' ' + Hh + '">' + g.join('') + '</svg></div><div class="sxbox"></div>' + (AX ? taxSVG(AX, CB, lv) : '') + (inMain ? '<div class="hgr" data-zphgrip="1" title="上下拖动改高度; 双击还原"></div>' : '');
     scl = host.querySelector('.hcs'); if (scl && scl0) scl.scrollLeft = scl0;   /* 11-24: 重画不把指标钮滚回最左 */
     /* v6: 指标切换 —— 穿越/三线 显示 sx 区域, 与周期联动; sx 节点常驻内存, 每次重绘挪回 */
     var sxb = host.querySelector('.sxbox');
     var grp = GRPOF(ind);   /* v6.5: 查表 {m:模块全局名, k:st键名, f:文件名} —— sx/zd/hy/dk 四组常驻节点, 选中组显示其余隐藏 */
-    ['sxSt', 'zdSt', 'hySt', 'dkSt', 'bwSt'].forEach(function (kn) {
+    ['sxSt', 'zdSt', 'hySt', 'dkSt', 'bwSt', 'c5St'].forEach(function (kn) {
       if (host['__' + kn] && host['__' + kn].node) { sxb.appendChild(host['__' + kn].node); host['__' + kn].node.style.display = (kn === grp.k.slice(2)) ? '' : 'none'; }
     });
     if (!indIsHu) {
