@@ -835,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=2"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空 */</script><script src="jl_huo.js?v=10"></script><script src="jl_atr_band.js?v=1"></script>
+<script src="jl_tri.js?v=2"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置', '三重共振', '暗盘资金', '乘风破浪', '低位起爆', '双模擒妖'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空; 12-06晚 +驾驶舱5副图(jl_cock5.js, 计算逐字自 ftj v9) */</script><script src="jl_cock5.js?v=1"></script><script src="jl_huo.js?v=11"></script><script src="jl_atr_band.js?v=1"></script>
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -8857,11 +8857,20 @@ setRange = function (lo, hi) {
       var F = frame(A), g = E('g', { id: 'zpCdl', 'shape-rendering': 'crispEdges' });
       var klnJL = localStorage.getItem('zp_kln_v1') === '1';   /* 11-17晚 用户「做个可以切换的, 小图标就行」: 1/5/15分/日 蜡烛 ↔ 细亮白线(收盘价连线), 右上小圆标切换 */
       if (klnJL) g.appendChild(E('polyline', { points: A.filter(function (k) { return k.vis && k.c > 0; }).map(function (k) { return k.cx.toFixed(1) + ',' + Y(k.c).toFixed(1); }).join(' '), fill: 'none', stroke: '#ffffff', 'stroke-width': .85, 'stroke-linejoin': 'round', 'shape-rendering': 'auto' }));
+      var c5on = window.JLC5 && JLC5.prep ? JLC5.prep(A) : false;   /* 12-06晚: 驾驶舱模块蜡烛染色(乖离/三线等非模块时 false 零开销) */
       if (!klnJL) A.forEach(function (k) {
         if (!k.vis) return;
         var up = k.c >= k.o, col = up ? '#ff4552' : '#12b89a', yo = Y(k.o), yc = Y(k.c), thin = k.w < 2;
+        var c5o = c5on && JLC5.candleOf ? JLC5.candleOf(k.i) : null; if (c5o) col = c5o.col;   /* 模块专属K线染色(暗盘黄/粉·乘风红青空心·双模红青灰·低位多彩) */
+        if (c5o && c5o.hollow) {   /* 空心K: 影线不穿实体(与驾驶舱同款几何) */
+          var bt = Math.min(yo, yc), bh = Math.max(1, Math.abs(yc - yo));
+          g.appendChild(E('line', { x1: k.cx, x2: k.cx, y1: Y(k.h), y2: bt.toFixed(2), stroke: col, 'stroke-width': thin ? .6 : .9 }));
+          g.appendChild(E('line', { x1: k.cx, x2: k.cx, y1: (bt + bh).toFixed(2), y2: Y(k.l), stroke: col, 'stroke-width': thin ? .6 : .9 }));
+          g.appendChild(E('rect', { x: (k.cx - k.w / 2).toFixed(2), y: bt.toFixed(2), width: Math.max(1, k.w - 1).toFixed(2), height: Math.max(1, bh - 1).toFixed(2), fill: 'none', stroke: col, 'stroke-width': 1 }));
+        } else {
         g.appendChild(E('line', { x1: k.cx, x2: k.cx, y1: Y(k.h), y2: Y(k.l), stroke: col, 'stroke-width': thin ? .6 : .9 }));
         g.appendChild(E('rect', { x: (k.cx - k.w / 2).toFixed(2), y: Math.min(yo, yc).toFixed(2), width: k.w.toFixed(2), height: Math.max(.8, Math.abs(yc - yo)).toFixed(2), fill: col, stroke: col, 'stroke-width': thin ? .6 : .9 }));
+        }
       });
       svg.insertBefore(g, pl);
       axisK(svg, A, F);
@@ -8884,6 +8893,7 @@ setRange = function (lo, hi) {
     try { goNewBtn(svg, on ? A : null); } catch (eG) { }
     try { cdTick(); } catch (eC) { }
     try { window.drawHiLineJL && drawHiLineJL(); } catch (eH) { }
+    try { if (window.JLC5 && JLC5.paintMain) JLC5.paintMain(svg, on ? A : null, Y, { x0: PX0, x1: PX0 + PW, y0: PY0 + 2, y1: PY0 + PH - YRES - 2 }); } catch (eC5m) { }   /* 12-06晚: 驾驶舱模块主图叠加层 */
   }
   /* ═ 11-13夜 交互升级(只显示) ═
      ③ 回到最新: K线拖去看历史后, 图右下角出一个小透明圆标 »|, 点一下平滑滑回最新一根(纵向不动)
