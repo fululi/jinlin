@@ -479,7 +479,7 @@
 <script src="jl_chart_cache.js?v=1"></script>
 <script src="jl_markets.js?v=9"></script>
 <script src="jl_tri.js?v=1"></script>
-<script src="jl_huo.js?v=3"></script><script src="jl_sx.js?v=14"></script><script src="jl_zd.js?v=17"></script><script src="jl_hy.js?v=2"></script><script src="jl_dk.js?v=2"></script><script src="jl_subcv.js?v=2"></script><script src="jl_cockpit7.js?v=1"></script>   <!-- 11-24h 指标副图: 公式同作战屏; 1206 驾驶舱7副图: TP/AP/CF/QY/JLQP/JLCM/JLHM 同源 -->
+<script src="jl_huo.js?v=3"></script><script src="jl_sx.js?v=14"></script><script src="jl_zd.js?v=17"></script><script src="jl_hy.js?v=2"></script><script src="jl_dk.js?v=2"></script><script src="jl_subcv.js?v=2"></script><script src="jl_cockpit7.js?v=3"></script>   <!-- 11-24h 指标副图: 公式同作战屏; 1206e v3: 顶部信号条(7模块当前+20/60/120/全部根窗口)+筹码/双模线宽; 1206d: 柱描圈+副图高自适应; 1206 驾驶舱7副图: TP/AP/CF/QY/JLQP/JLCM/JLHM 同源 -->
 </head>
 <body data-page-node-id="HNiVlflFjLy4h9C7kZni9s">
 
@@ -1439,8 +1439,14 @@ function tsLayoutJL(hh) {
   var huoH = huoIndJL() ? Math.round(avail * subHfJL("huo", 0.14)) : 0;   /* 11-24h 指标副图 */
   var C7K = (window.JLC7 ? JLC7.keys().filter(function (k) { return S.ind[k]; }) : []);   /* 1206 驾驶舱7副图 */
   var C7H = {}, c7Tot = 0;
-  C7K.forEach(function (k) { var h = Math.round(avail * subHfJL(k, 0.11)); if (S.bigPane === k) h = Math.round(avail * 0.32); C7H[k] = h; c7Tot += h; });
+  var c7d = C7K.length ? Math.max(0.11, Math.min(0.24, 0.48 / C7K.length)) : 0.11;   /* 1206d 副图默认高自适应: 开1-2条各约24%、3条16%、4条12%、5条及以上维持11%, 修「副图看不出高低起伏」 */
+  C7K.forEach(function (k) { var h = Math.round(avail * subHfJL(k, c7d)); if (S.bigPane === k) h = Math.round(avail * 0.32); C7H[k] = h; c7Tot += h; });
   var mainH = avail - volH - ddxH - zlyyH - ctrlH - rtH - tqsH - rsoH - huoH - c7Tot - 6 * (1 + (ddxH ? 1 : 0) + (zlyyH ? 1 : 0) + (ctrlH ? 1 : 0) + (rtH ? 1 : 0) + (tqsH ? 1 : 0) + (rsoH ? 1 : 0) + (huoH ? 1 : 0) + C7K.length);
+  if (mainH < 120 && c7Tot > 0) {   /* 1206d: 副图挤到主图时先按比例压副图保主图≥120, 压不动才走原整排收起兜底 */
+    var _b7 = avail - volH - ddxH - zlyyH - ctrlH - rtH - tqsH - rsoH - huoH - 6 * (1 + (ddxH ? 1 : 0) + (zlyyH ? 1 : 0) + (ctrlH ? 1 : 0) + (rtH ? 1 : 0) + (tqsH ? 1 : 0) + (rsoH ? 1 : 0) + (huoH ? 1 : 0) + C7K.length);
+    var _f7 = (_b7 - 120) / c7Tot;
+    if (_f7 > 0) { var _t7 = 0; C7K.forEach(function (k) { C7H[k] = Math.max(14, Math.round(C7H[k] * _f7)); _t7 += C7H[k]; }); c7Tot = _t7; mainH = _b7 - c7Tot; }
+  }
   if (mainH < 120) { huoH = 0; rsoH = 0; tqsH = 0; ctrlH = 0; zlyyH = 0; ddxH = 0; rtH = 0; C7K.forEach(function (k) { C7H[k] = 0; }); c7Tot = 0; mainH = avail - volH - 6; }
   var engineH = Math.max(60, padT + mainH);
   var volY = engineH + 6, ddxY = volY + volH + 6, rtY = ddxY + (ddxH ? ddxH + 6 : 0), zlyyY = rtY + (rtH ? rtH + 6 : 0), ctrlY = zlyyY + (zlyyH ? zlyyH + 6 : 0), tqsY = ctrlY + (ctrlH ? ctrlH + 6 : 0), rsoY = tqsY + (tqsH ? tqsH + 6 : 0), huoY = rsoY + (rsoH ? rsoH + 6 : 0);
@@ -1575,7 +1581,8 @@ function view() {
   var rsoH = S.ind.rso ? Math.round(avail * subHfJL("rso", 0.11)) : 0;   /* 11-24h 高度可 +/−; 11-19晚2批: RSO副图(回归斜率摆动, 算法与作战屏 jl-zprso 同源) */
   var C7K = (window.JLC7 ? JLC7.keys().filter(function (k) { return S.ind[k]; }) : []);   /* 1206 驾驶舱7副图 */
   var C7H = {}, c7Tot = 0;
-  C7K.forEach(function (k) { var h = Math.round(avail * subHfJL(k, 0.11)); if (S.bigPane === k) h = Math.round(avail * 0.32); C7H[k] = h; c7Tot += h; });
+  var c7d = C7K.length ? Math.max(0.11, Math.min(0.24, 0.48 / C7K.length)) : 0.11;   /* 1206d 副图默认高自适应(同K线页) */
+  C7K.forEach(function (k) { var h = Math.round(avail * subHfJL(k, c7d)); if (S.bigPane === k) h = Math.round(avail * 0.32); C7H[k] = h; c7Tot += h; });
   var _c7base = avail - volH - macdH - zzH - ddxH - zlyyH - ctrlH - rtH - tqsH - rsoH - huoH - 6 * ((volH ? 1 : 0) + (macdH ? 1 : 0) + (zzH ? 1 : 0) + (ddxH ? 1 : 0) + (zlyyH ? 1 : 0) + (ctrlH ? 1 : 0) + (rtH ? 1 : 0) + (tqsH ? 1 : 0) + (rsoH ? 1 : 0) + (huoH ? 1 : 0) + C7K.length);
   if (c7Tot > 0 && _c7base - c7Tot < 90) { var _f7 = Math.max(0.05, _c7base - 90) / c7Tot; c7Tot = 0; C7K.forEach(function (k) { C7H[k] = Math.round(C7H[k] * _f7); c7Tot += C7H[k]; }); }   /* 7图全开时保住主图≥90px, 按比例压副图高 */
   if (S.bigPane === "vol") volH = Math.round(avail * 0.32);
@@ -8479,7 +8486,7 @@ function huoIndJL() { for (var j = 0; j < HUOK.length; j++) if (S.ind[HUOK[j][0]
 function huoKeyJL(k) { for (var j = 0; j < HUOK.length; j++) if (HUOK[j][0] === k) return true; return false; }
 var KS_SUBHF = (function () { try { return JSON.parse(localStorage.getItem("ks_subhf_v1") || "{}") || {}; } catch (e) { return {}; } })();
 function subHfJL(k, d) { var x = +KS_SUBHF[k]; return x >= 0.07 && x <= 0.42 ? x : d; }
-function subHfSetJL(k, up) { var x = subHfJL(k, k === "huo" ? 0.14 : 0.11); x = up ? Math.min(0.42, Math.round(x * 130) / 100) : Math.max(0.07, Math.round(x * 77) / 100); KS_SUBHF[k] = x; try { localStorage.setItem("ks_subhf_v1", JSON.stringify(KS_SUBHF)); } catch (e) { } }
+function subHfSetJL(k, up) { var _c7n = (String(k).indexOf("c7") === 0 && window.JLC7) ? JLC7.keys().filter(function (k2) { return S.ind[k2]; }).length : 0; var _c7b = _c7n ? Math.max(0.11, Math.min(0.24, 0.48 / _c7n)) : 0.11; var x = subHfJL(k, k === "huo" ? 0.14 : _c7b); x = up ? Math.min(0.42, Math.round(x * 130) / 100) : Math.max(0.07, Math.round(x * 77) / 100); KS_SUBHF[k] = x; try { localStorage.setItem("ks_subhf_v1", JSON.stringify(KS_SUBHF)); } catch (e) { } }   /* 1206d: c7键+/−基准用自适应默认高, 首调不再跳变 */
 /* 11-25b 用户「分时的这个高低幅图…怎么区分」: 主图叫「高低点」(线+价), 副图叫「波段位置」(0~100, 同一套点, 口径表 HL3)
    100=贴着这段高点 0=贴着这段低点; 80/20 虚线没回测; 每次锁定会跳一下(换新的一段). 只显示, 不进算法 */
 function renderBwPaneJL(ctx, v, y2, h2, right) {
