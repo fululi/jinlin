@@ -529,7 +529,7 @@ body.day .glass,body.day .stock,body.day .watchItem,body.day .poolCard,body.day 
 .marketFundRow strong.down{display:inline-block;background:rgba(0,150,90,.92);color:#fff;font-weight:650;border-radius:8px;padding:1px 7px;min-width:48px;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
 .marketFundsEntry strong{font-variant-numeric:tabular-nums}
 .indexes small{color:#FFFFFF}
-.indexes .ixPxJL{display:block;font:700 12.5px/1.25 ui-monospace,Menlo,monospace;color:#fff;font-variant-numeric:tabular-nums;margin-top:1px}
+.indexes .ixPxJL{display:block;font:500 12.5px/1.25 ui-monospace,Menlo,monospace;color:#fff;font-variant-numeric:tabular-nums;margin-top:1px}.indexes .ixPxJL.up{color:var(--red)}.indexes .ixPxJL.down{color:var(--green)}
 .indexes small.up{display:block;width:fit-content;background:rgba(224,32,32,.92);color:#fff;font-weight:650;border-radius:8px;padding:0 6px;margin:2px 0 0;text-shadow:0 1px 2px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
 .indexes small.down{display:block;width:fit-content;background:rgba(0,150,90,.92);color:#fff;font-weight:650;border-radius:8px;padding:0 6px;margin:2px 0 0;text-shadow:0 1px 2px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
 .cyqLineJL{background:rgba(0,0,0,.22)}
@@ -756,7 +756,7 @@ body:not(.day) .stage:before{display:none}
 .deck .stock:not(.active){background:transparent!important;border-color:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 #home .homeQuote .label{color:#fff;font-size:13px;font-weight:700;letter-spacing:.3px;text-shadow:0 1px 3px rgba(0,0,0,.55)}
 .day #home .homeQuote .label{color:#123b46;text-shadow:none}
-#home .homeQuote{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:2px 5px 0}#home .homeQuote .label{font-size:12px!important}#home .homeQuote .amount{font-size:17px!important;font-weight:700;line-height:1.2}#home .homeQuote .amount .minor{font-size:12px}#home .homeQuote .pnlLine{margin:0;gap:8px;font-size:11px;flex:1 1 auto;justify-content:flex-end}   .toast{bottom:88px;z-index:9999}
+#home .homeQuote{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:2px 5px 0}#home .homeQuote .label{font-size:12px!important}#home .homeQuote .amount{font-size:17px!important;font-weight:500;line-height:1.2}#home .homeQuote .amount.up{color:var(--red)}#home .homeQuote .amount.down{color:var(--green)}#home .homeQuote .amount .minor{font-size:12px}#home .homeQuote .pnlLine{margin:0;gap:8px;font-size:11px;flex:1 1 auto;justify-content:flex-end}   .toast{bottom:88px;z-index:9999}
 body.ksEmbed #chartPage .chSwJL:not(#chExpandJL){display:none!important}
 body.ksEmbed #chartPage .chartHeading>small{display:none!important}
 body.ksEmbed #chartPage .chartHeading{padding:2px 12px 3px!important;gap:6px!important;min-height:0!important}
@@ -4938,7 +4938,7 @@ window.jlPhvlPopJL = jlPhvlPopJL; function jlPhvlPopJL(text, isHi) {
   });
   function renderIndexesJL() {
     const el = $("indexList");
-    if (el) el.innerHTML = indices.map((x) => `<button data-index="${x.code}">${x.name}<b class="ixPxJL">${x.quoteReady === true && Number(x.base) > 0 ? money(x.base) : ""}</b><small class="${x.quoteReady === true ? cls(x.pct) : ""}">${x.quoteReady === true ? pct(x.pct) : "\u2014"}</small></button>`).join("");
+    if (el) el.innerHTML = indices.map((x) => `<button data-index="${x.code}">${x.name}<b class="ixPxJL ${x.quoteReady === true ? cls(x.pct) : ""}">${x.quoteReady === true && Number(x.base) > 0 ? money(x.base) : ""}</b><small class="${x.quoteReady === true ? cls(x.pct) : ""}">${x.quoteReady === true ? pct(x.pct) : "\u2014"}</small></button>`).join("");
   }
   renderIndexesJL();
   $("indexList").onclick = (e) => {
@@ -16571,16 +16571,19 @@ var RLMCore = (function () {
       const ix = byCode(index);
       qa("[data-index]").forEach((b) => b.classList.toggle("active", b.dataset.index === index));
       document.querySelector("#home .label").textContent = ix.name + " \xB7 " + String(ix.code).replace(/^(sh|sz)/, "");
-      document.querySelector("#home .amount").innerHTML = money(ix.base) + ` <span class="minor ${cls(ix.pct)}">${pct(ix.pct)}</span>`;
-      document.querySelector("#home .amount").classList.remove("up", "down");
+      const _amtJL = document.querySelector("#home .amount");
+      _amtJL.innerHTML = money(ix.base) + ` <span class="minor ${cls(ix.pct)}">${pct(ix.pct)}</span>`;
+      _amtJL.classList.remove("up", "down");
+      { const _ac = cls(ix.pct); if (_ac) _amtJL.classList.add(_ac); } /* 1208 用户: 价格跟涨跌着色 */
       if (page === "home" && overviewCross) {
         const m = maps.get($("homeChart")), _sv = series(index, false), oi = m ? Math.max(0, Math.min(_sv.length - 1, Math.round(m.I(overviewCross.x)))) : 119, v = _sv[oi], bp = (period === "\u5206\u65F6" ? Number(ix.prevClose) : Number((_sv[oi - 1] || {}).c)) || v.o || 1, dp = (v.c - bp) / bp * 100;
-        document.querySelector("#home .amount").innerHTML = money(v.c) + ` <span class="minor ${dp >= 0 ? "up" : "down"}">${dp >= 0 ? "+" : ""}${dp.toFixed(2)}%</span>`;
+        _amtJL.innerHTML = money(v.c) + ` <span class="minor ${dp >= 0 ? "up" : "down"}">${dp >= 0 ? "+" : ""}${dp.toFixed(2)}%</span>`;
+        _amtJL.classList.remove("up", "down"); _amtJL.classList.add(dp >= 0 ? "up" : "down");
       }
       {
-        const _fo = typeof freshOpenJL === "function" ? freshOpenJL(ix) : Number(ix.open) > 0, _v = (n) => _fo && Number(n) > 0 ? money(n) : "\u2014";
+        const _v = (n) => Number(n) > 0 ? money(n) : "\u2014"; /* 1208 用户: 开高低去掉 freshOpenJL 时段门槛, 有值就显示(原盘后/清晨恒"—"是门槛误伤) */
         document.querySelector("#home .homeQuote .pnlLine").innerHTML = "<span>\u5F00 " + _v(ix.open) + "</span><span>\u9AD8 " + _v(ix.high) + "</span><span>\u4F4E " + _v(ix.low) + "</span>";
-        const _hi = Number(ix.high), _lo = Number(ix.low), _pos = _fo && _hi > _lo ? Math.round((ix.base - _lo) / (_hi - _lo) * 100) : null;
+        const _hi = Number(ix.high), _lo = Number(ix.low), _pos = _hi > _lo ? Math.round((ix.base - _lo) / (_hi - _lo) * 100) : null;
         document.querySelector("#home .glass .pnlLine").innerHTML = "<span>\u4ECA\u65E5 \u4F4E " + _v(_lo) + " \u2014 \u9AD8 " + _v(_hi) + "</span><span>" + (_pos == null ? "\u7B49\u5F85\u5F00\u76D8" : "\u73B0\u4EF7\u5728\u533A\u95F4 " + _pos + "%") + "</span>";
         const _bd = window.__predBandJL, _tk = document.querySelector("#home .glass .track");
         if (_tk) {
@@ -21594,16 +21597,16 @@ var RLMCore = (function () {
       const _fxUp = R.fx.filter((x) => x.pct > 0.05).length, _fxDn = R.fx.filter((x) => x.pct < -0.05).length;
       const _fxAvg = R.fx.reduce((a, x) => a + x.pct, 0) / 3;
       const _fxNm = R.fx.map((x) => x.nm + pc(x.pct)).join(" ") + " · 均" + pc(+_fxAvg.toFixed(2));
-      if (_fxAvg >= 0.3 && _fxUp >= 2) condsBull.push("外盘普涨(" + _fxNm + ") · 开盘情绪有支撑");
-      else if (_fxAvg <= -0.3 && _fxDn >= 2) condsBear.push("外盘普跌(" + _fxNm + ") · 开盘情绪承压");
-      else if (_fxUp === 3) condsBull.push("外盘小涨(" + _fxNm + ") · 支撑有限");
-      else if (_fxDn === 3) condsBear.push("外盘小跌(" + _fxNm + ") · 压力有限");
+      if (_fxAvg >= 0.3 && _fxUp >= 2) condsBull.push("隔夜美股齐涨(" + _fxNm + ") · 竞价情绪有支撑"); /* 1208 用户: 措辞专业化 */
+      else if (_fxAvg <= -0.3 && _fxDn >= 2) condsBear.push("隔夜美股全线收跌(" + _fxNm + ") · 竞价情绪承压");
+      else if (_fxUp === 3) condsBull.push("隔夜美股小涨(" + _fxNm + ") · 支撑有限");
+      else if (_fxDn === 3) condsBear.push("隔夜美股小跌(" + _fxNm + ") · 压力有限");
     }
     const _ds99 = (closedStreakJL() || {}).dn || 0;
-    if (_ds99 >= 2) condsBear.push("大盘连跌" + _ds99 + "日 · 弱势格局 · 溢价容易失效");
+    if (_ds99 >= 2) condsBear.push("指数连收" + _ds99 + "阴 · 弱势环境 · 涨停溢价兑现率偏低");
     if (R.zt) {
       if (R.zt.avg < 0) condsBear.push("昨涨停股平均溢价为负 · 情绪退潮倾向");
-      else if (R.zt.avg >= 1) condsBull.push(_ds99 >= 2 ? "昨涨停股有溢价 " + pc(R.zt.avg) + " · 但大盘连跌中, 持续性存疑" : "昨涨停股有溢价 · 赚钱效应延续倾向");
+      else if (R.zt.avg >= 1) condsBull.push(_ds99 >= 2 ? "昨涨停股有溢价 " + pc(R.zt.avg) + " · 但指数连跌中, 持续性存疑" : "昨涨停股有溢价 · 赚钱效应延续倾向");
       if (R.zt.ho != null && R.zt.ho < 40) condsBear.push("竞价高开占比 " + R.zt.ho + "% 偏低 · 谨慎倾向");
     }
     const _condsTxt = condsBear.length || condsBull.length
@@ -21621,7 +21624,7 @@ var RLMCore = (function () {
         document.head.appendChild(_st); }
       const _na = '<span style="color:#7f93ab;font-weight:600;font-size:12px">', tl = (k, v, cls, tag) => '<div class="pmTlJL ' + (cls || "") + '"><small>' + k + "</small><strong>" + v + "</strong>" + (tag ? "<em>" + tag + "</em>" : "") + "</div>";
       const T = [];
-      if (R.fx && R.fx.length) { const _a = R.fx.reduce((a, x) => a + x.pct, 0) / R.fx.length, _b = condsBear.some((c) => /^外盘/.test(c)), _u = condsBull.some((c) => /^外盘/.test(c)); T.push(tl("隔夜美股 均", '<span style="color:' + cc(_a) + '">' + pc(+_a.toFixed(2)) + "</span>", _b ? "bear" : _u ? "bull" : "", _b ? "压" : _u ? "撑" : "")); }
+      if (R.fx && R.fx.length) { const _a = R.fx.reduce((a, x) => a + x.pct, 0) / R.fx.length, _b = condsBear.some((c) => /^(外盘|隔夜美股)/.test(c)), _u = condsBull.some((c) => /^(外盘|隔夜美股)/.test(c)); T.push(tl("隔夜美股 均", '<span style="color:' + cc(_a) + '">' + pc(+_a.toFixed(2)) + "</span>", _b ? "bear" : _u ? "bull" : "", _b ? "压" : _u ? "撑" : "")); }
       else T.push(tl("隔夜美股", _na + "未到</span>"));
       const _st99 = closedStreakJL() || {};
       T.push(tl("大盘K线", _st99.dn ? '<span style="color:#1fdc93">连跌' + _st99.dn + "日</span>" : _st99.up ? '<span style="color:#ff5459">连涨' + _st99.up + "日</span>" : _na + "平</span>", _ds99 >= 2 ? "bear" : "", _ds99 >= 2 ? "压" : ""));
@@ -22004,7 +22007,7 @@ var RLMCore = (function () {
 <script src="jl_sector_map.js?v=1" defer></script>
 <script src="jl_concept_map.js?v=1" defer></script>
 <script src="jl_event_log.js?v=3" defer></script>
-<script src="jlv2.js?v=30" defer></script>
+<script src="jlv2.js?v=31" defer></script>
 <script src="jl_sector_strength.js?v=44" defer></script><script src="jl_hist_hook.js?v=1" defer></script><script src="jl_evidence.js" defer></script>
 <script src="jl_t6_probe.js?v=1" defer></script><script src="jl_sector_ff_snap.js?v=3" defer></script><script src="jl_open_snap.js?v=5" defer></script><style id="jlEcoAnimJL">
 body.jlMktOffJL .jlStJL.st-newS,body.jlMktOffJL .jlStJL.st-newB,
