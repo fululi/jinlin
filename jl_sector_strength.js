@@ -414,11 +414,13 @@
       var mt = lsGet("jinlin_mtemp_v1");
       var yd = lsGet("jinlin_yd_v1");
       /* jl-B1-S3/S4/S5 (2026-10-29): 按数据所属交易日逐源核日期——原 day=yd.date(异动缓存日, 不开首页异动视图就停旧日)把整屉钉在旧日,
-         且兜底用 toISOString(UTC, 北京08:00前少一天)。现: day=快照交易日(mtemp.data.td, f124口径, 周末=上周五)→jlv2 curTd→本地日期;
-         rows/涨停池/T3 各自核对, 非当日不计入并在抽屉标明; 任一源非当日本轮不写快照(防旧日+今天30分桶污染快照库) */
+         且兜底用 toISOString(UTC, 北京08:00前少一天)。12-07: mtemp/涨停池/jlv2快照均自报交易日时取最新值，避免旧mtemp压住新涨停池造成混日；
+         三者都无有效日期才退jlv2 curTd→本地日期。rows/涨停池/T3仍各自核日期，非当日不计入并标明；任一源非当日本轮不写快照。 */
       var md = mt && mt.data || null;
       var _pv0 = lsGet("jlv2_pool_v1"), _pvD0 = normDay(_pv0 && _pv0.qd || ""); /* jl-B2-G2: 快照没采到(风控/夜间)时, 以涨停池自报交易日为次选, 再退墙钟 */
-      var day = (md && /^\d{4}-\d{2}-\d{2}$/.test(String(md.td || "")) && md.td) || _pvD0 || (typeof window.__JLV2TD__ === "function" ? (function () { try { return window.__JLV2TD__(); } catch (e) { return ""; } })() : "") || localDay(Date.now());
+      var _vs0 = lsGet("jlv2_snap_v1"), _vsD0 = normDay(_vs0 && _vs0.td || "");
+      var _dataDays = [normDay(md && md.td), _pvD0, _vsD0].filter(function (x) { return !!x; }).sort();
+      var day = (_dataDays.length ? _dataDays[_dataDays.length - 1] : "") || (typeof window.__JLV2TD__ === "function" ? (function () { try { return window.__JLV2TD__(); } catch (e) { return ""; } })() : "") || localDay(Date.now());
       var dayFromData = !!(md && md.td === day);
       var rowsTd = md && md.rowsTd || "";
       var rows = md && md.rows && rowsTd === day ? md.rows : null;
@@ -1529,21 +1531,37 @@
      规则(初值, 未回测): 板块=急拉/资金先进/强度前3/我盯的, 且主力没在出、板块主力净额不为负; 个股=没涨停、涨幅<7%、主力净流入>0, 取净流入最大2只 */
   function outToday(sec) { var r = null; (S.surges || []).forEach(function (x) { if (x.sec === sec && x.kind === "out" && (!r || (x.t2 || x.t) < (r.t2 || r.t))) r = x; }); return r; } /* 11-05: 当天出逃过的板块, 推荐/急拉处标冲突 */
   /* 11-05 清单④: 推荐后跟踪——候选卡里的个股第一次出现时记下当时价, 之后每次打开显示"推荐后累计涨幅·第N天"; 存 jl_rec_v1 (最多60天/300只), 以后拿来回测这套规则 */
+  var recStoreWarnAtJL = 0;
+  function recStoreJL(key, obj) {
+    var raw = "", ok = false;
+    try { raw = JSON.stringify(obj); } catch (e) { raw = ""; }
+    if (raw) {
+      try {
+        if (typeof window.jlSafeSetJL === "function") ok = window.jlSafeSetJL(key, raw) === true;
+        else { localStorage.setItem(key, raw); ok = true; }
+      } catch (e) { ok = false; }
+      if (ok) { try { ok = localStorage.getItem(key) === raw; } catch (e) { ok = false; } }
+    }
+    if (!ok && Date.now() - recStoreWarnAtJL > 60000) {
+      recStoreWarnAtJL = Date.now();
+      try { if (typeof toast === "function") toast("每日推荐保存失败：手机存储可能已满，本次尚未留档"); } catch (e) {}
+    }
+    return ok;
+  }
   function recDailyAdd(x, sec, day, at) {
     if (!x || !x.c || !(x.pr > 0) || !day) return null;
     var R = lsGet("jl_rec_daily_v1") || { v: 1, days: {} }, D = R.days || (R.days = {}), rows = D[day] || (D[day] = {});
     if (!rows[x.c]) rows[x.c] = { c: String(x.c), n: String(x.n || x.c), sec: sec || "", day: day, at: at || Date.now(), pr: +x.pr, p: +x.p, pos: x.wave && x.wave.ok ? +x.wave.pos : null };
     var ks = Object.keys(D).sort(); while (ks.length > 60) { delete D[ks.shift()]; }
-    Object.keys(D).forEach(function (d) { var a = Object.keys(D[d]); if (a.length > 30) a.sort(function (u, v) { return D[d][u].at - D[d][v].at; }).slice(0, a.length - 30).forEach(function (c) { delete D[d][c]; }); });
-    try { localStorage.setItem("jl_rec_daily_v1", JSON.stringify(R)); } catch (e) {}
-    return rows[x.c];
+    /* 12-07: 每日30只只限制自选页展示，不再物理删除当天较早推荐；底层仍最多留60个有记录的日期。 */
+    return recStoreJL("jl_rec_daily_v1", R) ? rows[x.c] : null;
   }
   window.jlRecDailyAddJL = recDailyAdd;
   function recTrack(x, sec) {
     if (!(x.pr > 0) || !S.day) return null;
     var R = lsGet("jl_rec_v1") || {}, e = R[x.c], now = Date.now();
     if (!e) e = null;
-    if (!e) { R[x.c] = { day: S.day, at: now, pr: x.pr, pct: +x.p, n: x.n, sec: sec, pos: x.wave && x.wave.ok ? +x.wave.pos : null }; var ks = Object.keys(R); if (ks.length > 300) ks.sort(function (a, b) { return R[a].day < R[b].day ? -1 : 1; }).slice(0, ks.length - 300).forEach(function (k) { delete R[k]; }); try { localStorage.setItem("jl_rec_v1", JSON.stringify(R)); } catch (er) {} recDailyAdd(x, sec, S.day, now); return null; }
+    if (!e) { R[x.c] = { day: S.day, at: now, pr: x.pr, pct: +x.p, n: x.n, sec: sec, pos: x.wave && x.wave.ok ? +x.wave.pos : null }; var ks = Object.keys(R); if (ks.length > 300) ks.sort(function (a, b) { return R[a].day < R[b].day ? -1 : 1; }).slice(0, ks.length - 300).forEach(function (k) { delete R[k]; }); recStoreJL("jl_rec_v1", R); recDailyAdd(x, sec, S.day, now); return null; }
     recDailyAdd(x, sec, S.day, now);
     if (e.day >= S.day) return null;
     var dd = S.days ? S.days.filter(function (d) { return d.day > e.day && d.day <= S.day; }).length : 1;
