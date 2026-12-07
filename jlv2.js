@@ -1505,8 +1505,19 @@
   }
   var lastTick = 0;
   setInterval(function () {
-    if (!mktLive()) return;
     var n = Date.now();
+    if (!mktLive()) {
+      /* 12-07: 日间关闭轮询后，ETF日线可能在收盘后补发；前台页面若仍展示旧交易日，每5分钟补拉一次，拿到当日即停。
+         仅补拉既有fetchEtfs，不改金额算法/四只300ETF合计口径；后台标签页不加请求。 */
+      var _nd = new Date(n), _nw = _nd.getDay(), _nm = _nd.getHours() * 100 + _nd.getMinutes();
+      var _e0 = S.etf && S.etf[0];
+      if (!document.hidden && _nw >= 1 && _nw <= 5 && _nm > 1505 && _nm <= 2300 && _e0 && _e0.asOf && _e0.asOf < today() && n - (S.etfNightTry || 0) > 5 * 60e3) {
+        S.etfNightTry = n;
+        ETF_HIST.flow = {}; /* 必须越过同阶段旧日线缓存，否则定时补拉只重放旧12-04，不会发起新日线请求 */
+        fetchEtfs(function () { paint(); });
+      }
+      return;
+    }
     fetchSnap(function () { paint(); });
     if (n - lastTick > CFG.refrEtf) { lastTick = n; fetchIdx(function () { paint(); }); fetchEtfs(function () { paint(); }); fetchShares(function () { paint(); }); }
     fetchPools(function () { paint(); });
