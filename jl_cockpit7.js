@@ -1,4 +1,4 @@
-/* jl_cockpit7.js v11 (12-08) 1208fix: 删除新造短买shortBuy(2000根15分K触发252次=刷屏源), 恢复原版算法: 买=放量买入(昨青态+今放量上破,收盘确认,逃顶的镜像,已验证永鼎+30%回升的启动日触发)/卖=逃顶(昨红态+今放量破位), 另保留稀有的主力低吸; 主图画买入▲/低吸▲/逃顶▼; 保留1208封板基准修复(sealBase按前日收盘)与线宽微调；原v1 (12-06) 驾驶舱7副图入K线表(ks.html): 三重共振/暗盘资金/乘风破浪/双模擒妖/低位起爆/筹码共振/黑马拉升
+/* jl_cockpit7.js v11 (12-08) 1208fix: 删除新造短买shortBuy(2000根15分K触发252次=刷屏源), 买=放量买入(放量+上破两根+当日收盘上穿牵牛线MA26,趋势反转点)/卖=逃顶(昨红态+今放量破位), 另保留稀有的主力低吸; 主图画买入▲/低吸▲/逃顶▼; 保留1208封板基准修复(sealBase按前日收盘)与线宽微调；原v1 (12-06) 驾驶舱7副图入K线表(ks.html): 三重共振/暗盘资金/乘风破浪/双模擒妖/低位起爆/筹码共振/黑马拉升
    compute 核心逐字移植自 流光·副图驾驶舱 v9 (ftj.html) 的 TP/AP/CF/QY/JLQP/JLCM/JLHM 嵌入模块(逻辑原样, 一个数没改);
    ks 画布副图渲染: x 用 v.X(i) 与蜡烛/VOL 同一根K对齐, 十字线/图例跟 legIdxJL, 当前周期喂什么算什么(1/5/15/30/60/日/周/月/分时);
    副图画线: ks 副图比例锚(pr/pane)通道泛化接入(横线/趋势线等画在副图上, 换周期/调高度不漂移);
@@ -238,27 +238,27 @@ if(isMinute){
     sealBase[di]=baseClose;lastClose=c[di];
   }
 }else for(var di=1;di<n;di++)sealBase[di]=c[di-1];
-var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [], buySig = [];
+var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
     for (var i = 0; i < n; i++) {
       var lp = sealBase[i] !== null ? Math.round(sealBase[i] * (1 + opts.ratio) * 100) / 100 : null;
       var se = lp !== null && c[i] >= lp - 1e-9 && Math.abs(h[i] - c[i]) < 0.005;
       var sh = thrLow[i] !== null && amt[i] < thrLow[i];
       var ex = thrHigh[i] !== null && amt[i] > thrHigh[i];
       var bd = i >= 2 && c[i] < c[i - 1] && c[i] < c[i - 2];
-      var bu = i >= 2 && c[i] > c[i - 1] && c[i] > c[i - 2];
       sealed.push(se); shrink.push(sh); expand.push(ex);
       lowSig.push(i >= 1 && sm.cyan[i - 1] && se && sh);
       topSig.push(i >= 1 && sm.red[i - 1] && bd && ex);
-      buySig.push(i >= 1 && sm.cyan[i - 1] && bu && ex);   /* 1208b: 放量买入=逃顶镜像(昨青态+今放量上破,收盘确认), 逃顶原式: 昨红态+今放量下破 */
     }
     var typ = c.map(function (x, i) { return (3 * x + l[i] + o[i] + h[i]) / 6; });
     var cx = new Array(n).fill(null);
     for (var i = 19; i < n; i++) { var s = 0; for (var j = 0; j < 20; j++) s += (20 - j) * typ[i - j]; cx[i] = s / 210; }
     var qn = qyMa(c, 26), sd = rollStd(c, 20), ma3 = qyMa(c, 3);
+    /* 1208c: 买入收紧=放量+上破两根+当日收盘上穿牵牛线(MA26从下方穿越,收盘确认,趋势反转点); 下跌途中反弹因站不上MA26不再误报 */
+    var buySig = c.map(function (x, i) { return i >= 2 && x > c[i - 1] && x > c[i - 2] && expand[i] && qn[i] !== null && qn[i - 1] !== null && x > qn[i] && c[i - 1] <= qn[i - 1]; });
     var upper = qn.map(function (x, i) { return x === null || sd[i] === null ? null : x + 2 * sd[i]; });
     var lower = qn.map(function (x, i) { return x === null || sd[i] === null ? null : x - 2 * sd[i]; });
     var wait = ma3.map(function (x, i) { return x === null || cx[i] === null ? null : Math.min(x, cx[i]); });
-    /* 1208fix: 删除新造短买shortBuy(2000根15分K触发252次=刷屏源), 恢复原版算法: 买=放量买入(昨青态+今放量上破,收盘确认,逃顶的镜像,已验证永鼎+30%回升的启动日触发)/卖=逃顶(昨红态+今放量破位), 另保留稀有的主力低吸; 主图画买入▲/低吸▲/逃顶▼; 保留1208封板基准修复(sealBase按前日收盘)与线宽微调 */
+    /* 1208fix: 删除新造短买shortBuy(2000根15分K触发252次=刷屏源), 买=放量买入(放量+上破两根+当日收盘上穿牵牛线MA26,趋势反转点)/卖=逃顶(昨红态+今放量破位), 另保留稀有的主力低吸; 主图画买入▲/低吸▲/逃顶▼; 保留1208封板基准修复(sealBase按前日收盘)与线宽微调 */
     return { amt: amt, red: sm.red, cyan: sm.cyan, sealed: sealed, shrink: shrink, expand: expand,
       buySig: buySig, lowSig: lowSig, topSig: topSig, cx: cx, qn: qn, upper: upper, lower: lower, wait: wait,
       thrLow: thrLow, thrHigh: thrHigh };
