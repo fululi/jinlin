@@ -3655,7 +3655,7 @@ window.QY=(function(){
 "use strict";
 var BADGES="<div class=\"badges\"><span class=\"date\" id=\"qyDate\">--</span><span class=\"badge\" id=\"qyRed\">红态持股</span><span class=\"badge\" id=\"qyCyan\">青态观望</span><span class=\"badge\" id=\"qySeal\">收盘封板</span><span class=\"badge\" id=\"qyShrink\">缩量</span><span class=\"badge\" id=\"qyExpand\">放量</span><span class=\"sigTag\" id=\"qyLow\">主力低吸</span><span class=\"sigTag\" id=\"qyTop\">逃顶卖出</span></div>";
 var KEYLEG="<div class=\"key\"><span><i class=\"dot\" style=\"background:#ec0000\"></i>红K：红态（持股染色）</span><span><i class=\"dot\" style=\"background:#00c2c2\"></i>青K：青态（观望染色）</span><i class=\"dot\" style=\"background:#6b7280\"></i>灰K：无状态<span></span><span><i class=\"dot\" style=\"background:#4d9fff\"></i>辰星线(修正)</span><span><i class=\"dot\" style=\"background:#d66bd6\"></i>牵牛线MA26</span><span><i class=\"dot\" style=\"background:#f5a623\"></i>等待线</span><span><i class=\"dot\" style=\"background:#2fd6b0\"></i>▲低吸</span><span><i class=\"dot\" style=\"background:#ff7ad9\"></i>▼逃顶</span></div>";
-var NOTE="<div class=\"note\">修正口径：辰星线=典型价(3C+L+O+H)/6的20..1加权均价÷210；成交额阈值默认20日滚动30/70分位（可切绝对6.008亿对照）；涨停判定按板块比例+四舍五入到分，收盘=最高即封板。信号=昨日青态+今日缩量封板（低吸）/ 昨日红态+今日放量破位（逃顶），均收盘确认、执行需次日。涨停判定依赖未复权价，前复权数据在除权日附近可能误判。</div>";
+var NOTE="<div class=\"note\">修正口径：辰星线=典型价(3C+L+O+H)/6的20..1加权均价÷210；成交额阈值默认20日滚动30/70分位（可切绝对6.008亿对照）；涨停判定按板块比例+四舍五入到分，收盘=最高即封板。信号=昨日青态+今日缩量封板（低吸）/ 昨日红态+今日放量破位（逃顶），均收盘确认、执行需次日。分钟周期按上一交易日收盘计算涨停，加载范围内首个交易日无前收时不判封板。涨停判定依赖未复权价，前复权数据在除权日附近可能误判。</div>";
 
 var AMT_CAP = 600800000;
 
@@ -3692,10 +3692,20 @@ function compute(rows,opts){
   var thrLow,thrHigh;
   if(opts.mode==="relative"){thrLow=rollQuantile(amt,20,0.30);thrHigh=rollQuantile(amt,20,0.70);}
   else{thrLow=amt.map(function(){return AMT_CAP;});thrHigh=thrLow;}
-  var sealed=[],shrink=[],expand=[],lowSig=[],topSig=[];
+  var dayKey=rows.map(function(r){var ds=String(r.d||r.t||""),dg=ds.replace(/\D/g,"");return dg.length>=8?dg.slice(0,8):"";});
+var isMinute=rows.some(function(r){var ds=String(r.d||r.t||""),dg=ds.replace(/\D/g,"");return dg.length>8||/\d{1,2}:\d{2}/.test(ds);});
+var sealBase=new Array(n).fill(null);
+if(isMinute){
+  var curDay="",baseClose=null,lastClose=null;
+  for(var di=0;di<n;di++){
+    if(dayKey[di]!==curDay){curDay=dayKey[di];baseClose=lastClose;}
+    sealBase[di]=baseClose;lastClose=c[di];
+  }
+}else for(var di=1;di<n;di++)sealBase[di]=c[di-1];
+var sealed=[],shrink=[],expand=[],lowSig=[],topSig=[];
   for(var i=0;i<n;i++){
-    var lp=i>=1?Math.round(c[i-1]*(1+opts.ratio)*100)/100:null;
-    var se=i>=1&&lp!==null&&c[i]>=lp-1e-9&&Math.abs(h[i]-c[i])<0.005;
+    var lp=sealBase[i]!==null?Math.round(sealBase[i]*(1+opts.ratio)*100)/100:null;
+    var se=lp!==null&&c[i]>=lp-1e-9&&Math.abs(h[i]-c[i])<0.005;
     var sh=thrLow[i]!==null&&amt[i]<thrLow[i];
     var ex=thrHigh[i]!==null&&amt[i]>thrHigh[i];
     var bd=i>=2&&c[i]<c[i-1]&&c[i]<c[i-2];
@@ -3749,6 +3759,7 @@ function buildOption(){
   d.lowSig.forEach(function(x,i){if(x)lowPts.push([i,curRows[i].l*0.985]);});
   d.topSig.forEach(function(x,i){if(x)topPts.push([i,curRows[i].h*1.015]);});
   var amtYi=d.amt.map(function(x){return Number((x/1e8).toFixed(3));});
+  var lowSubPts=[];d.lowSig.forEach(function(x,i){if(x)lowSubPts.push([i,amtYi[i]]);});
   var amtBars=amtYi.map(function(x,i){
     var col=d.lowSig[i]?"#2fd6b0":(d.topSig[i]?"#ff7ad9":"#5a6270");
     return {value:x,itemStyle:{color:col}};
@@ -3757,14 +3768,15 @@ function buildOption(){
   var axColor="#8b93a3",splitColor="#242a33";
   var series=[
     {name:"K线",type:"candlestick",xAxisIndex:0,yAxisIndex:0,data:kdata},
-    {name:"辰星线(修正)",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.cx,2),showSymbol:false,lineStyle:{width:1.4,color:"#4d9fff"},itemStyle:{color:"#4d9fff"},silent:true,z:3},
-    {name:"牵牛线MA26",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.qn,2),showSymbol:false,lineStyle:{width:1.2,color:"#d66bd6"},itemStyle:{color:"#d66bd6"},silent:true,z:3},
-    {name:"等待线",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.wait,2),showSymbol:false,lineStyle:{width:1,color:"#f5a623"},itemStyle:{color:"#f5a623"},silent:true,z:3},
-    {name:"上极限",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.upper,2),showSymbol:false,lineStyle:{width:1,color:"#8a7a2f",type:"dashed"},silent:true,z:2},
-    {name:"下极限",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.lower,2),showSymbol:false,lineStyle:{width:1,color:"#8a7a2f",type:"dashed"},silent:true,z:2},
-    {name:"低吸",type:"scatter",xAxisIndex:0,yAxisIndex:0,data:lowPts,symbol:"triangle",symbolSize:isMobile?7:9,itemStyle:{color:"#2fd6b0"},label:{show:true,position:"bottom",formatter:"低吸",color:"#2fd6b0",fontSize:9},z:6},
-    {name:"逃顶",type:"scatter",xAxisIndex:0,yAxisIndex:0,data:topPts,symbol:"triangle",symbolRotate:180,symbolSize:isMobile?7:9,itemStyle:{color:"#ff7ad9"},label:{show:true,position:"top",formatter:"逃顶",color:"#ff7ad9",fontSize:9},z:6},
+    {name:"辰星线(修正)",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.cx,2),showSymbol:false,lineStyle:{width:0.9,color:"#4d9fff"},itemStyle:{color:"#4d9fff"},silent:true,z:3},
+    {name:"牵牛线MA26",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.qn,2),showSymbol:false,lineStyle:{width:0.8,color:"#d66bd6"},itemStyle:{color:"#d66bd6"},silent:true,z:3},
+    {name:"等待线",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.wait,2),showSymbol:false,lineStyle:{width:0.7,color:"#f5a623"},itemStyle:{color:"#f5a623"},silent:true,z:3},
+    {name:"上极限",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.upper,2),showSymbol:false,lineStyle:{width:0.7,color:"#8a7a2f",type:"dashed"},silent:true,z:2},
+    {name:"下极限",type:"line",xAxisIndex:0,yAxisIndex:0,data:line(d.lower,2),showSymbol:false,lineStyle:{width:0.7,color:"#8a7a2f",type:"dashed"},silent:true,z:2},
+    {name:"低吸",type:"scatter",xAxisIndex:0,yAxisIndex:0,data:lowPts,symbol:"triangle",symbolSize:isMobile?4:5,itemStyle:{color:"#2fd6b0"},label:{show:true,position:"bottom",formatter:"低吸",color:"#2fd6b0",fontSize:9},z:6},
+    {name:"逃顶",type:"scatter",xAxisIndex:0,yAxisIndex:0,data:topPts,symbol:"triangle",symbolRotate:180,symbolSize:isMobile?4:5,itemStyle:{color:"#ff7ad9"},label:{show:true,position:"top",formatter:"逃顶",color:"#ff7ad9",fontSize:9},z:6},
     {name:"成交额(亿)",type:"bar",xAxisIndex:1,yAxisIndex:1,data:amtBars,barWidth:"62%"},
+    {name:"低吸副图",type:"scatter",xAxisIndex:1,yAxisIndex:1,data:lowSubPts,symbol:"triangle",symbolSize:isMobile?4:5,itemStyle:{color:"#2fd6b0"},label:{show:true,position:"top",distance:4,formatter:"低吸",color:"#2fd6b0",fontSize:9},z:6},
     {name:"缩量阈值",type:"line",xAxisIndex:1,yAxisIndex:1,data:line(d.thrLow.map(function(x){return x===null?null:x/1e8;}),3),showSymbol:false,lineStyle:{width:1,color:"#2fd6b0",type:"dashed"},silent:true,z:4},
     {name:"放量阈值",type:"line",xAxisIndex:1,yAxisIndex:1,data:line(d.thrHigh.map(function(x){return x===null?null:x/1e8;}),3),showSymbol:false,lineStyle:{width:1,color:"#ff7ad9",type:"dashed"},silent:true,z:4}
   ];

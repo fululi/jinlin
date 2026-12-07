@@ -230,10 +230,20 @@
     var thrLow, thrHigh;
     if (opts.mode === "relative") { thrLow = rollQuantile(amt, 20, 0.30); thrHigh = rollQuantile(amt, 20, 0.70); }
     else { thrLow = amt.map(function () { return AMT_CAP; }); thrHigh = thrLow; }
-    var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
+    var dayKey=rows.map(function(r){var ds=String(r.d||r.t||""),dg=ds.replace(/\D/g,"");return dg.length>=8?dg.slice(0,8):"";});
+var isMinute=rows.some(function(r){var ds=String(r.d||r.t||""),dg=ds.replace(/\D/g,"");return dg.length>8||/\d{1,2}:\d{2}/.test(ds);});
+var sealBase=new Array(n).fill(null);
+if(isMinute){
+  var curDay="",baseClose=null,lastClose=null;
+  for(var di=0;di<n;di++){
+    if(dayKey[di]!==curDay){curDay=dayKey[di];baseClose=lastClose;}
+    sealBase[di]=baseClose;lastClose=c[di];
+  }
+}else for(var di=1;di<n;di++)sealBase[di]=c[di-1];
+var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
     for (var i = 0; i < n; i++) {
-      var lp = i >= 1 ? Math.round(c[i - 1] * (1 + opts.ratio) * 100) / 100 : null;
-      var se = i >= 1 && lp !== null && c[i] >= lp - 1e-9 && Math.abs(h[i] - c[i]) < 0.005;
+      var lp = sealBase[i] !== null ? Math.round(sealBase[i] * (1 + opts.ratio) * 100) / 100 : null;
+      var se = lp !== null && c[i] >= lp - 1e-9 && Math.abs(h[i] - c[i]) < 0.005;
       var sh = thrLow[i] !== null && amt[i] < thrLow[i];
       var ex = thrHigh[i] !== null && amt[i] > thrHigh[i];
       var bd = i >= 2 && c[i] < c[i - 1] && c[i] < c[i - 2];
@@ -315,7 +325,7 @@
     if (!R.tp) R.tp = computeTriple(_c5.rows, 60);
     if (!R.ap) { R.ap = apCalc(_c5.rows); R.apCr = apCrosses(R.ap); }
     if (!R.cf) R.cf = cfCompute(_c5.rows);
-    if (!R.qy) R.qy = qyCompute(_c5.rows.map(function (r) { return { o: r.o, h: r.h, l: r.l, c: r.c, v: r.v, a: null }; }), { mode: 'relative', ratio: qyRatio(), chain: 12 });
+    if (!R.qy) R.qy = qyCompute(_c5.rows.map(function (r) { return { d: r.d, o: r.o, h: r.h, l: r.l, c: r.c, v: r.v, a: null }; }), { mode: 'relative', ratio: qyRatio(), chain: 12 });
     if (!R.qp) R.qp = qpCompute(_c5.rows);
     return R;
   }
@@ -433,6 +443,7 @@
     var sc = { T: L.T, B: L.Bt, lo: lo, hi: hi }, Y = fY(sc), g = [], bw = Math.max(1, L.cw * .62);
     grid(g, L, sc, Y);
     for (k = 0; k < N; k++) { i = i0 + k; var colQ = d.lowSig[i] ? '#2fd6b0' : (d.topSig[i] ? '#ff7ad9' : '#8fa3b8'); g.push(rbar(L.X(k), bw, Y(0), Y(aE[i]), colQ)); }
+    for (k = 0; k < N; k++) { i = i0 + k; if (d.lowSig[i]) { var ym = Math.max(sc.T + 4, Y(aE[i]) - 3); g.push(triS(L.X(k), ym, 2.8, true, '#2fd6b0')); if (L.Bt - L.T >= 46 && L.cw >= 6) g.push(txS(L.X(k) + 4, ym, '低吸', '#2fd6b0', 8)); } }
     g.push(zero(L, Y, sc, '#7f8ea0', '2 2'));
     g.push(poly(L, Y, tL, '#2fd6b0', 1, '3 2')); g.push(poly(L, Y, tH, '#ff7ad9', 1, '3 2'));
     g.push('<g class="hx"></g>');
@@ -561,7 +572,7 @@
     var R = {};
     try {
       R.tp = computeTriple(rows, 60); R.ap = apCalc(rows); R.apCr = apCrosses(R.ap); R.cf = cfCompute(rows);
-      R.qy = qyCompute(rows.map(function (r) { return { o: r.o, h: r.h, l: r.l, c: r.c, v: r.v, a: null }; }), { mode: 'relative', ratio: qyRatio(), chain: 12 });
+      R.qy = qyCompute(rows.map(function (r) { return { d: r.d, o: r.o, h: r.h, l: r.l, c: r.c, v: r.v, a: null }; }), { mode: 'relative', ratio: qyRatio(), chain: 12 });
       R.qp = qpCompute(rows);
     } catch (e) { return false; }
     _p.R = R;
@@ -584,7 +595,7 @@
     function visIdx(fn) { for (var j = 0; j < A.length; j++) { if (!A[j].vis) continue; fn(j); } }
     function pl(arr, col, w2, dash) { var out = [], cur = []; function fl() { if (cur.length > 1) out.push('<polyline fill="none" stroke="' + col + '" stroke-width="' + w2 + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' points="' + cur.join(' ') + '"/>'); cur = []; } visIdx(function (j) { var v = arr[j]; if (!isF(v)) { fl(); return; } cur.push(A[j].cx.toFixed(1) + ',' + Y(v).toFixed(1)); }); fl(); return out.join(''); }
     function stl(arr, col, w2, dash) { var d = ''; visIdx(function (j) { var v = arr[j]; if (!isF(v)) return; var x1 = A[j].cx, x2 = null; for (var j2 = j + 1; j2 < A.length; j2++) { if (A[j2].vis) { x2 = A[j2].cx; break; } } if (x2 == null) x2 = x1 + stp; d += 'M' + x1.toFixed(1) + ' ' + Y(v).toFixed(1) + 'H' + x2.toFixed(1); }); return d ? '<path fill="none" stroke="' + col + '" stroke-width="' + w2 + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' d="' + d + '"/>' : ''; }
-    function mTri(i2, price, up, col, label) { var kk = A[i2]; if (!kk || !kk.vis) return ''; var x = kk.cx, y = Y(price); return triS(x, y + (up ? -5 : 5), 4.6, up, col) + ((label && stp >= 5) ? txS(x + 6, y + (up ? -5 : 5), label, col, 9) : ''); }
+    function mTri(i2, price, up, col, label, sz) { var kk = A[i2]; if (!kk || !kk.vis) return ''; var x = kk.cx, y = Y(price), z = sz || 4.6; return triS(x, y + (up ? -5 : 5), z, up, col) + ((label && stp >= 5) ? txS(x + 6, y + (up ? -5 : 5), label, col, sz ? 8 : 9) : ''); }
     if (act === '三重共振') {
       var dT = R.tp;
       if (dT) {
@@ -614,9 +625,9 @@
       });
     } else if (act === '双模擒妖') {
       var dQ = R.qy;
-      s.push(pl(dQ.cx, '#4d9fff', 1.4)); s.push(pl(dQ.qn, '#d66bd6', 1.2)); s.push(pl(dQ.wait, '#f5a623', 1));
-      s.push(pl(dQ.upper, '#8a7a2f', 1, '3 2')); s.push(pl(dQ.lower, '#8a7a2f', 1, '3 2'));
-      visIdx(function (j) { if (dQ.lowSig[j]) s.push(mTri(j, A[j].l * .985, 1, '#2fd6b0', '低吸')); if (dQ.topSig[j]) s.push(mTri(j, A[j].h * 1.015, 0, '#ff7ad9', '逃顶')); });
+      s.push(pl(dQ.cx, '#4d9fff', .9)); s.push(pl(dQ.qn, '#d66bd6', .8)); s.push(pl(dQ.wait, '#f5a623', .7));
+      s.push(pl(dQ.upper, '#8a7a2f', .7, '3 2')); s.push(pl(dQ.lower, '#8a7a2f', .7, '3 2'));
+      visIdx(function (j) { if (dQ.lowSig[j]) s.push(mTri(j, A[j].l * .985, 1, '#2fd6b0', '低吸', 3)); if (dQ.topSig[j]) s.push(mTri(j, A[j].h * 1.015, 0, '#ff7ad9', '逃顶', 3)); });
     } else if (act === '低位起爆') {
       var dP = R.qp;
       visIdx(function (j) { if (dP.金叉信号[j] && stp >= 5) { s.push('<rect x="' + (A[j].cx - 3).toFixed(1) + '" y="' + (Y(A[j].h * 1.02) - 8).toFixed(1) + '" width="6" height="8" fill="#FF5500" shape-rendering="crispEdges"/>' + txS(A[j].cx + 7, Y(A[j].h * 1.02) - 5, '强势启动', '#FFFF00', 9)); } });
