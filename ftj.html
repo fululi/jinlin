@@ -3126,7 +3126,7 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
     var ff5 = null;
     if (s.ffRaw && s.ffRaw.length) { var day = {}; s.ffRaw.forEach(function (r) { var d = r.t.slice(0, 8); day[d] = (day[d] || 0) + (r.main || 0); }); var ds = Object.keys(day).sort().slice(-5); ff5 = ds.reduce(function (p, d) { return p + day[d]; }, 0); if (ff5 > 0) { pts++; det.push('主力5日转入'); } }
     var rsoV = null;
-    try { var kl = b.map(function (x) { return [x.t, x.o, x.c, x.h, x.l, x.v]; }); var r2 = JLRso.calc(kl, '101'); if (r2 && r2.osc && isFinite(r2.osc[n - 1])) { rsoV = r2.osc[n - 1]; if (rsoV > 0) { pts++; det.push('RSO>0'); } } } catch (e) { }
+    try { var kl = b.map(function (x) { return [x.t, x.o, x.h, x.l, x.c, x.v]; }); var r2 = JLRso.calc(kl, '101');   /* 12-08 审计修正：RSO 只读第5个值，应为收盘价，顺序与副图 compute() 一致 */ if (r2 && r2.osc && isFinite(r2.osc[n - 1])) { rsoV = r2.osc[n - 1]; if (rsoV > 0) { pts++; det.push('RSO>0'); } } } catch (e) { }
     if (offHi >= 0 && offHi <= 15) { pts++; det.push('贴60高'); }
     return { pts: pts, r5: r5, r20: r20, ff5: ff5, offHi: offHi, rso: rsoV, det: det };
   }
@@ -4492,7 +4492,7 @@ function calc(rows){
     var buy=(c>o?var1*(h-l):(c<o?var1*((h-o)+(c-l)):v/2))/10;
     var sell=(c>o?-var1*((h-c)+(o-l)):(c<o?-var1*(h-l):-v/2))/10;
     var net=buy+sell;
-    var netWan=net*c/100; // 手→股×100→元÷1e4
+    var netWan=net*c/10; // 手→股×100→元÷1e4
     var vr=null;
     if(i>=5){var s=0;for(var j=i-5;j<i;j++)s+=rows[j].v;if(s>0)vr=v/s;}
     var pct=i>0&&rows[i-1].c>0?(c-rows[i-1].c)/rows[i-1].c*100:null;
