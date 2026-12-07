@@ -691,7 +691,7 @@ function zigzagSegStart(rows, th){
 })();
 const LK={code:'',m15:[],m5:[],d:[],ok:0,err:'',busy:0,ts:0};
 const LK_HOSTS=['ifzq.gtimg.cn','proxy.finance.qq.com/ifzqgtimg','web.ifzq.gtimg.cn']; /* 12-05: 主域名已 301→web3(DNS不通)且无CORS头, 挪到最后兜底; ifzq.gtimg.cn 实测 200 + ACAO:* */
-function lkSym(c){ c=String(c); return (/^(6|9|5)/.test(c)?'sh':'sz')+c; }
+function lkSym(c){ c=String(c).toLowerCase(); if(/^(sh|sz|bj)\d{6}$/.test(c)) return c; return (/^(6|9|5)/.test(c)?'sh':'sz')+c; } /* 1208fix: 已带前缀直通, sh000001 不再被拼成 sz000001 平安银行 */
 function lkGet(path,pick){ let i=0;
   const nx=()=>{ if(i>=LK_HOSTS.length) return Promise.reject(new Error('K线几个域名都没通'));
     const h=LK_HOSTS[i++], ac=new AbortController(), tm=setTimeout(()=>ac.abort(),7000);
@@ -2128,8 +2128,8 @@ function doSuggest(q,cb){   /* 11-24add: cb(list) 给「加入」用 */
     if(!o||!o.v_hint){ renderSug([]); if(cb) cb([]); return; }
     var raw=String(o.v_hint).replace(/^v_hint="/,'').replace(/";?$/,'');
     var list=[]; raw.split('^').forEach(function(row){
-      var f=row.split('~'); if(f.length>=3){ var code=String(f[1]||'').replace(/^[a-z]{2}/i,'');   /* 11-24add: 原 /^\w\w/ 把 600489 的「60」也剥了 → 4位被丢 → 搜什么都空 */ var nm=String(f[2]||'');
-        if(/^\d{6}$/.test(code)&&nm) list.push({code:code,name:nm}); } });
+      var f=row.split('~'); if(f.length>=3){ var raw0=String(f[1]||''), code=/^(sh|sz|bj)\d{6}$/i.test(raw0)?raw0.toLowerCase():raw0.replace(/^[a-z]{2}/i,'');   /* 11-24add: 原 /^\w\w/ 把 600489 的「60」也剥了 → 4位被丢 → 搜什么都空 */ /* 1208fix: 保留市场前缀, sh000001(上证指数)剥成000001会被当深市平安银行 */ var nm=String(f[2]||'');
+        if(/^(?:(?:sh|sz|bj)\d{6}|\d{6})$/.test(code)&&nm) list.push({code:code,name:nm}); } });
     renderSug(list.slice(0,6)); if(cb) cb(list);
   });
 }
