@@ -1,4 +1,4 @@
-/* jl_cock5.js v7 (12-08) 双模擒妖信号仅保留主图大三角，副图恢复原样；原v1 (12-06晚) 驾驶舱5副图入zp(jl_zp_war.html 乖离副图): 三重共振/暗盘资金/乘风破浪/低位起爆/双模擒妖。
+/* jl_cock5.js v8 (12-08) 1208fix: 删除新造短买shortBuy(2000根15分K触发252次=刷屏源), 恢复原版算法: 买=放量买入(昨青态+今放量上破,收盘确认,逃顶的镜像)/卖=逃顶(昨红态+今放量破位); 保留1208封板基准修复与线宽微调；原v1 (12-06晚) 驾驶舱5副图入zp(jl_zp_war.html 乖离副图): 三重共振/暗盘资金/乘风破浪/低位起爆/双模擒妖。
    compute 核心逐字提取自 jl_cockpit7.js (ks版; 其本身逐字移植自 流光·副图驾驶舱 v9 ftj.html 的 TP/AP/CF/QY/JLQP 嵌入模块) —— 逻辑原样, 一个数没改。
    zp 副图按 jl_huo v6 的模块约定挂载: JLC5.embedNode({code}) → st; JLC5.feed(st, bars[{t,o,c,h,l,v}], lv'日|15分|5分|1分|分时', which'模块名', code) 喂数重绘; JLC5.xhKey(key) 跟主图十字线。
    横轴与主图蜡烛严格对齐(W.__zpSubAx 同一批K), el.__ax 交给 jl_huo 统一画十字线/✎横线/越线提醒(挂线→jlSigPush 横幅+提示音+系统通知);
@@ -240,16 +240,18 @@ if(isMinute){
     sealBase[di]=baseClose;lastClose=c[di];
   }
 }else for(var di=1;di<n;di++)sealBase[di]=c[di-1];
-var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
+var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [], buySig = [];
     for (var i = 0; i < n; i++) {
       var lp = sealBase[i] !== null ? Math.round(sealBase[i] * (1 + opts.ratio) * 100) / 100 : null;
       var se = lp !== null && c[i] >= lp - 1e-9 && Math.abs(h[i] - c[i]) < 0.005;
       var sh = thrLow[i] !== null && amt[i] < thrLow[i];
       var ex = thrHigh[i] !== null && amt[i] > thrHigh[i];
       var bd = i >= 2 && c[i] < c[i - 1] && c[i] < c[i - 2];
+      var bu = i >= 2 && c[i] > c[i - 1] && c[i] > c[i - 2];
       sealed.push(se); shrink.push(sh); expand.push(ex);
       lowSig.push(i >= 1 && sm.cyan[i - 1] && se && sh);
       topSig.push(i >= 1 && sm.red[i - 1] && bd && ex);
+      buySig.push(i >= 1 && sm.cyan[i - 1] && bu && ex);   /* 1208b: 放量买入=逃顶镜像(昨青态+今放量上破,收盘确认) */
     }
     var typ = c.map(function (x, i) { return (3 * x + l[i] + o[i] + h[i]) / 6; });
     var cx = new Array(n).fill(null);
@@ -258,10 +260,9 @@ var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
     var upper = qn.map(function (x, i) { return x === null || sd[i] === null ? null : x + 2 * sd[i]; });
     var lower = qn.map(function (x, i) { return x === null || sd[i] === null ? null : x - 2 * sd[i]; });
     var wait = ma3.map(function (x, i) { return x === null || cx[i] === null ? null : Math.min(x, cx[i]); });
-    /* 原辰星/牵牛主图 VAR19：REF(持币,1) AND VAR1；恢复移植时遗漏的原“短买”信号。 */
-    var shortBuy = sm.red.map(function (_, i) { return i >= 2 && sm.cyan[i - 1] && c[i] > c[i - 1] && c[i] > c[i - 2]; });
+    /* 1208fix: 删除新造短买shortBuy(2000根15分K触发252次=刷屏源), 恢复原版算法: 买=放量买入(昨青态+今放量上破,收盘确认,逃顶的镜像,已验证永鼎+30%回升的启动日触发)/卖=逃顶(昨红态+今放量破位), 另保留稀有的主力低吸; 保留1208封板基准修复与线宽微调 */
     return { amt: amt, red: sm.red, cyan: sm.cyan, sealed: sealed, shrink: shrink, expand: expand,
-      shortBuy: shortBuy, lowSig: lowSig, topSig: topSig, cx: cx, qn: qn, upper: upper, lower: lower, wait: wait,
+      buySig: buySig, lowSig: lowSig, topSig: topSig, cx: cx, qn: qn, upper: upper, lower: lower, wait: wait,
       thrLow: thrLow, thrHigh: thrHigh };
   }
 
@@ -444,8 +445,7 @@ var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
     var pad = (hi - lo) * .15 || 1e-9; lo = Math.min(0, lo); lo -= pad; hi += pad;
     var sc = { T: L.T, B: L.Bt, lo: lo, hi: hi }, Y = fY(sc), g = [], bw = Math.max(1, L.cw * .62);
     grid(g, L, sc, Y);
-    for (k = 0; k < N; k++) { i = i0 + k; var colQ = d.lowSig[i] ? '#2fd6b0' : (d.topSig[i] ? '#ff7ad9' : '#8fa3b8'); g.push(rbar(L.X(k), bw, Y(0), Y(aE[i]), colQ)); }
-    for (k = 0; k < N; k++) { i = i0 + k; if (d.lowSig[i]) { var ym = Math.max(sc.T + 4, Y(aE[i]) - 3); g.push(triS(L.X(k), ym, 2.8, true, '#2fd6b0')); if (L.Bt - L.T >= 46 && L.cw >= 6) g.push(txS(L.X(k) + 4, ym, '低吸', '#2fd6b0', 8)); } }
+    for (k = 0; k < N; k++) { i = i0 + k; var colQ = (d.buySig[i] || d.lowSig[i]) ? '#2fd6b0' : (d.topSig[i] ? '#ff7ad9' : '#8fa3b8'); g.push(rbar(L.X(k), bw, Y(0), Y(aE[i]), colQ)); }
     g.push(zero(L, Y, sc, '#7f8ea0', '2 2'));
     g.push(poly(L, Y, tL, '#2fd6b0', 1, '3 2')); g.push(poly(L, Y, tH, '#ff7ad9', 1, '3 2'));
     g.push('<g class="hx"></g>');
@@ -454,11 +454,12 @@ var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
     el.__g = { i0: i0, N: N, X: L.X, T: sc.T, Bt: sc.B, which: '双模擒妖' };
   }
   function legQy(d, aE, tL, tH, li) {
-    var s = [{ t: '额 ' + fmt(aE[li], 2) + '亿', c: d.lowSig[li] ? '#2fd6b0' : (d.topSig[li] ? '#ff7ad9' : '#e8eaed') },
+    var s = [{ t: '额 ' + fmt(aE[li], 2) + '亿', c: (d.buySig[li] || d.lowSig[li]) ? '#2fd6b0' : (d.topSig[li] ? '#ff7ad9' : '#e8eaed') },
       { t: d.red[li] ? '红态' : (d.cyan[li] ? '青态' : '无态'), c: d.red[li] ? '#ff7875' : (d.cyan[li] ? '#36cfc9' : '#dfe6ee') }];
     if (d.sealed[li]) s.push({ t: '封板', c: '#ff7875' });
     if (d.shrink[li]) s.push({ t: '缩量', c: '#36cfc9' });
     if (d.expand[li]) s.push({ t: '放量', c: '#ff7875' });
+    if (d.buySig[li]) s.push({ t: '放量买入', c: '#2fd6b0' });
     if (d.lowSig[li]) s.push({ t: '主力低吸', c: '#2fd6b0' });
     if (d.topSig[li]) s.push({ t: '逃顶卖出', c: '#ff7ad9' });
     s.push({ t: '阈值 ' + fmt(tL[li], 2) + '/' + fmt(tH[li], 2) + '亿', c: '#dfe6ee' });
@@ -630,11 +631,9 @@ var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
       s.push(pl(dQ.cx, '#4d9fff', .9)); s.push(pl(dQ.qn, '#d66bd6', .8)); s.push(pl(dQ.wait, '#f5a623', .7));
       s.push(pl(dQ.upper, '#8a7a2f', .7, '3 2')); s.push(pl(dQ.lower, '#8a7a2f', .7, '3 2'));
       visIdx(function (j) {
-        if ((dQ.shortBuy && dQ.shortBuy[j]) || dQ.lowSig[j]) {
-          var both = dQ.shortBuy[j] && dQ.lowSig[j], buyLabel = dQ.shortBuy[j] ? (both ? '短买·低吸' : '短买') : '低吸';
-          s.push(mTri(j, A[j].l * .985, 1, '#33ffcc', buyLabel, 4.2));
-        }
-        if (dQ.topSig[j]) s.push(mTri(j, A[j].h * 1.015, 0, '#ff7ad9', '逃顶', 4.2));
+        if (dQ.buySig[j]) s.push(mTri(j, A[j].l * .985, 1, '#2fd6b0', '买入'));
+        if (dQ.lowSig[j]) s.push(mTri(j, A[j].l * .985, 1, '#2fd6b0', '低吸'));
+        if (dQ.topSig[j]) s.push(mTri(j, A[j].h * 1.015, 0, '#ff7ad9', '逃顶'));
       });
     } else if (act === '低位起爆') {
       var dP = R.qp;
