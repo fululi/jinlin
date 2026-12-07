@@ -978,10 +978,10 @@
     var rules = "";
     if (st) {
       var rtxt = [
-        ["跌停≥" + CFG.ice.dtBig + " 或 跌停>涨停×2", st.dt != null && st.zt != null ? st.dt + " vs " + st.zt : "缺数"],
-        ["炸板率≥" + CFG.ice.zbRate + "%", zbr != null ? zbr + "%" : "缺数"],
-        ["连板高度≤" + CFG.ice.lb, st.lb != null ? st.lb + "板" : "缺数"],
-        ["昨涨停溢价≤" + CFG.ice.prem + "%", st.prem != null ? pct(st.prem) : "缺数"]
+        ["跌停≥" + CFG.ice.dtBig + "家 或 跌停:涨停≥2:1", st.dt != null && st.zt != null ? st.dt + "家:" + st.zt + "家" : "缺数"], /* 1208 用户: 措辞专业化 */
+        ["炸板率≥" + CFG.ice.zbRate + "%", zbr != null ? zbr + "%（炸板/涨停+炸板）" : "缺数"],
+        ["最高连板≤" + CFG.ice.lb + "板", st.lb != null ? st.lb + "板" : "缺数"],
+        ["昨涨停股今均溢价≤" + CFG.ice.prem + "%", st.prem != null ? pct(st.prem) : "缺数"]
       ];
       rules = rtxt.map(function (r, i) {
         var v = st.r[i];
