@@ -1,4 +1,4 @@
-/* jl_cockpit7.js v1 (12-06) 驾驶舱7副图入K线表(ks.html): 三重共振/暗盘资金/乘风破浪/双模擒妖/低位起爆/筹码共振/黑马拉升
+/* jl_cockpit7.js v8 (12-08) 双模擒妖副图补齐低吸/逃顶成对三角；原v1 (12-06) 驾驶舱7副图入K线表(ks.html): 三重共振/暗盘资金/乘风破浪/双模擒妖/低位起爆/筹码共振/黑马拉升
    compute 核心逐字移植自 流光·副图驾驶舱 v9 (ftj.html) 的 TP/AP/CF/QY/JLQP/JLCM/JLHM 嵌入模块(逻辑原样, 一个数没改);
    ks 画布副图渲染: x 用 v.X(i) 与蜡烛/VOL 同一根K对齐, 十字线/图例跟 legIdxJL, 当前周期喂什么算什么(1/5/15/30/60/日/周/月/分时);
    副图画线: ks 副图比例锚(pr/pane)通道泛化接入(横线/趋势线等画在副图上, 换周期/调高度不漂移);
@@ -610,7 +610,11 @@ var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
     zeroLine(ctx, sc, v, right, "#5a6270", [2, 2]);
     dLine(ctx, v, tL, sc, i0, i1, "#2fd6b0", 1.4, [3, 2]);
     dLine(ctx, v, tH, sc, i0, i1, "#ff7ad9", 1.4, [3, 2]);
-    for (i = i0; i < i1; i++) if (d.lowSig[i]) { var yy = sc.B - (aE[i] - sc.lo) / (sc.hi - sc.lo) * (sc.B - sc.T), ym = Math.max(sc.T + 4, yy - 3); tri(ctx, v.X(i), ym, 2.8, true, "#2fd6b0"); if (h2 >= 46 && v.step >= 6) tx(ctx, v.X(i) + 4, ym, "低吸", "#2fd6b0", 8); }
+    for (i = i0; i < i1; i++) {
+      var yy = sc.B - (aE[i] - sc.lo) / (sc.hi - sc.lo) * (sc.B - sc.T);
+      if (d.lowSig[i]) { var ym = Math.max(sc.T + 6, yy - 5); tri(ctx, v.X(i), ym, 4.2, true, "#2fd6b0"); if (h2 >= 40 && v.step >= 4) tx(ctx, v.X(i) + 5, ym, "低吸", "#2fd6b0", 8.5); }
+      if (d.topSig[i]) { var yt = Math.min(sc.B - 6, yy + 5); tri(ctx, v.X(i), yt, 4.2, false, "#ff7ad9"); if (h2 >= 40 && v.step >= 4) tx(ctx, v.X(i) + 5, yt, "逃顶", "#ff7ad9", 8.5); }
+    }
     ctx.restore();
     leg.push({ t: "额 " + fmt(aE[li], 2) + "亿", c: d.lowSig[li] ? "#2fd6b0" : (d.topSig[li] ? "#ff7ad9" : "#e8eaed"), b: true });
     leg.push({ t: d.red[li] ? "红态" : (d.cyan[li] ? "青态" : "无态"), c: d.red[li] ? "#ff7875" : (d.cyan[li] ? "#36cfc9" : "#8b93a3") });
@@ -853,7 +857,7 @@ var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
     pLine(ctx, v, d.upper, i0, i1, "#8a7a2f", 0.7, [3, 2], true);
     pLine(ctx, v, d.lower, i0, i1, "#8a7a2f", 0.7, [3, 2], true);
     for (var i = i0; i < i1; i++) { var col = d.red[i] ? "#ec0000" : (d.cyan[i] ? "#00c2c2" : "#6b7280"); paintCandle(ctx, v, kl, i, col, false); }
-    for (i = i0; i < i1; i++) { if (d.lowSig[i]) { var xl = v.X(i), yl = v.Y(kl[i][3] * 0.985); tri(ctx, xl, yl - 4, 3, true, "#2fd6b0"); if (v.step >= 5) tx(ctx, xl + 5, yl - 4, "低吸", "#2fd6b0", 8); } if (d.topSig[i]) { var xt = v.X(i), yt = v.Y(kl[i][2] * 1.015); tri(ctx, xt, yt + 4, 3, false, "#ff7ad9"); if (v.step >= 5) tx(ctx, xt + 5, yt + 4, "逃顶", "#ff7ad9", 8); } }
+    for (i = i0; i < i1; i++) { if (d.lowSig[i]) { var xl = v.X(i), yl = v.Y(kl[i][3] * 0.985); tri(ctx, xl, yl - 4, 4.2, true, "#2fd6b0"); if (v.step >= 4) tx(ctx, xl + 6, yl - 4, "低吸", "#2fd6b0", 8.5); } if (d.topSig[i]) { var xt = v.X(i), yt = v.Y(kl[i][2] * 1.015); tri(ctx, xt, yt + 4, 4.2, false, "#ff7ad9"); if (v.step >= 4) tx(ctx, xt + 6, yt + 4, "逃顶", "#ff7ad9", 8.5); } }
   }
   /* ⑤ 低位起爆: 多彩K(大阳橙/中阳红/小阳紫白/大阴天蓝/中阴绿) */
   function mainQp(ctx, v, R, i0, i1, kl) {
