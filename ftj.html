@@ -5032,7 +5032,7 @@ window.JL_FUNDS_SNAPSHOTS.sh600105={"source":"Wind 历史资金","currency":"CNY
 
   // ---------- 取数：腾讯 1分/5分/日K，三个域名轮换；失败给 err（宿主显示 ⚠ 断流） ----------
   var BASES = ["https://web.ifzq.gtimg.cn", "https://ifzq.gtimg.cn", "https://proxy.finance.qq.com/ifzqgtimg"], bi = 0;
-  function pfx(code) { code = String(code).replace(/^(sh|sz|bj)/, ""); return (/^[69]/.test(code) ? "sh" : /^[48]/.test(code) ? "bj" : "sz") + code; }
+  function pfx(code) { code = String(code); if (/^(sh|sz|bj)\d{6}$/i.test(code)) return code.toLowerCase(); code = code.replace(/^(sh|sz|bj)/, ""); return (/^[69]/.test(code) ? "sh" : /^[48]/.test(code) ? "bj" : "sz") + code; } /* 1208fix: 已带前缀原样放行, sh000001 不再被数字启发式判成 sz000001 平安银行 */
   function getJ(path) {
     var n = 0;
     function go() {
@@ -5882,7 +5882,7 @@ var fromJL=query.get('from');if(fromJL==='watch'||fromJL==='home'){var back=docu
 function autoStatus(msg,err){var el=$('jlAutoStatus');if(!el)return;el.textContent=msg;el.classList.toggle('on',!!msg);el.classList.toggle('err',!!err)}
 function autoFailure(msg){msg=String(msg||'').replace(/Failed to fetch/gi,'网络被拦截，接口连不上');var D=FTJ.data();$('dataMode').textContent='OFFLINE / 无更新';if(D&&D.code===autoCode&&D.sets&&D.sets['日']){S.cursor=(getC()||{n:1}).n-1;refresh(true);autoStatus(msg+' 已保留本机旧数据，截至 '+D.sets['日'][D.sets['日'].length-1].t+'；本机周期：'+Object.keys(D.sets).join(' / ')+'。可重进更新或上传 CSV。',true);return}S.C=null;drawEmpty();$('main').innerHTML='<div class="card empty waveError"><b>当前股票数据加载失败</b><br>'+esc(msg)+'<br>没有旧缓存时不使用演示数据冒充。请联网重进，或点上方“导入数据”上传行情 CSV；资金会按股票代码和日期对齐。</div>';autoStatus(msg,true)}
 function strictEastDataset(D){if(!D)return D;D.ffRaw=(D.ffRaw||[]).filter(function(f){return String(f.source||'东财').indexOf('东财')===0});if(!D.ffRaw.length){D.ffSrc='';D.fundsAsOf=''}return D}
-function absorbPayload(d){return{keepPeriods:true,code:autoCode.slice(-6),name:autoName||autoCode,file:'金粼自动日线',barsSource:'腾讯前复权日线',fundSource:d.fundSource||(d.funds&&d.funds.length?'东财':''),fundsAsOf:d.fundsAsOf||'',fundNote:d.fundNote||'',k:(d.bars||[]).map(function(b){return{t:String(b.d).replace(/\D/g,''),o:+b.o,h:+b.h,l:+b.l,c:+b.c,v:+b.v,amt:+b.a||0}}).filter(function(b){return b.t.length===8&&b.o>0&&b.h>0&&b.l>0&&b.c>0}),ff:(d.funds||[]).map(function(f){return{t:String(f.d).replace(/\D/g,''),main:f.main==null?NaN:+f.main,mainPct:f.mainPct,estimated:!!f.estimated,source:f.source||d.fundSource||'东财'}}).filter(function(f){return f.t.length===8&&isFinite(f.main)&&String(f.source).indexOf('东财')===0})}}
+function absorbPayload(d){return{keepPeriods:true,code:autoCode /* 1208fix: 保留前缀 */,name:autoName||autoCode,file:'金粼自动日线',barsSource:'腾讯前复权日线',fundSource:d.fundSource||(d.funds&&d.funds.length?'东财':''),fundsAsOf:d.fundsAsOf||'',fundNote:d.fundNote||'',k:(d.bars||[]).map(function(b){return{t:String(b.d).replace(/\D/g,''),o:+b.o,h:+b.h,l:+b.l,c:+b.c,v:+b.v,amt:+b.a||0}}).filter(function(b){return b.t.length===8&&b.o>0&&b.h>0&&b.l>0&&b.c>0}),ff:(d.funds||[]).map(function(f){return{t:String(f.d).replace(/\D/g,''),main:f.main==null?NaN:+f.main,mainPct:f.mainPct,estimated:!!f.estimated,source:f.source||d.fundSource||'东财'}}).filter(function(f){return f.t.length===8&&isFinite(f.main)&&String(f.source).indexOf('东财')===0})}}
 /* 12-05d: 周期入口常显；后台拉全部，点未到货周期时单路补拉并自动切换；不拿演示数据冒充。 */
 function loadAutoMinutes(ticket,only){
   if(ticket!==autoTicket||!window.JLHL||!JLHL.getJ||navigator.onLine===false)return;
@@ -5893,12 +5893,12 @@ function loadAutoMinutes(ticket,only){
       var k=JLHL.rowsM(j,p,w[1]).map(JLHL.toBar).filter(function(b){return /^\d{12}$/.test(b.t)&&b.o>0});
       if(!k.length)throw Error('empty '+w[0]);
       var keep=only?w[0]:FTJ.ui.lv;   /* 后台到货不打断当前周期；用户点谁，到货就切谁 */
-      FTJ.merge([{code:autoCode.slice(-6),name:autoName||autoCode,file:'腾讯'+w[0]+'线(自动)',barsSource:'腾讯分钟线',k:k,ff:[]}]);
+      FTJ.merge([{code:autoCode /* 1208fix: 保留前缀 */,name:autoName||autoCode,file:'腾讯'+w[0]+'线(自动)',barsSource:'腾讯分钟线',k:k,ff:[]}]);
       if(keep&&FTJ.data()&&FTJ.data().sets[keep]){FTJ.ui.lv=keep;FTJ.draw()}   /* draw() 重画周期按钮、标题和当前页签 */
       if(S.C)refresh(true);
       if(only)autoStatus('已切换 '+(w[0]==='1分'?'1分/分时':w[0])+' · 腾讯真实分钟K '+k.length+' 根。');
       if(window.JLAbsorb&&JLAbsorb.fetchMinuteFunds)JLAbsorb.fetchMinuteFunds(autoCode,w[1].slice(1)).then(function(ff){
-        if(ticket!==autoTicket)return;FTJ.merge([{code:autoCode.slice(-6),name:autoName||autoCode,file:'东财'+w[0]+'资金(自动)',k:[],ff:ff,fundSource:'东财分钟'}]);
+        if(ticket!==autoTicket)return;FTJ.merge([{code:autoCode /* 1208fix: 保留前缀 */,name:autoName||autoCode,file:'东财'+w[0]+'资金(自动)',k:[],ff:ff,fundSource:'东财分钟'}]);
         if(S.C)refresh(true);if(only)autoStatus((w[0]==='1分'?'1分/分时':w[0])+'：真实分钟K '+k.length+' 根 · 东财资金 '+ff.length+' 条；均已写入本机离线库。');
       }).catch(function(){if(only&&ticket===autoTicket)autoStatus((w[0]==='1分'?'1分/分时':w[0])+' K线已显示；对应周期资金暂未取到，不做估算。',true)});
     }).catch(function(){if(only&&ticket===autoTicket)autoStatus(w[0]+' 分钟数据暂未取到，请稍后点按重试。',true)});
