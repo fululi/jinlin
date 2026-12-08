@@ -1649,9 +1649,9 @@
   function recTimeJL(ts) { try { var d = new Date(+ts); return isFinite(d.getTime()) && +ts > 0 ? String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") : "未记录"; } catch (e) { return "未记录"; } }
   function recWatchRowsJL() {
     var daily = lsGet("jl_rec_daily_v1") || {}, D = daily.days || {}, out = [], seen = {};
-    Object.keys(D).forEach(function (day) { Object.keys(D[day] || {}).forEach(function (c) { var e = D[day][c]; if (e && e.c && e.day && e.pr > 0) { out.push(e); seen[e.c] = 1; } }); });
+    Object.keys(D).forEach(function (day) { Object.keys(D[day] || {}).forEach(function (c) { var e = D[day][c]; if (e && e.c && e.day && e.pr > 0) { out.push(e); seen[String(e.day) + "|" + String(e.c)] = 1; } }); });
     var old = lsGet("jl_rec_v1") || {};
-    Object.keys(old).forEach(function (c) { var e = old[c]; if (e && e.day && e.pr > 0) { if (!seen[c]) out.push({ c: c, n: e.n || c, sec: e.sec || "", day: e.day, at: e.at || null, pr: e.pr, p: isFinite(e.pct) ? e.pct : null, pos: isFinite(e.pos) ? e.pos : null, legacy: true }); } });
+    Object.keys(old).forEach(function (c) { var e = old[c]; if (e && e.day && e.pr > 0) { if (!seen[String(e.day) + "|" + String(c)]) out.push({ c: c, n: e.n || c, sec: e.sec || "", day: e.day, at: e.at || null, pr: e.pr, p: isFinite(e.pct) ? e.pct : null, pos: isFinite(e.pos) ? e.pos : null, legacy: true }); } });
     return out.sort(function (a, b) { return a.day === b.day ? (b.at || 0) - (a.at || 0) : a.day < b.day ? 1 : -1; });
   }
   window.jlDailyRecWatchHtmlJL = function () {
@@ -1662,7 +1662,7 @@
       if (checkTs) status += " · 最近更新 " + recTimeJL(checkTs);
       var statusHtml = '<div style="margin:2px 2px 8px;padding:7px 9px;border:1px solid var(--wln);border-radius:9px;color:var(--wtx);font-size:11px;font-weight:700;line-height:1.6">' + esc(status) + '<div style="font-size:9.5px;font-weight:400;opacity:.62">只按正式候选真实留档统计；无新增不拿旧推荐凑数</div></div>';
       if (!all.length) return statusHtml + '<div style="padding:26px 10px;text-align:center;color:var(--wtx)"><b style="font-size:15px">还没有每日推荐留档</b><div style="margin-top:8px;font-size:11px;line-height:1.7;opacity:.65">板块强度里的正式候选首次入榜后，会在这里记下日期、时间、涨幅和板块。<br>历史旧记录也会保留；旧记录没有的时间和涨幅不补造。</div></div>';
-      var master = lsGet("jl_rec_v1") || {}, shown = all.slice(0, 30), lastDay = "", body = "";
+      var master = lsGet("jl_rec_v1") || {}, dayN = {}, shown = all.filter(function (e) { var k = String(e.day || ""); dayN[k] = (dayN[k] || 0) + 1; return dayN[k] <= 30; }), lastDay = "", body = "";
       shown.forEach(function (e) {
         var m = master[e.c] || {}, stat = pickStatsJL(e.c, e), exists = false;
         try { exists = window.jlStockByCodeJL ? !!window.jlStockByCodeJL(e.c) : (typeof byCode === "function" && !!byCode(e.c)); } catch (er) {}
@@ -1678,7 +1678,7 @@
           (exists ? '<span style="margin-left:auto;font-size:10px;opacity:.58">已在自选/持仓</span>' : '<button data-wrec-add="' + esc(e.c) + '" data-n="' + esc(e.n || e.c) + '" data-p="' + e.pr + '" data-pc="' + (e.p != null && isFinite(e.p) ? e.p : 0) + '" style="margin-left:auto;border:1px solid var(--wln);border-radius:7px;background:var(--wpn);color:var(--wtx);font-size:11px;padding:4px 10px">＋加入观察</button>') + '</div></article>';
       });
       return statusHtml + '<div style="padding:3px 2px 8px;font-size:10px;line-height:1.6;color:var(--wtx);opacity:.65">按日正式留档，最多60天；同一股票当天重复出现只记第一次。推荐后累计按该次推荐价计算，不代表收益承诺。</div>' + body +
-        (all.length > shown.length ? '<div style="padding:10px;text-align:center;font-size:11px;color:var(--wtx);opacity:.65">仅列最近30条 · 共' + all.length + '条</div>' : '');
+        (all.length > shown.length ? '<div style="padding:10px;text-align:center;font-size:11px;color:var(--wtx);opacity:.65">每天最多列30条 · 共' + all.length + '条</div>' : '');
     } catch (e) { return '<div style="padding:20px;color:var(--wtx)">每日推荐读取失败：' + esc(e && e.message || e) + '</div>'; }
   };
   /* 11-09 用户: 推荐过的板块从推荐那天起记——待了几天、涨了多少才退潮。只用自己算的板块日均涨幅(S.days), 零新增请求。
@@ -1778,7 +1778,12 @@
         }).catch(function () {});
       })());
     });
-    Promise.all(jobs).then(function () { pack.waveLoading = false; pack.waveReady = true; if (S.mem[sec] === pack) paint(); });
+    var waveDone = false, waveGuard = 0, waveFinish = function () {
+      if (waveDone) return; waveDone = true; if (waveGuard) clearTimeout(waveGuard);
+      pack.waveLoading = false; pack.waveReady = true; if (S.mem[sec] === pack) paint();
+    };
+    waveGuard = setTimeout(waveFinish, 16000); /* emGet自身15秒超时；额外兜住永不settle的Promise */
+    Promise.all(jobs).then(waveFinish, waveFinish);
   }
   function pickRecHtml() {
     /* 11-05 用户: 别做成PDF/小字, 要像App——左右滑大卡: 大数字(轮动第N天/累计涨幅/今日涨幅)+大按钮行; 涨停(连板)也列, 标"排队难买"
@@ -1833,7 +1838,7 @@
         var l = lb[x.c] > 1 ? lb[x.c] + "连板" : "";
         /* 11-05 用户: 不一定连板, 涨势不错、开启轮动的也要标。回测(启动股回测.py): 涨幅>=5非涨停+量比>=1.5(+突破20日高)次日开盘买, 3日内冲高>=10%约15~18%(基准5%), 但3日收益为负的占54%、2025年后均值无优势→只当"关注"不是买点 */
         var start = !isZt && x.p >= 1 && x.p <= 4 && x.vr >= 1.5 && x.f > 0 && x.wave && x.wave.ok && !x.wave.broke && x.wave.pos <= 70;
-        var rec = !isZt && m.waveReady ? recTrack(x, o.k) : null, role0 = start ? "低位放量" : "";
+        var rec = !isZt ? recTrack(x, o.k) : null, role0 = start ? "低位放量" : ""; /* 12-08c: 日K只增强展示，pending/失败不得连坐阻断正式候选留档 */
         var role = role0 || lead && x.c === lead.c ? (lb[x.c] > 1 ? "老龙" : "领涨") : (lead && lead.p - x.p >= 2 ? "补涨" : "");
         var waveTag = isZt ? "" : x.wave && x.wave.ok ? '<span style="font-size:9.5px;font-weight:700;color:' + (x.wave.pos <= 35 ? "#7ee0b8" : x.wave.pos >= 80 ? "#ff9a9d" : "#d8e6ef") + '">日K' + x.wave.zone + ' ' + x.wave.pos.toFixed(0) + '%</span>' : '<span style="font-size:9.5px;color:#c9d2de">波段待核</span>';
         return '<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid rgba(255,255,255,.1)">' + stkRingOf(x) + '<span data-jlstk="open"' + dat + ' style="font-size:14px;font-weight:800;color:#fff">' + esc(x.n) + '</span>' +
