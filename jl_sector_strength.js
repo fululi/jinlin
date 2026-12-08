@@ -18,6 +18,7 @@
    挂载: body尾部独立卡(jlv2页板块卡同区域); 调试钩 window.__JLSEC__={CORE,S,compute,exportJSON,diag} (金粲惯例) */
 (function (global) {
   "use strict";
+  /* 12-08：恢复资金背离/弱板块/退潮汇总；阈值不变。资金信号只核自身日期，不再被个股强度样本断流连带关闭。 */
 
   /* ============ 纯核心(Node测试可达, 零DOM/IDB依赖) ============ */
   var CORE = {
@@ -957,22 +958,28 @@
   /* 资金先进 / 主力在出: 每个板块每种一天提醒一次(9:30–15:00), 都会弹(旧注释说"主力在出不单独弹"已过时) */
   function fundCheck(force) { /* force=调试钩(预览验收用), 跳过交易时段判断 */
     try {
-      if (!S.bkq || !S.ana) return;
-      if (!force && (S.review || !S.live)) return; /* 12-04: 复盘态/非活体不拿昨日强度配今日资金 */
+      if (!S.bkq || !S.bkq.m) return;
+      /* 12-08: fundSig 已统一用东财实时 q.p，资金信号只核自身日期；个股强度样本断流不再连坐关闭。 */
       var hm = hmNow(), wd = new Date().getDay();
-      if (!force && (wd < 1 || wd > 5 || hm < 925 || hm > 1500 || localDay(Date.now()) !== S.day)) return; /* 11-11 用户: 原来卡在1430, 尾盘出货整段不报; 放宽到收盘 */
+      if (!force && (wd < 1 || wd > 5 || hm < 925 || hm > 1500 || localDay(Date.now()) !== S.day || localDay(S.bkq.t) !== S.day)) return; /* 9:25起；强度样本与资金样本都不得混日 */
       var st = sgStore(), fresh = [];
       if (!S.heldSecs || S.heldSecsDay !== S.day) { try { S.heldSecs = CORE.heldSecMap(); } catch (e) { S.heldSecs = {}; } S.heldSecsDay = S.day; } /* 11-12修: 首轮 scopeOf 还没跑, 持仓板块漏查 */
-      var cand = Object.keys(S.ana), seen = {}; cand.forEach(function (k) { seen[CORE.unalias(k)] = 1; });
+      var cand = Object.keys(S.ana || {}), seen = {}; cand.forEach(function (k) { seen[CORE.unalias(k)] = 1; });
       fundRankOf(cand[0] || ""); Object.keys(S.bkqRank || {}).forEach(function (k) { if (S.bkqRank[k] <= CORE.TOPN && !seen[k] && !seen[k + "概念"] && !seen[k.replace(/概念$/, "")]) cand.push(CORE.alias(k)); }); /* 东财板块里主力流入前20但不在我们归属表里的(如贵金属)也看 */
       Object.keys(S.heldSecs || {}).forEach(function (k) { if (!seen[k]) { seen[k] = 1; cand.push(k); } }); /* 11-11: 持仓板块即使没有任何排名数据也要逐个查资金 */
+      /* 12-08: 流出榜中的弱板块也进入原 fundSig 检查；不再要求它先进入强度阶段或流入前20。 */
+      Object.keys(S.bkq.m || {}).forEach(function (k) {
+        if (FJ_.test(k)) return;
+        var sec = CORE.alias(k), sg = CORE.fundSig(S.bkq.m[k], ourAvg(sec));
+        if (sg && sg.k === "out" && cand.indexOf(sec) < 0) cand.push(sec);
+      });
       cand.forEach(function (sec) {
         var q = bkqOf(sec), sg = CORE.fundSig(q, ourAvg(sec));
         if (!sg) return;
-        var why = scopeOf(sec); if (!why) return;
+        var why = scopeOf(sec); if (!why && sg.k === "out") why = "今天主力流出榜"; if (!why) return;
         var kind = sg.k === "in" ? "fund" : "out";
         if (st.list.some(function (x) { return x.sec === sec && x.kind === kind; })) return;
-        var a = S.ana[sec] ? S.ana[sec].cur : { avg: q.p, zt: 0 }, x = { kind: kind, t: S.bkq.t, sec: sec, a: a.avg, bp: q.p, f: q.f, fr: q.fr, z: a.zt || 0, why: why, drain: sg.drain || 0, tier: sg.tier || 0 }; /* 11-12: 补drain字段——原来漏带, 跌着流出的板块弹窗文案错走"小心假拉"那版 */
+        var a = S.ana && S.ana[sec] ? S.ana[sec].cur : { avg: q.p, zt: 0 }, x = { kind: kind, t: S.bkq.t, sec: sec, a: a.avg, bp: q.p, f: q.f, fr: q.fr, z: a.zt || 0, why: why, drain: sg.drain || 0, tier: sg.tier || 0 }; /* 11-12: 补drain字段——原来漏带, 跌着流出的板块弹窗文案错走"小心假拉"那版 */
         st.list.push(x); fresh.push(x);
       });
       if (!fresh.length) return;
@@ -1053,18 +1060,35 @@
     if (t > 0) w = t >= peak ? "加速" : (t < peak * 0.5 ? "转弱" : "流入"); else w = y > 0 ? "转出" : "已撤";
     return { w: w, sum: sum, v: v, out: w === "转出" || w === "已撤", weak: w === "转弱" };
   }
-  function fundRow(f, fv) {
-    if (!fv) return '<div style="font-size:10px;color:rgba(255,255,255,.5);font-weight:600;margin-top:5px">资金 —</div>';
-    var mx = Math.max.apply(null, fv.v.map(Math.abs)) || 1, bars = fv.v.map(function (x, i) {
-      var h = Math.max(1.5, Math.abs(x) / mx * 15), last = i === fv.v.length - 1, X = 6 + i * 22;
-      return '<rect x="' + X + '" y="' + (x >= 0 ? 18 - h : 18).toFixed(1) + '" width="14" height="' + h.toFixed(1) + '" rx="2" fill="' + (x >= 0 ? "#ff5459" : "#2fd18b") + '" fill-opacity="' + (last ? 1 : .5) + '"/>';
-    }).join("");
-    return '<div style="display:flex;align-items:center;gap:10px;margin-top:5px"><span style="font-size:10px;color:rgba(255,255,255,.6);font-weight:600">资金</span><svg viewBox="0 0 120 36" width="104" height="31" style="flex:0 0 auto"><line x1="0" x2="120" y1="18" y2="18" stroke="rgba(255,255,255,.25)"/>' + bars + '</svg><b style="font-size:12px;color:' + (fv.out ? "#2fd18b" : "#ff5459") + '">' + fv.w + '</b><span style="margin-left:auto;font-size:11px;font-weight:700;color:' + (fv.sum >= 0 ? "#ff5459" : "#2fd18b") + '">' + (fv.sum >= 0 ? "+" : "") + (fv.sum / 1e8).toFixed(1) + "亿</span></div>";
+  function fundRow(f, fv, sec) {
+    var main = "";
+    if (!fv) main = '<div style="font-size:10px;color:rgba(255,255,255,.5);font-weight:600;margin-top:5px">资金 —</div>';
+    else {
+      var mx = Math.max.apply(null, fv.v.map(Math.abs)) || 1, bars = fv.v.map(function (x, i) {
+        var h = Math.max(1.5, Math.abs(x) / mx * 15), last = i === fv.v.length - 1, X = 6 + i * 22;
+        return '<rect x="' + X + '" y="' + (x >= 0 ? 18 - h : 18).toFixed(1) + '" width="14" height="' + h.toFixed(1) + '" rx="2" fill="' + (x >= 0 ? "#ff5459" : "#2fd18b") + '" fill-opacity="' + (last ? 1 : .5) + '"/>';
+      }).join("");
+      main = '<div style="display:flex;align-items:center;gap:10px;margin-top:5px"><span style="font-size:10px;color:rgba(255,255,255,.6);font-weight:600">资金</span><svg viewBox="0 0 120 36" width="104" height="31" style="flex:0 0 auto"><line x1="0" x2="120" y1="18" y2="18" stroke="rgba(255,255,255,.25)"/>' + bars + '</svg><b style="font-size:12px;color:' + (fv.out ? "#2fd18b" : "#ff5459") + '">' + fv.w + '</b><span style="margin-left:auto;font-size:11px;font-weight:700;color:' + (fv.sum >= 0 ? "#ff5459" : "#2fd18b") + '">' + (fv.sum >= 0 ? "+" : "") + (fv.sum / 1e8).toFixed(1) + "亿</span></div>";
+    }
+    /* 12-08: 明细只用已有5日数据和当前资金快照；今日盘中覆盖同日旧收盘值，不新增请求。 */
+    var rows = f && f.days ? f.days.filter(function (x) { return x && x.d && isFinite(+x.v); }).map(function (x) { return { d: String(x.d), v: +x.v, live: false }; }) : [];
+    var q = sec ? bkqOf(sec) : null;
+    if (q && isFinite(q.f) && S.bkq && localDay(S.bkq.t) === S.day) {
+      var td = localDay(S.bkq.t), found = false;
+      rows.forEach(function (x) { if (x.d === td) { x.v = q.f; x.live = true; found = true; } });
+      if (!found) rows.push({ d: td, v: q.f, live: true });
+    }
+    rows = rows.slice(-5); if (!rows.length) return main;
+    var lastV = rows[rows.length - 1].v, dir = lastV > 0 ? 1 : lastV < 0 ? -1 : 0, streak = 0;
+    for (var i = rows.length - 1; i >= 0; i--) { var sd = rows[i].v > 0 ? 1 : rows[i].v < 0 ? -1 : 0; if (sd !== dir) break; streak++; }
+    var stxt = dir > 0 ? "连续流入 " + streak + " 天" : dir < 0 ? "连续流出 " + streak + " 天" : "最新一日走平";
+    var detail = rows.map(function (x) { return '<span style="white-space:nowrap;color:' + (x.v >= 0 ? "#ff8b8f" : "#5ae8ab") + '">' + esc(String(x.d).slice(5)) + (x.live ? "盘中" : "") + " " + fmtFund(x.v) + "</span>"; }).join('<span style="opacity:.35"> · </span>');
+    return main + '<div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.1);font-size:9.5px;line-height:1.75;color:#fff"><b style="color:#ffd21f">' + stxt + '</b><br>' + detail + '<div style="opacity:.58">近5日逐日主力净额；盘中值随3分钟资金快照更新，只记本机已留档日期</div></div>';
   }
   function pickGet() { var a = lsGet("jl_secpick_v1"); return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }).slice(0, 2) : []; }
   function pickSet(a) { try { localStorage.setItem("jl_secpick_v1", JSON.stringify(a.slice(0, 2))); localStorage.setItem("jl_secpick_off_v1", a.length ? "0" : "1"); } catch (e) {} } /* 11-09 用户: 盯的能全部×掉; 全取消后不再自动补主攻 */
   function curPicks() {
-    var A = S.ana || {}, p = pickGet().filter(function (x) { return A[x]; });
+    var A = S.ana || {}, p = pickGet(); /* 12-08: 主动关注不随转弱/掉出强度阶段而被删掉 */
     if (!p.length && lsGet("jl_secpick_off_v1") !== 1) { if (S.lead && A[S.lead]) p.push(S.lead); var alt = (S.pool || []).filter(function (x) { return x !== S.lead; })[0]; if (alt) p.push(alt); }
     return p.slice(0, 2);
   }
@@ -1086,11 +1110,11 @@
     return '<svg viewBox="0 0 300 164" width="100%" style="display:block">' + rails + line + dots + '<line x1="' + x0 + '" x2="' + x1 + '" y1="118" y2="118" stroke="rgba(255,255,255,.25)"/>' + bars + labs + "</svg>";
   }
   function cardOf(sec) {
-    var c = S.ana[sec].cur, fill = c.avg == null ? "#8b93a3" : c.avg >= 0 ? "#ff5459" : "#2fd18b", f = S.flow[sec], fv = flowVerdict(f);
+    var q0 = bkqOf(sec), c = S.ana && S.ana[sec] ? S.ana[sec].cur : { avg: q0 && isFinite(q0.p) ? q0.p : null, k: 0, streak: 0 }, fill = c.avg == null ? "#8b93a3" : c.avg >= 0 ? "#ff5459" : "#2fd18b", f = S.flow[sec], fv = flowVerdict(f);
     var gone = (c.k >= 4 && (!fv || fv.out || fv.weak)) || (fv && fv.out && c.streak >= 2), still = !gone && c.k >= 1 && c.k <= 3 && !(fv && fv.out);
     var bd = gone ? '<span style="font-size:10px;font-weight:800;padding:0 7px;border-radius:7px;color:#10131a;background:rgba(255,255,255,.7)">已过</span>' : still ? '<span style="font-size:10px;font-weight:800;padding:0 7px;border-radius:7px;color:#10131a;background:#ffd21f">还在</span>' : "";
     return '<div class="jlpgC" style="flex:0 0 100%;scroll-snap-align:start;box-sizing:border-box;padding:6px 8px 4px"><div style="display:flex;align-items:center;gap:2px">' + secRingOf(sec) + '<b data-jlsec="' + esc(sec) + '" style="font-size:13px;color:#ffd21f;text-decoration:underline;text-underline-offset:3px">' + esc(sec) + " ›</b>" + stTag(sec) + '<span style="margin-left:6px">' + bd + '</span><b style="margin-left:auto;font-size:12px;color:' + fill + '">' + (c.avg == null ? "" : fmtPct(c.avg)) + '</b><span data-jlunpick="' + esc(sec) + '" style="flex:0 0 auto;margin-left:8px;width:22px;height:22px;line-height:20px;text-align:center;border-radius:50%;border:1px solid rgba(255,255,255,.7);color:#fff;font-size:13px;font-weight:800">×</span></div>' +
-      trackSvg(sec) + fundRow(f, fv) + memHtml(sec) + "</div>";
+      trackSvg(sec) + fundRow(f, fv, sec) + memHtml(sec) + "</div>";
   }
   function revRank() { /* 夜间/休市: 原"现在最强的板块"用最近交易日快照补上 */
     var d = S.days && S.days[S.days.length - 1]; if (!d) return "";
@@ -1103,9 +1127,11 @@
     }).join("");
   }
   function pickerHtml() {
-    var A = S.ana; if (!A) return "";
+    var A = S.ana || {}; if (!Object.keys(A).length && !pickGet().length) return "";
     var picks = curPicks(), ord = { 3: 0, 2: 1, 1: 2, 4: 3, 5: 4 };
-    var names = Object.keys(A).filter(function (k) { return A[k].cur.k || picks.indexOf(k) >= 0; }).sort(function (x, y) { var a = A[x].cur, b = A[y].cur; return ((ord[a.k] == null ? 9 : ord[a.k]) - (ord[b.k] == null ? 9 : ord[b.k])) || ((a.rank == null ? 99 : a.rank) - (b.rank == null ? 99 : b.rank)); }).slice(0, 16);
+    var names = Object.keys(A).filter(function (k) { return A[k].cur.k || picks.indexOf(k) >= 0; });
+    picks.forEach(function (k) { if (names.indexOf(k) < 0) names.push(k); }); /* 弱板块仍留在 chips 和卡片里 */
+    names = names.sort(function (x, y) { var a = A[x] ? A[x].cur : { k: 0, rank: null }, b = A[y] ? A[y].cur : { k: 0, rank: null }; return ((ord[a.k] == null ? 9 : ord[a.k]) - (ord[b.k] == null ? 9 : ord[b.k])) || ((a.rank == null ? 99 : a.rank) - (b.rank == null ? 99 : b.rank)); }).slice(0, 16);
     var chips = names.map(function (k) { var on = picks.indexOf(k) >= 0; return '<span data-jlpick="' + esc(k) + '" style="flex:0 0 auto;padding:3px 10px;border-radius:12px;font-size:10.5px;font-weight:700;white-space:nowrap;border:1px solid rgba(255,255,255,' + (on ? "1" : ".3") + ');' + (on ? "background:#fff;color:#10131a" : "background:transparent;color:#fff") + '">' + esc(k) + "</span>"; }).join("");
     if (!picks.length) return "";
     var cards = picks.map(cardOf).join("");
@@ -1305,7 +1331,12 @@
       });
       if (!ch) return;
       try { localStorage.setItem("jl_decay_seen_v1", JSON.stringify(seen)); } catch (e) {}
-      if (put.length) { S.decayPop = put; try { showDecay(put); } catch (e) {} }
+      if (put.length) {
+        put.forEach(function (x) { if (!st.list.some(function (y) { return y.sec === x.sec && y.kind === "decay"; })) st.list.push(x); });
+        try { localStorage.setItem("jl_secsurge_v1", JSON.stringify(st)); } catch (e) {}
+        histSave(st.d, st.list); S.surges = st.list; /* 12-08: 原只弹窗不入汇总，导致打开列表看不到 */
+        S.decayPop = put; try { showDecay(put); } catch (e) {}
+      }
       paint();
     } catch (e) {}
   }
@@ -1388,7 +1419,7 @@
       var h = histAll(), old = h[day] || [], key = function (x) { return x.sec + "|" + (x.kind || ""); };
       /* 11-12: 历史存改合并(同板块+同类型以新数据覆盖, 旧独有条目保留)——原来整体替换, 主存一旦重置, 历史也被5条新提醒覆盖成只剩5条, 上午全天的记录跟着陪葬 */
       var by = {}; old.forEach(function (x) { by[key(x)] = x; });
-      (list || []).forEach(function (x) { by[key(x)] = { kind: x.kind, t: x.t, t2: x.t2, sec: x.sec, d: x.d, a: x.a, a2: x.a2, u: x.u, n: x.n, z: x.z, bp: x.bp, f: x.f, fr: x.fr, why: x.why, drain: x.drain, stk: x.stk, stkT: x.stkT }; });
+      (list || []).forEach(function (x) { by[key(x)] = { kind: x.kind, t: x.t, t2: x.t2, sec: x.sec, d: x.d, a: x.a, a2: x.a2, u: x.u, n: x.n, z: x.z, bp: x.bp, f: x.f, fr: x.fr, why: x.why, drain: x.drain, tier: x.tier, dk: x.dk, stk: x.stk, stkT: x.stkT }; });
       h[day] = Object.keys(by).map(function (k) { return by[k]; });
       Object.keys(h).sort().slice(0, -20).forEach(function (d) { delete h[d]; });
       localStorage.setItem("jl_secsurge_hist_v1", JSON.stringify(h));
@@ -1400,7 +1431,7 @@
     var st = sgStore(); st.list.forEach(function (y) { if (y.sec === x.sec && y.kind === x.kind) { y.stk = x.stk; y.stkT = x.stkT; } });
     try { localStorage.setItem("jl_secsurge_v1", JSON.stringify(st)); } catch (e) {} histSave(st.d, st.list);
   }
-  function kindTitle(x) { return x.kind === "strong" ? "🔥 板块强势" : x.kind === "view" ? "板块详情" : x.kind === "fund" ? "💰 资金先进" : x.kind === "out" ? "⚠ " + OUTN[outTierOf(x)] : "⚡ 板块急拉"; }
+  function kindTitle(x) { return x.kind === "strong" ? "🔥 板块强势" : x.kind === "view" ? "板块详情" : x.kind === "fund" ? "💰 资金先进" : x.kind === "out" ? "⚠ " + OUTN[outTierOf(x)] : x.kind === "decay" ? "⚠ 退潮前兆" : "⚡ 板块急拉"; }
   function sheetCard(x, review) {
     var tt = x.t2 || x.t, d = x.d2 || x.d, a = x.a2 != null ? x.a2 : x.a, bits = [];
     if (x.u != null && x.n) bits.push(x.n + "只里 " + Math.round(x.u * x.n) + "只在涨");
@@ -1413,6 +1444,7 @@
         (oI.min != null || oI.d15 != null ? "<br>" + [outDurTxt(oI.min), oI.d15 != null ? "近15分钟 " + fmtFund(oI.d15) : ""].filter(Boolean).join(" · ") : "") +
         "<br><b>" + ["", "涨着但大资金在卖，手里有的考虑先走", "价格不动、大资金在卖，别当横盘蓄力", "跌着大资金还在卖，不是回踩，别急着抄"][oT] + "</b>";
     }
+    else if (x.kind === "decay") body = "<b>现在就在走弱，不是等跌下来才说</b><br>" + (x.dk || []).map(esc).join(" · ");
     else if (x.kind === "view") { var A = S.ana && S.ana[x.sec], c = A && A.cur, q = bkqOf(x.sec); body = '<span data-jlpin="' + esc(x.sec) + '" style="float:right;font-size:10.5px;font-weight:800;padding:1px 8px;border-radius:7px;border:1px solid #ffd21f;color:#ffd21f">' + (curPicks().indexOf(x.sec) >= 0 ? "已在我盯的" : "+盯这个板块") + "</span>" + (c && c.avg != null ? "今天平均 <b>" + fmtPct(c.avg) + "</b>" : q ? "今天 <b>" + fmtPct(q.p) + "</b>" : "") + (c && c.rank ? " · 强度第" + c.rank : "") + stTag(x.sec) + (q && isFinite(q.f) ? "<br>主力今天 <b style=\"color:" + (q.f >= 0 ? "#ff5459" : "#2fd18b") + "\">" + fmtFund(q.f) + "</b>（占成交 " + (isFinite(q.fr) ? q.fr.toFixed(1) : "—") + "%）" : ""); }
     else if (x.kind === "strong") body = "板块涨 <b>" + fmtPct(x.bp) + "</b>，" + (x.n ? x.n + "只里 " + Math.round(x.u * x.n) + "只在涨" : "") + (isFinite(x.f) ? "，主力 <b style=\"color:" + (x.f >= 0 ? "#ff5459" : "#2fd18b") + "\">" + fmtFund(x.f) + "</b>" : "") + "<br><span style=\"opacity:.8\">东财板块涨幅口径 · 普涨不是一两只拉的</span>";
     else body = x.age + "分钟内平均涨幅 <b>+" + (+d).toFixed(2) + "个点</b>，那时平均 <b>" + fmtPct(a) + "</b>";
@@ -1623,8 +1655,12 @@
   }
   window.jlDailyRecWatchHtmlJL = function () {
     try {
-      var all = recWatchRowsJL();
-      if (!all.length) return '<div style="padding:26px 10px;text-align:center;color:var(--wtx)"><b style="font-size:15px">还没有每日推荐留档</b><div style="margin-top:8px;font-size:11px;line-height:1.7;opacity:.65">板块强度里的正式候选首次入榜后，会在这里记下日期、时间、涨幅和板块。<br>历史旧记录也会保留；旧记录没有的时间和涨幅不补造。</div></div>';
+      var all = recWatchRowsJL(), today = localDay(Date.now()), todayRows = all.filter(function (e) { return e.day === today; });
+      var latest = all[0], status = todayRows.length ? "今日入榜 " + todayRows.length + " 只 · 最近入榜 " + recTimeJL(todayRows[0].at) : "今日无新增" + (latest ? " · 最近入榜 " + latest.day + " " + recTimeJL(latest.at) : "");
+      var checkTs = S.day === today ? Math.max(+S.at || 0, S.bkq && +S.bkq.t || 0) : 0;
+      if (checkTs) status += " · 最近更新 " + recTimeJL(checkTs);
+      var statusHtml = '<div style="margin:2px 2px 8px;padding:7px 9px;border:1px solid var(--wln);border-radius:9px;color:var(--wtx);font-size:11px;font-weight:700;line-height:1.6">' + esc(status) + '<div style="font-size:9.5px;font-weight:400;opacity:.62">只按正式候选真实留档统计；无新增不拿旧推荐凑数</div></div>';
+      if (!all.length) return statusHtml + '<div style="padding:26px 10px;text-align:center;color:var(--wtx)"><b style="font-size:15px">还没有每日推荐留档</b><div style="margin-top:8px;font-size:11px;line-height:1.7;opacity:.65">板块强度里的正式候选首次入榜后，会在这里记下日期、时间、涨幅和板块。<br>历史旧记录也会保留；旧记录没有的时间和涨幅不补造。</div></div>';
       var master = lsGet("jl_rec_v1") || {}, shown = all.slice(0, 30), lastDay = "", body = "";
       shown.forEach(function (e) {
         var m = master[e.c] || {}, stat = pickStatsJL(e.c, e), exists = false;
@@ -1640,7 +1676,7 @@
           '<div style="display:flex;align-items:center;margin-top:5px"><button data-wrec-open="' + esc(e.c) + '" style="border:0;background:transparent;color:var(--wtx);font-size:11px;padding:0">看K线 ›</button>' +
           (exists ? '<span style="margin-left:auto;font-size:10px;opacity:.58">已在自选/持仓</span>' : '<button data-wrec-add="' + esc(e.c) + '" data-n="' + esc(e.n || e.c) + '" data-p="' + e.pr + '" data-pc="' + (e.p != null && isFinite(e.p) ? e.p : 0) + '" style="margin-left:auto;border:1px solid var(--wln);border-radius:7px;background:var(--wpn);color:var(--wtx);font-size:11px;padding:4px 10px">＋加入观察</button>') + '</div></article>';
       });
-      return '<div style="padding:3px 2px 8px;font-size:10px;line-height:1.6;color:var(--wtx);opacity:.65">按日正式留档，最多60天；同一股票当天重复出现只记第一次。推荐后累计按该次推荐价计算，不代表收益承诺。</div>' + body +
+      return statusHtml + '<div style="padding:3px 2px 8px;font-size:10px;line-height:1.6;color:var(--wtx);opacity:.65">按日正式留档，最多60天；同一股票当天重复出现只记第一次。推荐后累计按该次推荐价计算，不代表收益承诺。</div>' + body +
         (all.length > shown.length ? '<div style="padding:10px;text-align:center;font-size:11px;color:var(--wtx);opacity:.65">仅列最近30条 · 共' + all.length + '条</div>' : '');
     } catch (e) { return '<div style="padding:20px;color:var(--wtx)">每日推荐读取失败：' + esc(e && e.message || e) + '</div>'; }
   };
@@ -1931,6 +1967,13 @@
       var r = S.myq && S.myq.m[String(code)]; return r ? myTag({ code: code }, r) : null;
     } catch (e) { return null; }
   };
+  function surgeKindText(x) {
+    if (x.kind === "strong") return "🔥强势" + fmtPct(x.bp);
+    if (x.kind === "fund") return "💰资金先进 " + fmtFund(x.f);
+    if (x.kind === "out") return "⚠" + OUTN[outTierOf(x)] + " " + fmtFund(x.f);
+    if (x.kind === "decay") return "⚠退潮前兆";
+    return "⚡急拉+" + (x.d2 || x.d).toFixed(1) + "点";
+  }
   function surgeHtml() {
     var L = (S.surges || []).slice().sort(function (x, y) { return (y.t2 || y.t) - (x.t2 || x.t); });
     if (!L.length) return sheetDays().length ? '<div data-jlrev="1" style="font-size:10.5px;color:#fff;font-weight:700;padding:4px 2px 6px;text-decoration:underline">今天还没有板块提醒 · 往日提醒复盘 ›</div>' : "";
@@ -1939,9 +1982,9 @@
     return '<div style="padding:7px 9px 5px;margin:2px 0 6px;border-radius:9px;background:rgba(255,84,89,.1);border:1px solid rgba(255,84,89,.55)"><div style="display:flex;font-size:11.5px;color:#ff7a7e;font-weight:800;margin-bottom:2px">⚡ 今天的板块提醒<span data-jlrev="1" style="margin-left:auto;font-size:10.5px;color:#fff;text-decoration:underline">按日期复盘 ›</span></div>' +
       L.map(function (x) {
         var on = x.sec === open && x === L.filter(function (y) { return y.sec === open; })[0], now = curA[x.sec], fund = x.kind === "fund";
-        return '<div data-jlsg="' + esc(x.sec) + '" style="display:flex;align-items:center;gap:7px;font-size:11px;color:#fff;font-weight:600;line-height:2"><span style="flex:0 0 40px;opacity:.9">' + hhmm(x.t2 || x.t) + '</span><b style="color:#ffd21f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%">' + esc(x.sec) + '</b><span style="font-size:10px;white-space:nowrap;color:' + (fund ? "#ffd21f" : x.kind === "out" ? "#2fd18b" : "#ff7a7e") + '">' + (x.kind === "strong" ? "🔥强势" + fmtPct(x.bp) : fund ? "💰资金先进 " + fmtFund(x.f) : x.kind === "out" ? "⚠" + OUTN[outTierOf(x)] + " " + fmtFund(x.f) : "⚡急拉+" + (x.d2 || x.d).toFixed(1) + "点") + '</span><span style="margin-left:auto;color:' + ((now != null ? now : x.a || 0) >= 0 ? "#ff5459" : "#2fd18b") + '">' + (now != null ? "现" + fmtPct(now) : x.a != null ? fmtPct(x.a) : "") + '</span><span style="font-size:10px;opacity:.8">' + (on ? "▾" : "▸") + "</span></div>" +
+        return '<div data-jlsg="' + esc(x.sec) + '" style="display:flex;align-items:center;gap:7px;font-size:11px;color:#fff;font-weight:600;line-height:2"><span style="flex:0 0 40px;opacity:.9">' + hhmm(x.t2 || x.t) + '</span><b style="color:#ffd21f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%">' + esc(x.sec) + '</b><span style="font-size:10px;white-space:nowrap;color:' + (fund ? "#ffd21f" : x.kind === "out" ? "#2fd18b" : "#ff7a7e") + '">' + surgeKindText(x) + '</span><span style="margin-left:auto;color:' + ((now != null ? now : x.a || 0) >= 0 ? "#ff5459" : "#2fd18b") + '">' + (now != null ? "现" + fmtPct(now) : x.a != null ? fmtPct(x.a) : "") + '</span><span style="font-size:10px;opacity:.8">' + (on ? "▾" : "▸") + "</span></div>" +
           (on ? '<div style="padding:0 0 4px 6px;border-left:2px solid rgba(255,84,89,.5);margin-left:4px">' + stkList(x.sec) + "</div>" : "");
-      }).join("") + '<div style="font-size:9.5px;color:rgba(255,255,255,.6);font-weight:600;line-height:1.5">⚡急拉＝30个交易分钟里板块平均涨幅抬≥1.5个点、现平均≥+1%、六成以上在涨<br>💰资金先进＝主力净流入≥3亿且占成交≥6%，板块涨幅在−1.5%～+1.5%<br>⚠钱在走（主力净流出≥5000万）＝拉高在出（涨≥2%、占成交≤−2%）／不涨在出（涨0～2%、≤−3%）／跌着在出（下跌、≤−3%）<br>只提醒当天真火的：我盯的 + 今天强度前20 + 今天主力流入前20 + 近3天强势的（跑路也报）。都是初值，未回测</div></div>'; /* 11-12: 图例补上微涨/跌着出货两条新路径 */
+      }).join("") + '<div style="font-size:9.5px;color:rgba(255,255,255,.6);font-weight:600;line-height:1.5">⚡急拉＝30个交易分钟里板块平均涨幅抬≥1.5个点、现平均≥+1%、六成以上在涨<br>💰资金先进＝主力净流入≥3亿且占成交≥6%，板块涨幅在−1.5%～+1.5%<br>⚠钱在走（主力净流出≥5000万）＝拉高在出（涨≥2%、占成交≤−2%）／不涨在出（涨0～2%、≤−3%）／跌着在出（下跌、≤−3%）<br>强势/资金先进沿用原关注范围；钱在走覆盖今日主力流出榜，弱板块不再漏。退潮前兆也入本汇总。阈值未改，未回测</div></div>'; /* 11-12: 图例补上微涨/跌着出货两条新路径 */
   }
   /* jl-fund: 资金看板——9:15竞价起就有; 埋伏候选=资金在进但还没怎么涨, 假拉=涨了但主力在出 */
   /* 11-09 用户: 资金最强榜按时间记下来——几点进榜、在榜多久、连续上榜几天。每次板块资金刷新(3分钟, 同一份数据, 零新增请求)记一笔前8; 存 jl_fundtop_v1 {day:{lt, ns, s:{板块:{a首次,z最近,n次数,b最好名次}}}} 留30天 */
@@ -2063,7 +2106,7 @@
     if (hasAna && S.review) sub = "复盘 " + S.dispDay + (S.lead ? " · 主攻 " + S.lead : "");
     var sgL = (S.surges || []).slice().sort(function (x, y) { return (y.t2 || y.t) - (x.t2 || x.t); }), sg0 = sgL[0];
     var sgHot = !!(sg0 && S.live && Date.now() - (sg0.t2 || sg0.t) < 40 * 60e3);
-    if (sg0 && S.live) sub = (sg0.kind === "strong" ? "🔥" + sg0.sec + " 强势 " : sg0.kind === "fund" ? "💰" + sg0.sec + " 资金先进 " : sg0.kind === "out" ? "⚠" + sg0.sec + " " + OUTN[outTierOf(sg0)] + " " : "⚡" + sg0.sec + " 急拉 ") + hhmm(sg0.t2 || sg0.t) + (sgL.length > 1 ? " 等" + sgL.length + "个" : ""); /* 11-12: 有提醒时手柄只显示提醒(不再拼"最强"尾巴, 两条拼一起必截断成省略号) */
+    if (sg0 && S.live) sub = (sg0.kind === "strong" ? "🔥" + sg0.sec + " 强势 " : sg0.kind === "fund" ? "💰" + sg0.sec + " 资金先进 " : sg0.kind === "out" ? "⚠" + sg0.sec + " " + OUTN[outTierOf(sg0)] + " " : sg0.kind === "decay" ? "⚠" + sg0.sec + " 退潮前兆 " : "⚡" + sg0.sec + " 急拉 ") + hhmm(sg0.t2 || sg0.t) + (sgL.length > 1 ? " 等" + sgL.length + "个" : ""); /* 11-12: 有提醒时手柄只显示提醒(不再拼"最强"尾巴, 两条拼一起必截断成省略号) */
     try {   /* 12-03 断流说一声: 交易时段板块资金超过400秒没更新 */
       var _d = new Date(), _wd = _d.getDay(), _hm = _d.getHours() * 100 + _d.getMinutes(), _qt = S.bkq && S.bkq.t;
       if (_wd >= 1 && _wd <= 5 && _hm >= 920 && _hm <= 1505 && !(_hm > 1130 && _hm < 1300) && (!_qt || Date.now() - _qt > 400e3)) {
