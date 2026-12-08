@@ -19,6 +19,7 @@
 (function (global) {
   "use strict";
   /* 12-08：恢复资金背离/弱板块/退潮汇总；阈值不变。资金信号只核自身日期，不再被个股强度样本断流连带关闭。 */
+  /* 12-08b：昨日复盘不再连坐关闭今日资金候选；复盘态只用当日资金榜，不沿用昨日强度阶段。 */
 
   /* ============ 纯核心(Node测试可达, 零DOM/IDB依赖) ============ */
   var CORE = {
@@ -1782,7 +1783,11 @@
   function pickRecHtml() {
     /* 11-05 用户: 别做成PDF/小字, 要像App——左右滑大卡: 大数字(轮动第N天/累计涨幅/今日涨幅)+大按钮行; 涨停(连板)也列, 标"排队难买"
        板块=昨日收盘阶段为萌芽/启动/加速(没退潮)且主力没出逃; 盘前(无今日数据)就是"昨日收盘段"的早盘候选。规则是初值, 未回测 */
-    var A = S.ana; if (!A || S.review) return "";
+    var A = S.ana || {};
+    /* 12-08b: 复盘只屏蔽昨日强度候选，不连坐屏蔽今日资金候选；资金必须与本机今日、模块交易日同日。 */
+    var fundOn = !!(S.bkq && S.bkq.m && S.bkq.t && S.day === localDay(Date.now()) && localDay(S.bkq.t) === S.day);
+    if (S.review && !fundOn) return "";
+    if (!Object.keys(A).length && !fundOn) return "";
     var lb = {}; try { var yd = lsGet("jinlin_yd_v1"), pl = yd && yd.zt && yd.zt.pool || []; pl.forEach(function (r) { if (r && r.c) lb[String(r.c)] = +r.lbc || 0; }); } catch (e) {}
     var inRank = {}; ((S.last && S.last.ranked) || []).forEach(function (r, i) { inRank[r.sector] = i; });
     /* 11-05 打法总纲②(依据回测): 板块内涨停>=2只+龙头没断板加分; 龙头(昨日>=3连板)今天断板→不推(回测板块次日-1.63%); 连续强势>=3天标"后面偏回落"并扣分(回测后3日超额-0.55%) */
@@ -1796,20 +1801,20 @@
     var brokeL = [];
     /* 11-08 用户: 9:15起资金就有方向——有今天板块资金(bkq, 竞价起3分钟一刷)时: 资金只看今天实时, 主力净额<0或查不到都不推;
        板块=阶段(萌芽/启动/加速) ∪ 今天主力净流入前20(剔融资融券/股通等非题材板块), 综合分=今天主力流入排名为主+阶段为辅; 前5板块×每板块前3只; 涨停不进推荐; ST在memPack已剔。权重初值, 未回测 */
-    var fundOn = !!(S.bkq && S.bkq.m), JUNK = /融资融券|股通|昨日|MSCI|富时|标普|证金|重仓|QFII|次新|高送转|创业板综|央视|红利|小盘|大盘|中盘|低价|高价|破净|摘帽|壳资源|预增|预亏|预盈|扭亏|减亏|亏损|热股|ST股|AB股|含H股|含GDR|转债|百元股|微盘|基金|社保|养老金|上证|深证|中证|沪深|HS300/;
+    var JUNK = /融资融券|股通|昨日|MSCI|富时|标普|证金|重仓|QFII|次新|高送转|创业板综|央视|红利|小盘|大盘|中盘|低价|高价|破净|摘帽|壳资源|预增|预亏|预盈|扭亏|减亏|亏损|热股|ST股|AB股|含H股|含GDR|转债|百元股|微盘|基金|社保|养老金|上证|深证|中证|沪深|HS300/;
     var finRank = {}, cand = {}, covered = {};
     if (fundOn) Object.keys(S.bkq.m).filter(function (k) { var q = S.bkq.m[k]; return q && q.f > 0 && !JUNK.test(k); }).sort(function (a, b) { return (S.bkq.m[b].fr || 0) - (S.bkq.m[a].fr || 0); }).forEach(function (k, i) { finRank[S.bkq.m[k].c] = i; }); /* 11-08 回测: 按主力净额排(大票板块占便宜)次日超额-0.09%, 按净占比排+阶段为主 +0.27% → 用占比 */
-    Object.keys(A).forEach(function (k) { var c = A[k].cur; if (c && c.k >= 1 && c.k <= 3) { cand[k] = 1; var q = bkqOf(k); if (q) covered[q.c] = 1; } });
+    if (!S.review) Object.keys(A).forEach(function (k) { var c = A[k].cur; if (c && c.k >= 1 && c.k <= 3) { cand[k] = 1; var q = bkqOf(k); if (q) covered[q.c] = 1; } });
     if (fundOn) Object.keys(S.bkq.m).forEach(function (k) { var q = S.bkq.m[k], r = finRank[q.c]; if (r != null && r < 20 && !covered[q.c] && !cand[k]) { cand[k] = 1; covered[q.c] = 1; } });
     var secs = Object.keys(cand).map(function (k) {
-      var c = A[k] && A[k].cur || null, q = bkqOf(k), sg = q ? CORE.fundSig(q, c ? c.avg : q.p) : null, ot = outToday(k), ld = c ? leaderOf(k) : null;
+      var c = !S.review && A[k] ? A[k].cur : null, q = bkqOf(k), sg = q ? CORE.fundSig(q, c ? c.avg : q.p) : null, ot = outToday(k), ld = c ? leaderOf(k) : null;
       var bad = !!(ot || (sg && sg.k === "out") || (q && isFinite(q.f) && q.f < 0) || (fundOn && !(q && q.f > 0)));
       if (ld && ld.broke) { bad = true; brokeL.push(k + "(" + ld.n + ld.l + "板断)"); }
       var stg = c ? (c.k === 3 ? 3 : c.k === 2 ? 2 : 1) * 10 - (c.rank == null ? 20 : c.rank) * 0.3 + (c.zt >= 2 ? 8 : 0) + (ld && !ld.broke ? 6 : 0) - ((c.streak || 0) >= 3 ? 8 : 0) : 0;
       var fr = q ? finRank[q.c] : null, fs = fundOn ? (fr != null ? 10 * (1 - Math.min(fr, 40) / 40) : 0) : (q && q.f > 0 ? 5 : 0); /* 11-08 回测(东财587板块·120天): 资金权重10最好, 40反而跑输 */
       return { k: k, c: c, q: q, bad: bad, ot: ot, ld: ld, sc: stg + fs, fr: fr };
     }).filter(function (o) { return !o.bad; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 5);
-    var conflict = Object.keys(A).filter(function (k) { return outToday(k) && A[k].cur && A[k].cur.k >= 1 && A[k].cur.k <= 3; }).slice(0, 3);
+    var conflict = S.review ? [] : Object.keys(A).filter(function (k) { return outToday(k) && A[k].cur && A[k].cur.k >= 1 && A[k].cur.k <= 3; }).slice(0, 3);
     var cards = "", n = 0, recN = 0;
     secs.forEach(function (o) {
       var m = S.mem[o.k];
