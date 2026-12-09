@@ -20,6 +20,8 @@
   "use strict";
   /* 12-08：恢复资金背离/弱板块/退潮汇总；阈值不变。资金信号只核自身日期，不再被个股强度样本断流连带关闭。 */
   /* 12-08b：昨日复盘不再连坐关闭今日资金候选；复盘态只用当日资金榜，不沿用昨日强度阶段。 */
+  /* 12-08c：15点后当天收盘复盘与是否有排名解耦；实时手柄去墙钟日期，无排名显示样本不足。 */
+  /* 12-08e：收盘后补记强势/急拉且不弹窗；收起态仍完成正式候选留档。 */
 
   /* ============ 纯核心(Node测试可达, 零DOM/IDB依赖) ============ */
   var CORE = {
@@ -554,10 +556,13 @@
     var fin = function (pastDays) {
       try {
         var days = pastDays.map(function (d) { return { day: d, m: S.hc[d] || {} }; }).filter(function (d) { return Object.keys(d.m).length; });
-        var tm = dayMapOf(S.last && S.last.recs), hasRank = Object.keys(tm).some(function (k) { return tm[k].rank != null; });
-        S.review = !hasRank && days.length > 0; /* 当日无强度排名(休市/夜间/数据旧): 不隐藏, 退到最近一个有快照的交易日复盘 */
-        if (!S.review) days.push({ day: S.day, m: tm });
-        if (!days.length) { S.ana = null; S.days = []; return cb(); }
+        var tm = dayMapOf(S.last && S.last.recs), hasRank = Object.keys(tm).some(function (k) { return tm[k].rank != null; }), hasDay = Object.keys(tm).length > 0;
+        var nd = new Date(), nowDay = localDay(nd.getTime()), hm = nd.getHours() * 100 + nd.getMinutes(), wd = nd.getDay(), openDay = wd >= 1 && wd <= 5;
+        try { if (typeof window.__jlTradingDayJL === "function") { var cal = window.__jlTradingDayJL(nowDay); if (cal === true || cal === false) openDay = cal; } } catch (eCal) {}
+        var eodToday = S.day === nowDay && openDay && hm >= 1500;
+        S.review = eodToday || S.day !== nowDay || (!hasRank && days.length > 0); /* 收盘与排名解耦：当天15点后复盘当天；无排名不再退回12-03/12-04 */
+        if (hasRank || eodToday || (S.day !== nowDay && hasDay) || (!days.length && (hasDay || openDay))) days.push({ day: S.day, m: tm });
+        if (!days.length) { S.ana = null; S.days = []; S.dispDay = ""; return cb(); }
         S.days = days; S.dispDay = days[days.length - 1].day;
         S.nHist = days.length - 1;
         var i = days.length - 1, ana = {};
@@ -921,8 +926,8 @@
   function bkStrongCheck() {
     try {
       if (!S.bkq || !S.bkq.m) return;
-      var now = S.bkq.t, wd = new Date(now).getDay(), hm = new Date(now).getHours() * 100 + new Date(now).getMinutes();
-      if (wd < 1 || wd > 5 || hm < 935 || hm > 1500 || (hm > 1130 && hm < 1300) || localDay(now) !== S.day) return;
+      var now = S.bkq.t, wd = new Date(now).getDay(), hm = new Date(now).getHours() * 100 + new Date(now).getMinutes(), inSess = hm >= 935 && hm <= 1500 && !(hm > 1130 && hm < 1300);
+      if (wd < 1 || wd > 5 || hm < 935 || (hm > 1130 && hm < 1300) || localDay(now) !== S.day) return; /* 12-08e: 与资金/退潮同口径，收盘后补记强势和急拉，但不拿旧交易日凑数 */
       var q = S.bkq.m, names = Object.keys(q).filter(function (k) { return !FJ_.test(k) && q[k] && isFinite(q[k].p); });
       var cur = { t: now, m: {}, f: {} }; names.forEach(function (k) { cur.m[k] = q[k].p; if (isFinite(q[k].f)) cur.f[k] = q[k].f; }); /* 11-13: 顺带记主力净额, 给「钱在走」算加速/放缓 */
       if (!S.bh || S.bhDay !== S.day) { S.bh = []; S.bhDay = S.day; }
@@ -953,7 +958,7 @@
       try { localStorage.setItem("jl_secsurge_v1", JSON.stringify(st)); } catch (e) {} histSave(st.d, st.list);
       S.surges = st.list; S.sgOpen = fresh[0].sec;
       memOf(fresh[0].sec).then(function () { paint(); });
-      if (!document.hidden) showSurge(fresh[0], fresh.length - 1);
+      if (!document.hidden && inSess) showSurge(fresh[0], fresh.length - 1); /* 收盘后只补记，不自动弹窗 */
     } catch (e) {}
   }
   /* 资金先进 / 主力在出: 每个板块每种一天提醒一次(9:30–15:00), 都会弹(旧注释说"主力在出不单独弹"已过时) */
@@ -961,8 +966,8 @@
     try {
       if (!S.bkq || !S.bkq.m) return;
       /* 12-08: fundSig 已统一用东财实时 q.p，资金信号只核自身日期；个股强度样本断流不再连坐关闭。 */
-      var hm = hmNow(), wd = new Date().getDay();
-      if (!force && (wd < 1 || wd > 5 || hm < 925 || hm > 1500 || localDay(Date.now()) !== S.day || localDay(S.bkq.t) !== S.day)) return; /* 9:25起；强度样本与资金样本都不得混日 */
+      var hm = hmNow(), wd = new Date().getDay(), inSess = wd >= 1 && wd <= 5 && hm >= 925 && hm <= 1500;
+      if (!force && (wd < 1 || wd > 5 || hm < 925 || localDay(Date.now()) !== S.day || localDay(S.bkq.t) !== S.day)) return; /* 9:25起；收盘后也补算，强度样本与资金样本都不得混日 */
       var st = sgStore(), fresh = [];
       if (!S.heldSecs || S.heldSecsDay !== S.day) { try { S.heldSecs = CORE.heldSecMap(); } catch (e) { S.heldSecs = {}; } S.heldSecsDay = S.day; } /* 11-12修: 首轮 scopeOf 还没跑, 持仓板块漏查 */
       var cand = Object.keys(S.ana || {}), seen = {}; cand.forEach(function (k) { seen[CORE.unalias(k)] = 1; });
@@ -988,7 +993,7 @@
       try { localStorage.setItem("jl_secsurge_v1", JSON.stringify(st)); } catch (e) {} histSave(st.d, st.list);
       S.surges = st.list; S.sgOpen = fresh[0].sec;
       memOf(fresh[0].sec).then(function () { paint(); if (POPS && POPS.classList.contains("on") && POPS.getAttribute("data-sec") === fresh[0].sec) showSurge(fresh[0], fresh.length - 1, true); });
-      if (!document.hidden) showSurge(fresh[0], fresh.length - 1);
+      if (!document.hidden && (force || inSess)) showSurge(fresh[0], fresh.length - 1);
     } catch (e) {}
   }
   function flowOf(sec) {
@@ -1310,8 +1315,8 @@
   function decayCheck() {
     try {
       if (!S.live || !S.days || !S.days.length || document.hidden) return;
-      var wd = new Date().getDay(), hm = hmNow();
-      if (wd < 1 || wd > 5 || hm < 935 || hm > 1500 || localDay(Date.now()) !== S.day) return; /* 12-04: 与资金提醒统一到收盘 */
+      var wd = new Date().getDay(), hm = hmNow(), inSess = wd >= 1 && wd <= 5 && hm >= 935 && hm <= 1500;
+      if (wd < 1 || wd > 5 || hm < 935 || localDay(Date.now()) !== S.day) return; /* 12-08: 收盘后补记退潮，但不弹夜间提醒 */
       var st = sgStore(), i = S.days.length - 1, seen = lsGet("jl_decay_seen_v1") || {};
       if (seen.d !== S.day) seen = { d: S.day, k: {} };
       var put = [], ch = false;
@@ -1336,7 +1341,7 @@
         put.forEach(function (x) { if (!st.list.some(function (y) { return y.sec === x.sec && y.kind === "decay"; })) st.list.push(x); });
         try { localStorage.setItem("jl_secsurge_v1", JSON.stringify(st)); } catch (e) {}
         histSave(st.d, st.list); S.surges = st.list; /* 12-08: 原只弹窗不入汇总，导致打开列表看不到 */
-        S.decayPop = put; try { showDecay(put); } catch (e) {}
+        S.decayPop = put; if (inSess) { try { showDecay(put); } catch (e) {} }
       }
       paint();
     } catch (e) {}
@@ -1535,6 +1540,7 @@
   /* 11-09 首页「今天主线」: 给 jlv2 温度卡用——主攻/资金最强/推荐卡板块, 只读现成数据 */
   function mainLineJL() {
     var out = [], A = S.ana || {}, D = S.days || [], seen = {};
+    if (S.review || S.day !== localDay(Date.now())) return { list: [], day: localDay(Date.now()), review: true, reviewDay: S.dispDay || S.day || "" };
     var stg = function (sec) { var a = A[sec]; if (!a || !a.cur.k) return null; var run = D.length ? CORE.stageRun(D, D.length - 1, sec) : null, g = run ? CORE.runGain(D, D.length - 1, sec, run.n) : null; return { st: CORE.STAGES[a.cur.k], n: run ? run.n : 1, g: run && run.n >= 2 ? g : null, avg: a.cur.avg }; };
     if (S.lead && A[S.lead]) { out.push({ sec: S.lead, kind: "主攻", s: stg(S.lead) }); seen[S.lead] = 1; }
     var q = S.bkq && S.bkq.m, H = lsGet("jl_fundtop_v1") || {}, td = H[localDay(Date.now())] || {};
@@ -1823,7 +1829,11 @@
     var cards = "", n = 0, recN = 0;
     secs.forEach(function (o) {
       var m = S.mem[o.k];
-      if (!m) { if (!S.recAsk) S.recAsk = {}; if (!S.recAsk[o.k]) { S.recAsk[o.k] = 1; memOf(o.k).then(function () { paint(); }); } return; }
+      if (!m || (m.err && Date.now() - (m.recRetryAt || 0) > 20000)) {
+        if (m) m.recRetryAt = Date.now();
+        if (!S.memP[o.k]) memOf(o.k).then(function () { paint(); });
+      }
+      if (!m) return; /* 12-08d: 首次成分请求失败保留重试；资金恢复后不再被recAsk永久挡住 */
       setTimeout(function () { try { recWavePrime(o.k, m); } catch (e) {} }, 0); /* 只给最终入选板块补日K，不为普通成分列表增加请求 */
       var early = hmNow() >= 915 && hmNow() < 930; /* 竞价段个股主力净额多为0, 放宽成>=0, 再按涨幅 */
       var all = (m.list || []), buy = all.filter(function (x) { return recStockOkJL(x, early); }).sort(function (a, b) { return recStockScoreJL(b) - recStockScoreJL(a) || (a.p - b.p); }).slice(0, 2), zts = o.c && o.c.k >= 2 && o.c.k <= 3 ? all.filter(function (x) { return x.zt; }).slice(0, 5) : []; /* 11-08 用户: 真启动的好板块(阶段启动/加速+今天资金在进)才带涨停股, 标排队难买, 看一下也行 */
@@ -2107,13 +2117,13 @@
     if (DRAG.on) return; /* jl-C: 拖拽中不重建DOM(手柄监听会丢), 60s下一轮补刷 */
     var R = ensureRoot();
     var has = !!(S.last && S.day);
-    var sub = has ? (S.day + " · 强度样本 · " + (S.at ? "数据时点 " + new Date(+S.at).toTimeString().slice(0, 5) : "暂无数据")) : "暂无强度数据"; if (S.err) sub += " · 本轮刷新失败·保留上轮"; /* jl-1166c: 明确这是强度样本，不是板块资金状态 */
+    var sub = has ? ("强度样本" + (S.at ? " · 数据时点 " + new Date(+S.at).toTimeString().slice(0, 5) : " · 暂无数据")) : "暂无强度数据"; if (S.err) sub += " · 本轮刷新失败·保留上轮"; /* jl-1166c: 实时手柄不拿今天日期充当标题，只保留数据时点 */
     if (has && S.last.ranked && S.last.ranked.length) { /* jl-1208: 有排名时手柄直接报最强两个板块——抽屉不打开也看得到有没有内容、谁最强 */
       var _rr = S.last.ranked, _r0 = _rr[0], _r1 = _rr[1], _a0 = _r0.factors && _r0.factors.avgPct, _tt = S.at;
       sub = "最强" + (_a0 && _a0.state === "ok" && _a0.raw < 0 ? "（全线跌·最抗跌）" : "") + " " + _r0.sector + (_a0 && _a0.state === "ok" ? " " + fmtPct(_a0.raw) : "") + (_r1 ? " · " + _r1.sector : "") + (_tt ? " · " + new Date(+_tt).toTimeString().slice(0, 5) : ""); /* 11-12: 榜一是负数时标注这是最抗跌, 不然像显示错了 */
     }
     var hasAna = !!(S.ana && Object.keys(S.ana).length);
-    if (hasAna && S.review) sub = "复盘 " + S.dispDay + (S.lead ? " · 主攻 " + S.lead : "");
+    if (S.review && S.dispDay) sub = "复盘 " + S.dispDay + (S.lead ? " · 主攻 " + S.lead : "");
     var sgL = (S.surges || []).slice().sort(function (x, y) { return (y.t2 || y.t) - (x.t2 || x.t); }), sg0 = sgL[0];
     var sgHot = !!(sg0 && S.live && Date.now() - (sg0.t2 || sg0.t) < 40 * 60e3);
     if (sg0 && S.live) sub = (sg0.kind === "strong" ? "🔥" + sg0.sec + " 强势 " : sg0.kind === "fund" ? "💰" + sg0.sec + " 资金先进 " : sg0.kind === "out" ? "⚠" + sg0.sec + " " + OUTN[outTierOf(sg0)] + " " : sg0.kind === "decay" ? "⚠" + sg0.sec + " 退潮前兆 " : "⚡" + sg0.sec + " 急拉 ") + hhmm(sg0.t2 || sg0.t) + (sgL.length > 1 ? " 等" + sgL.length + "个" : ""); /* 11-12: 有提醒时手柄只显示提醒(不再拼"最强"尾巴, 两条拼一起必截断成省略号) */
@@ -2135,6 +2145,7 @@
         oldHandle.insertBefore(oldBadge, oldSummary);
       } else if (!unread && oldBadge) oldBadge.remove();
       R.classList.toggle("surge", sgHot);
+      pickRecHtml(); /* 12-08e: 收起态只跳过DOM重排，不跳过正式候选留档；成分可由推荐/我盯的任一链路到账 */
       return;
     }
     /* ===== 11-12 用户: 抽屉重排成 3 张卡 =====
@@ -2144,7 +2155,7 @@
        配色不动, 只剩卡内分区 .jlsh; 急拉弹窗 surgeHtml 仍独立(它是浮层不是卡) */
     var surge = surgeHtml();
     var ld = (S.lead && S.ana && S.ana[S.lead]) ? S.lead : null; /* 11-12: paint 里要用主攻名(卡片右上) */
-    var c1 = "", c2 = "", c3 = "";
+    var c1 = "", c2 = "", c3 = pickRecHtml() + trkHtml() + pickTableHtml() + pickerHtml();
     var c1head = "", c2head = "", c3head = "";
     if (has) {
       var o = S.last, rk = o.ranked.slice(0, 8);
@@ -2157,8 +2168,10 @@
       if (slTxt.length) c1 += '<div class="jf" style="color:#ffd84a">⚠ ' + esc(slTxt.join("、")) + "还是旧日子的数据，没算进来</div>";
       if (rk.length) {
         c1 += '<div class="jlsh"><b>现在最强的板块</b><i>按强度排名</i></div>' + rk.map(function (r, i) { return secRow(r, i); }).join("");
+      } else if (S.review && S.dispDay === S.day) {
+        c1 += '<div class="jf">今日个股强度样本不足，暂不排名；当天收盘复盘在下方。</div>';
       } else if (hasAna && S.review) {
-        c1 += revRank();
+        c1 += '<div class="jf">今日个股强度样本不足，暂不排名；最近交易日排名已移到下方复盘。</div>';
       } else {
         c1 += '<div class="jf">现在股票太少，还排不出强弱（等数据多一些会自动出来）</div>';
       }
@@ -2166,16 +2179,17 @@
       c1head = has ? (S.at ? "数据时点 " + new Date(+S.at).toTimeString().slice(0, 5) : "") : "";
 
       /* ---------- ② 复盘 ---------- */
-      c2 = decayBoardHtml() + heatHtml();
+      var rr = S.review ? revRank() : "";
+      c2 = rr + decayBoardHtml() + heatHtml();
+      if (S.review && !rr && S.dispDay === S.day) c2 = '<div class="jf">' + esc(S.dispDay) + ' 收盘复盘：当日个股强度样本不足，暂不排名；不借用旧日期或旧排名代替。</div>' + c2;
       c2head = S.review ? "复盘 " + S.dispDay : "";
 
       /* ---------- ③ 推荐跟踪 ---------- */
-      c3 = pickRecHtml() + trkHtml() + pickTableHtml() + pickerHtml();
       c3head = "";
     } else if (hasAna) {
-      c1 = tlHtml() + (S.review ? revRank() : "");
-      c2 = heatHtml();
-      c3 = pickerHtml();
+      c1 = tlHtml();
+      c2 = (S.review ? revRank() : "") + decayBoardHtml() + heatHtml();
+      /* 推荐链已在进入强度分支前统一执行 */
     }
     var body;
     var any = (c1 + c2 + c3).trim();

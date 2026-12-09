@@ -200,7 +200,7 @@
     var po = lsGet("jlv2_pool_v1", null); if (po && po.date === d) S.pool = po;
     var pr = lsGet("jlv2_prem_v1", null); if (pr && pr.date === d) S.prem = pr;
     var at = lsGet("jlv2_atr_v1", null); if (at && at.date === d) S.atr = at;
-    var et = lsGet("jlv2_etf_v1", null); if (et && et.date === d) { S.etf = et.rows && et.rows.length ? et.rows : null; S.etfAt = et.at || ""; } /* jl-1075: 修缓存形状bug——原S.etf=整个对象而renderGjd期望数组, 重载后今日缓存永不生效恒"未到" */
+    var et = lsGet("jlv2_etf_v1", null); if (et && et.rows && et.rows.length) { S.etf = et.rows; S.etfAt = et.at || ""; } /* jl-1075: 缓存形状修；旧日期也可降级展示，renderGjd/买入闸按asOf与isToday识别，不冒充今日 */
     var ho = lsGet("jlv2_hot_v1", null); if (ho) S.hot = ho;
   })();
   function dgText(k, fb) { try { if (window.__jlDg) return window.__jlDg.text(k, fb); } catch (e) {} return fb; } /* jl-1075: 降级卡文本桥(index.html jl-1074模块), 未就绪时回退原文案 */
@@ -1140,7 +1140,7 @@
     }
     var lead = (vtxt ? '<div class="g2v" style="color:' + vcol + '">' + vtxt + "</div>" : "") + (stx ? '<div style="font-size:11px;line-height:1.6;color:#fff">沪深300 ' + pct(stx.p300) + "，" + Math.round(stx.upR) + "% 的股票在涨" + (stx.pcy != null ? "；创业板 " + pct(stx.pcy) : "") + "</div>" : "");
     var body = lead + '<div style="margin-top:6px">' + rows + "</div>" + struct;
-    try { var _gv = _wd0 ? _wd0.today : (e300 && isFinite(e300.today) ? e300.today : NaN); S.__gq = { v: _gv, lab: _wd0 ? "宽基合计" : "300ETF", run: typeof wr !== "undefined" && wr ? wr : (_wd0 ? null : null), vt: vtxt, asOf: _asOf }; } catch (eGq) { S.__gq = null; } /* 11-10 大盘情绪三格用 */
+    try { var _gv = _wd0 ? _wd0.today : (e300 && isFinite(e300.today) ? e300.today : NaN); S.__gq = { v: _gv, lab: _wd0 ? "宽基合计" : "300ETF", run: typeof wr !== "undefined" && wr ? wr : (_wd0 ? null : null), vt: vtxt, asOf: (_wd0 && _wd0.asOf) || (e300 && e300.asOf) || _asOf }; } catch (eGq) { S.__gq = null; } /* 11-10 大盘情绪三格用；今日也明示实际数据日期 */
     return { head: head, sum: '<span class="jsum">' + alertDot + sumParts.join('<span style="color:#FFFFFF">·</span>') + '</span>', body: body };
   }
   function renderYd() {
@@ -1422,10 +1422,10 @@
     var tG = '<div class="mtK">国家队</div>';
     if (G2 && isFinite(G2.v)) {
       var gc = G2.v >= 0 ? "#ff5459" : "#1fdc93", r = G2.run;
-      tG += '<div class="mtV" style="color:' + gc + '">' + yi(G2.v) + "</div>" + (r && r.n ? pill("连" + (r.sg > 0 ? "入" : "出") + " " + r.n + " 天", r.sg > 0 ? "#e0383e" : "#109a68") : pill(G2.v >= 0 ? "流入" : "流出", G2.v >= 0 ? "#e0383e" : "#109a68")) + '<div class="mtM">' + esc(G2.vt || G2.lab) + (G2.asOf ? " · 截至" + String(G2.asOf).slice(5) : "") + "</div>";
+      tG += '<div class="mtV" style="color:' + gc + '">' + yi(G2.v) + "</div>" + (r && r.n ? pill("连" + (r.sg > 0 ? "入" : "出") + " " + r.n + " 天", r.sg > 0 ? "#e0383e" : "#109a68") : pill(G2.v >= 0 ? "流入" : "流出", G2.v >= 0 ? "#e0383e" : "#109a68")) + '<div class="mtM">' + esc(G2.vt || G2.lab) + (G2.asOf ? " · " + (String(G2.asOf) === today() ? "今日 " : "截至 ") + String(G2.asOf).slice(5) : "") + "</div>";
     } else tG += '<div class="mtV">—</div><div class="mtM">ETF资金未到</div>';
     var ml = Q && Q.ml && Q.ml.list && Q.ml.list.length ? Q.ml.list : null;
-    var mainRow = ml ? '<div class="mtMain" data-jlmain="' + esc(ml[0].sec) + '">今天主线 <i>' + ml.slice(0, 3).map(function (o) { return esc(o.sec); }).join(" · ") + "</i>" + (Q.ml.review ? '<small>' + esc(String(Q.ml.day || "").slice(5)) + " 复盘</small>" : "") + "<span>›</span></div>" : "";
+    var mainRow = ml ? '<div class="mtMain" data-jlmain="' + esc(ml[0].sec) + '">今天主线 <i>' + ml.slice(0, 3).map(function (o) { return esc(o.sec); }).join(" · ") + "</i><span>›</span></div>" : (Q && Q.ml && Q.ml.review ? '<div class="mtMain">今天主线 <i>待今日强度样本确认</i>' + (Q.ml.reviewDay ? '<small>最近复盘 ' + esc(String(Q.ml.reviewDay).slice(5)) + '</small>' : '') + '</div>' : "");
     var sum = '<div class="mtTs">' + cell("t", tT) + cell("z", tZ) + cell("g", tG) + "</div>" + mainRow;
     var bd = "";
     if (tab === "t") bd = t.body || '<div style="opacity:.7">采样中…</div>';
@@ -1510,14 +1510,14 @@
       /* 12-07: 日间关闭轮询后，ETF日线可能在收盘后补发；前台页面若仍展示旧交易日，每5分钟补拉一次，拿到当日即停。
          仅补拉既有fetchEtfs，不改金额算法/四只300ETF合计口径；后台标签页不加请求。 */
       var _nd = new Date(n), _nw = _nd.getDay(), _nm = _nd.getHours() * 100 + _nd.getMinutes();
-      var _e0 = S.etf && S.etf[0], _etfStale = !!(_e0 && _e0.asOf && _e0.asOf < today());
+      var _e0 = S.etf && S.etf[0], _etfMissing = !(S.etf && S.etf.some(Boolean)), _etfStale = !!(_e0 && _e0.asOf && _e0.asOf < today());
       var _sn0 = lsGet("jlv2_snap_v1", null), _snapStale = !!(_sn0 && _sn0.td && _sn0.td < today());
       var _mt0 = lsGet("jinlin_mtemp_v1", null), _md0 = _mt0 && _mt0.data;
       var _rowsStale = !!(_md0 && _md0.td && (!Array.isArray(_md0.rows) || !_md0.rows.length || _md0.rowsTd !== today()));
       var _po0 = lsGet("jlv2_pool_v1", null), _poolDay = String(_po0 && _po0.qd || "").replace(/-/g, ""), _poolStale = !!(_poolDay && _poolDay < ymd());
-      if (!document.hidden && _nw >= 1 && _nw <= 5 && _nm > 1505 && _nm <= 2300 && (_etfStale || _snapStale || _poolStale || _rowsStale) && n - (S.etfNightTry || 0) > 5 * 60e3) {
+      if (!document.hidden && _nw >= 1 && _nw <= 5 && _nm > 1505 && _nm <= 2300 && (_etfMissing || _etfStale || _snapStale || _poolStale || _rowsStale) && n - (S.etfNightTry || 0) > 5 * 60e3) {
         S.etfNightTry = n;
-        if (_etfStale) { ETF_HIST.flow = {}; fetchEtfs(function () { paint(); }); } /* 必须越过同阶段旧日线缓存 */
+        if (_etfMissing || _etfStale) { ETF_HIST.flow = {}; fetchEtfs(function () { paint(); }); } /* 缺失/旧日期都补拉，并越过同阶段旧日线缓存 */
         if (_snapStale || _rowsStale) fetchSnap(function () { paint(); }); /* rows旧时也发当前快照，由index既有jl:mtsnap链补全A明细；rows到当日即停 */
         if (_poolStale) fetchPools(function () { paint(); }); /* fetchPools按ymd()实查，不用旧curTd；qd返回当日后板块强度下轮自动换日 */
       }
