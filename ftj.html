@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh"><head><script>(function(){var q=new URLSearchParams(location.search),c=String(q.get('code')||'').toLowerCase(),valid=/^(?:(?:sh|sz|bj)?\d{6})$/.test(c);window.LG_REAL_ENTRY=valid;window.LG_ORDERFLOW_SAMPLE=!valid&&q.get('sample')==='1'})();</script><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<title>流光 · 副图驾驶舱 1205n · 真实价资与完整订单流</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; fill=&#39;%2319191d&#39;/%3E%3Cpath d=&#39;M4 23 11 14l6 4 11-12&#39; fill=&#39;none&#39; stroke=&#39;%2368ead5&#39; stroke-width=&#39;2&#39;/%3E%3C/svg%3E"/><meta name="theme-color" content="#151518"/><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。"/>
+<title>流光 · 副图驾驶舱 1210a · 真实价资与完整订单流</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; fill=&#39;%2319191d&#39;/%3E%3Cpath d=&#39;M4 23 11 14l6 4 11-12&#39; fill=&#39;none&#39; stroke=&#39;%2368ead5&#39; stroke-width=&#39;2&#39;/%3E%3C/svg%3E"/><meta name="theme-color" content="#151518"/><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。"/>
 <!-- ftj.html v1 (11-25) 副图体检: 上传东财/腾讯/通达信/csv 数据(日线·分钟·分时·主力资金) → 每个副图单测 + 汇总(国家队卡式)。
      公式=作战屏/K线表同一份 jl_huo/jl_sx/jl_zd/jl_hy/jl_dk.js + jl_rso.js(拷自 ks.html, tools/bt/ftj_1125/rso_parity.js 0差异)。
      ftj v2 (11-25晚) F-FTJ2 口径新增(全部没回测只显示, 数据只在本机算): ATR(14,Wilder)副图 / 缺口(跳空0.5%=昨收→今开·影线跌回缺口底即补完 + FVG三蜡烛·同K站口径·缺口力度=高度÷ATR14) /
@@ -2259,7 +2259,13 @@ function lvOf(bars) {   /* 有时分 → 看相邻同日K的分钟差; 无 → �
       delete ffPending[code];
       if (rows && rows.length) {
         saveFfCache(code, rows);
-        if (D && D.code === code && !D.ffRaw.length) { D.ffRaw = rows; D.ffSrc = '东财自动日线'; CC = {}; try { localStorage.setItem(SK, JSON.stringify(D)); } catch (e) { } }
+        /* 12-10a: 已有资金(本机缓存/上传文件)时按日期补缺, 不再整包丢弃新拉的日线 */
+        if (D && D.code === code) {
+          var have = {};
+          (D.ffRaw || []).forEach(function (r) { have[String(r.t).slice(0, 8)] = 1; });
+          var add = rows.filter(function (r) { return !have[String(r.t).slice(0, 8)]; });
+          if (add.length) { D.ffRaw = (D.ffRaw || []).concat(add); if (!D.ffSrc) D.ffSrc = '东财自动日线'; CC = {}; try { localStorage.setItem(SK, JSON.stringify(D)); } catch (e) { } }
+        }
       }
       if (D && D.code === code) { D.ffPending = false; draw(); }
     }
@@ -5661,8 +5667,10 @@ function tradeHTML(C,i){
 function signedHTML(v,text){var cl=v>0?'signedPos':v<0?'signedNeg':'signedZero';return '<span class="'+cl+'">'+esc(text)+'</span>'}
 function reasonHTML(x){return esc(x).replace(/([+-]\d+(?:\.\d+)?(?:亿|万|元))/g,function(m){return '<span class="'+(m[0]==='+'?'signedPos':'signedNeg')+'">'+m+'</span>'}).replace(/([+-]\d+(?:\.\d+)?%)/g,function(m){return '<span class="'+(m[0]==='+'?'signedPos':'signedNeg')+'">'+m+'</span>'})}
 function latestDivergenceHTML(C,i){
- var list=divergenceEvents(C,'main')||[],ev=list.filter(function(e){return e.i<=i}).pop(),kind=C.lv==='日'?'日线资金':'分钟资金';
- if(!C.R.ffx||!C.R.ffx.main)return '<div class="latestDivergence"><b>最近背离</b><span>当前周期缺资金，未计算</span></div>';
+ var k=S.flowClass||'main',fName={main:'主力',xl:'超大单',lge:'大单',mid:'中单',sm:'小单'}[k]||'主力';
+ var list=divergenceEvents(C,k)||[],ev=list.filter(function(e){return e.i<=i}).pop(),kind=(C.lv==='日'?'日线':'分钟')+fName;
+ if(!C.R.ffx||!C.R.ffx[k])return '<div class="latestDivergence"><b>最近背离</b><span>当前周期缺'+fName+'资金，未计算</span></div>';
+ if(C.n<26)return '<div class="latestDivergence"><b>最近背离（'+kind+'）</b><span>至少需要 26 根行情，当前只有 '+C.n+' 根</span></div>';
  if(!ev)return '<div class="latestDivergence"><b>最近背离（'+kind+'）</b><span>截至当前时点暂无记录</span></div>';
  return '<div class="latestDivergence"><b>最近背离（'+kind+'）</b><span>'+esc(shortT(ev.t))+' · <span class="'+(ev.k==='顶背离'?'downText':'upText')+'">'+ev.k+'</span> · 距当前 '+(i-ev.i)+' 根 · '+esc(flowDifference(ev))+'</span></div>';
 }
@@ -5675,7 +5683,7 @@ function renderRecent(C,i){
  if(alerts.length)warn='<div class="turnAlerts"><b>当日触发 · 转弱（非持续状态）</b><span>'+alerts.map(function(x){var name=x.split(/[「H]/)[0];return ['三线','趋势','DK','庄控','RSO','主力资金','乖离','三重共振','双模擒妖','暗盘资金','乘风破浪','低位起爆','筹码共振','黑马拉升'].includes(name)?'<button type="button" data-inspect="'+name+'">'+esc(x)+'</button>':esc(x)}).join(' ')+'</span></div>';else warn='<div class="turnAlerts quiet"><b>当日触发 · 转弱（非持续状态）</b><span>当前 K 线无转弱触发。</span></div>';
  if(a.flow5==null)missing='<div class="recentMissing">'+(FTJ.data()&&FTJ.data().ffPending?'正在自动补日线主力资金，拉到后按日期对齐。':'近5根主力净额不完整，资金项未计入。')+'</div>';
  try{var D=FTJ.data();if(D&&D.code)localStorage.setItem('jl_cockpit_state_v1',JSON.stringify({code:D.code,lv:C.lv,end:String(C.B[i].t),at:Date.now(),latest:i===C.n-1,state:a.state,why:a.why,alerts:alerts}))}catch(eShare){}
- $('recentRead').innerHTML=returns+verdictHTML(C,i,a)+tradeHTML(C,i)+warn+state+'<details class="vWhy"><summary>看状态依据</summary>'+basis+missing+'</details>'+divergence
+ $('recentRead').innerHTML=returns+verdictHTML(C,i,a)+divergence+tradeHTML(C,i)+warn+state+'<details class="vWhy"><summary>看状态依据</summary>'+basis+missing+'</details>'
 }
 function verdictHTML(C,i,a){
   var big=a.cl==='bull'?'偏强':a.cl==='bear'?'偏弱':a.cl==='risk'?'防顶':i<20?'—':'震荡';
@@ -5683,9 +5691,10 @@ function verdictHTML(C,i,a){
   var trend='<div class="vCell"><small>趋势 · '+esc(shortT(C.B[i].t))+'</small><b class="recentState '+a.cl+'">'+big+'</b><span>'+esc(a.state)+'</span><span class="trendNext">'+esc(next)+'</span></div>';
   var w=S.wave||{},dv=w.dv,wl=dv==null?'—':Math.round(dv)+' '+(dv>=80?'高位':dv<=20?'低位':'中段');
   var wave='<button type="button" class="vCell" data-wave-open="day"><small>波段位置 · 日线</small><b style="color:'+waveColor(dv)+'">'+wl+'</b>'+(w.svg||'')+'<span>MA20 观察区 '+esc(w.band||'—')+'</span></button>';
-  var k=S.flowClass||'main',list=divergenceEvents(C,k),ev=list&&list.filter(function(e){return e.i<=i;}).pop(),fresh=ev&&i-ev.i<=(C.lv==='日'?5:30),fund,D=FTJ.data(),source=D&&D.ffSrc||'资金';
-  if(fresh){var mx=Math.max(Math.abs(ev.prev),Math.abs(ev.now),1),bar=function(lab,v){return'<div class="vBar"><em>'+lab+'</em><i class="'+(v<0?'out':'into')+'" style="width:'+(Math.abs(v)*100/mx).toFixed(1)+'%"></i><em class="'+(v<0?'downText':'upText')+'">'+money(v)+'</em></div>'};
-    fund='<button type="button" class="vCell" data-inspect="主力资金"><small>资金 · '+esc(shortT(ev.t))+'</small><b class="'+(ev.k==='顶背离'?'downText':'upText')+'">'+ev.k+'</b>'+bar('上次',ev.prev)+bar('这次',ev.now)+'<span>'+esc(flowDifference(ev))+'</span></button>';}
+  var k=S.flowClass||'main',fName={main:'主力',xl:'超大单',lge:'大单',mid:'中单',sm:'小单'}[k]||'主力',list=divergenceEvents(C,k),ev=list&&list.filter(function(e){return e.i<=i;}).pop(),fund,D=FTJ.data(),source=D&&D.ffSrc||'资金';
+  /* 12-10a: 有背离就显示(不再按5根/30根新鲜度隐藏); 没有背离才回落到近5根主力净额 */
+  if(ev){var mx=Math.max(Math.abs(ev.prev),Math.abs(ev.now),1),bar=function(lab,v){return'<div class="vBar"><em>'+lab+'</em><i class="'+(v<0?'out':'into')+'" style="width:'+(Math.abs(v)*100/mx).toFixed(1)+'%"></i><em class="'+(v<0?'downText':'upText')+'">'+money(v)+'</em></div>'};
+    fund='<button type="button" class="vCell" data-inspect="主力资金"><small>资金 · '+esc(fName)+' · '+esc(shortT(ev.t))+' · 距当前 '+(i-ev.i)+' 根</small><b class="'+(ev.k==='顶背离'?'downText':'upText')+'">'+ev.k+'</b>'+bar('上次',ev.prev)+bar('这次',ev.now)+'<span>'+esc(flowDifference(ev))+' · '+(C.lv==='日'?'5日':'5根')+'合计</span></button>';}
   else{var f5=a.flow5;fund='<button type="button" class="vCell" data-inspect="主力资金"><small>资金 · 近5'+a.unit+'主力</small><b class="'+(f5==null?'':f5>=0?'upText':'downText')+'">'+(f5==null?'—':f5>=0?'流入':'流出')+'</b><span>'+(f5==null?'近5根资金不完整':money(f5))+'</span><span>'+esc(source)+' · 金额非估算</span></button>';}
   return '<div class="verdict">'+trend+wave+fund+'</div>';
 }
