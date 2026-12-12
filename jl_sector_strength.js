@@ -1591,7 +1591,8 @@
     if (!x || !x.c || !(x.pr > 0) || !day) return null;
     var R = lsGet("jl_rec_daily_v1") || { v: 1, days: {} }, D = R.days || (R.days = {}), rows = D[day] || (D[day] = {});
     if (!rows[x.c]) rows[x.c] = { c: String(x.c), n: String(x.n || x.c), sec: sec || "", day: day, at: at || Date.now(), pr: +x.pr, p: +x.p, pos: x.wave && x.wave.ok ? +x.wave.pos : null };
-    var ks = Object.keys(D).sort(); while (ks.length > 60) { delete D[ks.shift()]; }
+    rows[x.c].ls = at || Date.now(); /* 12-13 口径表 TJ1: 最后一次还在推荐卡上的时刻, 用来认"收盘前名单" */
+    var ks = Object.keys(D).sort(); while (ks.length > 1000) { delete D[ks.shift()]; } /* 12-13 用户: 推荐留档一直存(原60天删) */
     /* 12-07: 每日30只只限制自选页展示，不再物理删除当天较早推荐；底层仍最多留60个有记录的日期。 */
     return recStoreJL("jl_rec_daily_v1", R) ? rows[x.c] : null;
   }
@@ -1652,6 +1653,157 @@
       (rows.length > 12 ? '<div class="jf">还有 ' + (rows.length - 12) + " 只没列</div>" : "") +
       '<div class="jf">涨幅=首次推荐到现在；最高/最深=期间最好和最差。样本少别当结论。</div>';
   }
+  /* 12-13 用户「推荐的股票从开始推荐涨跌都有标记, 成功率也很重要」—— 口径表 TJ1/TJ2/TJ3 (只做统计, 不是买卖建议, 没回测)
+     TJ1 正式推荐 = 当天最后一轮还在推荐卡上的票(最后出现时刻距当天最后一轮 ≤200秒); 入榜价 = 推荐日收盘价(不用盘中首次出现价)
+     TJ2 成功 = T+3 收盘涨幅 跑赢 沪深300 同期; 另列 T+1 / T+5
+     TJ3 先+5% = 推荐日后 5 个交易日内, 最高先碰到 入榜价×1.05 算成, 最低先碰到 ×0.95 算败, 同一天两头都碰算败(保守), 5天都没碰=没到
+     数据: 腾讯日K(前复权), 每只票拉一次, 结果存 jl_rec_res_v1 只增不删; 结算完(T+5 和 TJ3 都有结果)不再拉 */
+  var RS = { busy: false, at: 0, k: {}, n: 0, m: 0 };
+  function recPreJL(c) { c = String(c || ""); return /^(sh|sz|bj)/.test(c) ? c : (/^[569]/.test(c) ? "sh" : /^[48]/.test(c) ? "bj" : "sz") + c; }
+  function recBarsJL(code, cnt) {
+    var k = code + "|" + cnt; if (RS.k[k]) return RS.k[k];
+    var pc = recPreJL(code);
+    RS.k[k] = fetch("https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param=" + pc + ",day,,," + cnt + ",qfq&_=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        var nd = d && d.data && d.data[pc], a = nd && (nd.qfqday || nd.day) || [];
+        return a.map(function (r) { return { d: String(r[0]).slice(0, 10), o: +r[1], c: +r[2], h: +r[3], l: +r[4] }; }).filter(function (b) { return b.c > 0; });
+      }).catch(function () { delete RS.k[k]; return null; });
+    return RS.k[k];
+  }
+  function recSettleOneJL(day, bars, hs) {
+    if (!bars || !bars.length) return null;
+    var i0 = -1; for (var i = 0; i < bars.length; i++) { if (bars[i].d <= day) i0 = i; else break; }
+    if (i0 < 0) return null;
+    if (bars[i0].d < day && bars.length - 1 === i0) return { e: null }; /* 推荐日还没收盘数据 */
+    var c0 = bars[i0].c, j0 = -1; (hs || []).forEach(function (b, j) { if (b.d <= bars[i0].d) j0 = j; });
+    var o = { e: c0, ed: bars[i0].d, r: [null, null, null], x: [null, null, null], c: "" };
+    [1, 3, 5].forEach(function (k, q) {
+      var b = bars[i0 + k]; if (!b) return;
+      o.r[q] = +((b.c / c0 - 1) * 100).toFixed(2);
+      var hb = hs && j0 >= 0 ? hs[j0 + k] : null;
+      if (hb && hb.d === b.d) o.x[q] = +(o.r[q] - (hb.c / hs[j0].c - 1) * 100).toFixed(2);
+    });
+    for (var k = 1; k <= 5; k++) {
+      var b = bars[i0 + k]; if (!b) break;
+      var up = b.h >= c0 * 1.05, dn = b.l <= c0 * 0.95;
+      if (dn) { o.c = "l"; break; } if (up) { o.c = "w"; break; }
+      if (k === 5) o.c = "n";
+    }
+    o.f = o.r[2] != null && o.c ? 1 : 0;
+    return o;
+  }
+  function recResAllJL() { return lsGet("jl_rec_res_v1") || {}; }
+  function recSettleRunJL(rows) {
+    if (RS.busy || Date.now() - RS.at < 10 * 60e3) return;
+    var res = recResAllJL(), today = localDay(Date.now()), hm = new Date().getHours() * 100 + new Date().getMinutes();
+    var todo = rows.filter(function (e) { var r = res[e.day + "|" + e.c]; return !(r && r.f) && !(e.day === today && hm < 1505); });
+    if (!todo.length) { RS.at = Date.now(); return; }
+    RS.busy = true; RS.at = Date.now(); RS.n = todo.length; RS.m = 0;
+    var cntOf = function (day) { var dd = (Date.now() - new Date(day + "T00:00:00+08:00").getTime()) / 864e5; return Math.max(30, Math.min(640, Math.ceil(dd * 0.72) + 15)); };
+    var maxCnt = todo.reduce(function (m, e) { return Math.max(m, cntOf(e.day)); }, 30);
+    var byCode = {}; todo.forEach(function (e) { (byCode[e.c] = byCode[e.c] || []).push(e); });
+    var codes = Object.keys(byCode), ix = 0;
+    var live = function (B) { return B && hm < 1505 ? B.filter(function (x) { return x.d < today; }) : B; }; /* 盘中的当天K线是现价不是收盘, 不拿来结算 */
+    recBarsJL("sh000300", maxCnt).then(function (hs) {
+      hs = live(hs);
+      var work = function () {
+        if (ix >= codes.length) return Promise.resolve();
+        var c = codes[ix++], L = byCode[c], cnt = L.reduce(function (m, e) { return Math.max(m, cntOf(e.day)); }, 30);
+        return recBarsJL(c, cnt).then(function (bars) {
+          bars = live(bars);
+          var R = recResAllJL();
+          L.forEach(function (e) { var o = recSettleOneJL(e.day, bars, hs); if (o && o.e) R[e.day + "|" + e.c] = o; RS.m++; });
+          if (ix % 5 === 0) { try { window.dispatchEvent(new Event("jlsec:module")); } catch (eV) {} } /* 结算进度别卡在 0/N */
+          try { localStorage.setItem("jl_rec_res_v1", JSON.stringify(R)); } catch (er) {}
+        }).then(work);
+      };
+      return Promise.all([work(), work(), work()]);
+    }).catch(function () {}).then(function () {
+      RS.busy = false; RS.at = Date.now();
+      try { window.dispatchEvent(new Event("jlsec:module")); } catch (e) {}
+    });
+  }
+  /* TJ1: 每天的正式名单 */
+  function recOfficialJL(all) {
+    var mx = {}; all.forEach(function (e) { var t = +(e.ls || e.at || 0); if (!mx[e.day] || t > mx[e.day]) mx[e.day] = t; });
+    all.forEach(function (e) { var t = +(e.ls || e.at || 0); e.off = e.legacy || !t || t >= mx[e.day] - 200e3; });
+    return all.filter(function (e) { return e.off; });
+  }
+  function recStatHtmlJL(off, res) {
+    var hz = [0, 1, 2], kp = [];
+    var pct = function (a, b) { return b ? Math.round(a / b * 100) + "%" : "—"; };
+    hz.forEach(function (q) {
+      var n = 0, w = 0; off.forEach(function (e) { var r = res[e.day + "|" + e.c]; if (r && r.x[q] != null) { n++; if (r.x[q] > 0) w++; } });
+      kp.push({ n: n, w: w });
+    });
+    var cn = 0, cw = 0; off.forEach(function (e) { var r = res[e.day + "|" + e.c]; if (r && r.c) { cn++; if (r.c === "w") cw++; } });
+    var col = function (w, n) { return !n ? "#fff" : w / n >= 0.5 ? "#f23645" : "#089981"; };
+    var tile = function (big, small, c) { return '<span style="flex:1;text-align:center"><b style="display:block;font-size:17px;font-weight:600;color:' + c + '">' + big + '</b><i style="font-style:normal;font-size:10px;color:#fff">' + small + '</i></span>'; };
+    return '<div style="margin:2px 2px 8px;padding:8px 6px 7px;border:1px solid var(--wln);border-radius:9px;color:#fff">' +
+      '<div style="font-size:11px;font-weight:700;padding:0 4px 6px">推荐成功率 · ' + off.length + ' 只 · 跑赢=比沪深300涨得多' + (RS.busy ? ' · 结算中 ' + RS.m + '/' + RS.n : '') + '</div>' +
+      '<div style="display:flex">' +
+      tile(pct(kp[1].w, kp[1].n), "T+3跑赢 " + kp[1].n + "只", col(kp[1].w, kp[1].n)) +
+      tile(pct(cw, cn), "先+5% " + cn + "只", col(cw, cn)) +
+      tile(pct(kp[0].w, kp[0].n), "T+1跑赢 " + kp[0].n + "只", col(kp[0].w, kp[0].n)) +
+      tile(pct(kp[2].w, kp[2].n), "T+5跑赢 " + kp[2].n + "只", col(kp[2].w, kp[2].n)) + '</div></div>';
+  }
+  function recMarkHtmlJL(e, r) {
+    var today = localDay(Date.now()), tail = e.off ? "" : '<span>盘中出现过·收盘前掉出·不计成功率</span>';
+    var wrap = function (s) { return '<div class="wRecDtJL" style="display:none;flex-wrap:wrap;gap:3px 10px;padding:6px 8px 2px;font-size:11px;line-height:1.6;color:#fff">' + s + tail + '</div>'; };
+    if (!r || !r.e) return wrap('<span>推荐时 ' + (e.pr > 0 ? (+e.pr).toFixed(2) : "—") + ' · ' + (e.day === today ? "收盘后结算" : RS.busy ? "结算中…" : "待结算") + '</span>');
+    var cell = function (l, v, x) {
+      if (v == null) return '<span>' + l + ' 待</span>';
+      return '<span>' + l + ' <b style="color:' + (v >= 0 ? "#f23645" : "#089981") + '">' + (v >= 0 ? "▲+" : "▼") + v.toFixed(1) + '%</b>' + (x == null ? "" : (x > 0 ? "赢" : "输")) + '</span>';
+    };
+    var cc = r.c === "w" ? '<b style="color:#f23645">先+5%✓</b>' : r.c === "l" ? '<b style="color:#089981">先-5%✗</b>' : r.c === "n" ? '<span>5天没到±5%</span>' : '<span>±5% 待</span>';
+    return wrap('<span>入榜价 ' + r.e.toFixed(2) + '</span>' + cell("T+1", r.r[0], r.x[0]) + cell("T+3", r.r[1], r.x[1]) + cell("T+5", r.r[2], r.x[2]) + cc);
+  }
+  /* 12-13 用户「后面都同样接入观察后面三个小图标, 打开方式也是波段显示」: 推荐行=观察页同款一行(名/板块·入榜日入+涨跌 · 走势 · 现价 · 涨跌块 · K线/作战屏/驾驶舱/⋯), 点行=展开波段走势
+     不在自选里的票: 现价走腾讯 qt 批量(60秒一次, 只在推荐页打开时), 走势线用腾讯日K 30根(每只每次打开拉一次, 只给前40行) */
+  var RQ = { q: {}, at: 0, busy: false, bars: {}, bq: {} };
+  function recQuoteRunJL(codes) {
+    if (RQ.busy || Date.now() - RQ.at < 60e3 || !codes.length) return;
+    RQ.busy = true; RQ.at = Date.now();
+    var L = codes.slice(0, 300), parts = []; for (var i = 0; i < L.length; i += 50) parts.push(L.slice(i, i + 50));
+    Promise.all(parts.map(function (P) {
+      var qn = "v_" + recPreJL(P[0]);
+      return tcLoad("https://qt.gtimg.cn/q=" + P.map(recPreJL).join(",") + "&_=" + Date.now(), qn).then(function () {
+        P.forEach(function (c) { var f = String(window["v_" + recPreJL(c)] || "").split("~"); if (f.length > 32 && +f[3] > 0) RQ.q[c] = { px: +f[3], p: +f[32] }; });
+      }).catch(function () {});
+    })).then(function () { RQ.busy = false; try { window.dispatchEvent(new Event("jlsec:module")); } catch (e) {} });
+  }
+  function recSparkBarsJL(codes) {
+    var need = codes.filter(function (c) { return !RQ.bars[c] && !RQ.bq[c]; }).slice(0, 40);
+    if (!need.length) return; var ix = 0;
+    need.forEach(function (c) { RQ.bq[c] = 1; });
+    var work = function () { if (ix >= need.length) return Promise.resolve(); var c = need[ix++]; return recBarsJL(c, 30).then(function (b) { if (b && b.length) RQ.bars[c] = b.map(function (x) { return x.c; }); }).then(work); };
+    Promise.all([work(), work(), work()]).then(function () { try { window.dispatchEvent(new Event("jlsec:module")); } catch (e) {} });
+  }
+  function recSparkJL(c, px) {
+    var b = null; try { var d = window.jlDailyBarsJL ? window.jlDailyBarsJL(c) : null; if (d && d.length >= 5) b = d.slice(-30).map(function (x) { return +x.c; }); } catch (e) {}
+    if (!b && RQ.bars[c]) b = RQ.bars[c].slice(-30);
+    b = (b || []).filter(function (v) { return v > 0; });
+    if (px > 0 && b.length) b[b.length - 1] = px;
+    if (b.length < 5) return '<span class="wSpkJL"></span>';
+    var mn = Math.min.apply(null, b), mx = Math.max.apply(null, b), c2 = b[b.length - 1] >= b[0] ? "#f23645" : "#089981";
+    var d2 = b.map(function (v, i) { return (i ? "L" : "M") + (i / (b.length - 1) * 48 + 1).toFixed(1) + " " + (21 - (v - mn) / (mx - mn || 1) * 17).toFixed(1); }).join("");
+    return '<span class="wSpkJL"><svg viewBox="0 0 50 24" width="50" height="24"><path d="' + d2 + ' L49 24 L1 24Z" fill="' + c2 + '" fill-opacity=".13"/><path d="' + d2 + '" fill="none" stroke="' + c2 + '" stroke-width="1.2"/></svg></span>';
+  }
+  function recRowHtmlJL(e, r) {
+    var st = null; try { st = window.jlStockByCodeJL ? window.jlStockByCodeJL(e.c) : null; } catch (er) {}
+    var q = st && +st.base > 0 ? { px: +st.base, p: +st.pct || 0 } : RQ.q[e.c] || null;
+    var ent = r && r.e ? r.e : e.pr, g = q && ent > 0 ? (q.px / ent - 1) * 100 : null, cl = function (v) { return v >= 0 ? "up" : "down"; };
+    var sub = (e.sec ? '<i class="sec">' + esc(String(e.sec).replace(/概念$/, "")) + '</i> · ' : '') + String(e.day).slice(5).replace("-", "/") + "入" + (g == null ? "" : ' <i class="' + cl(g) + '">' + (g >= 0 ? "+" : "") + g.toFixed(1) + "%</i>");
+    var nm = esc(e.n || e.c), c = esc(e.c), more = !st;
+    return '<article class="watchItem wTvJL' + (more ? " wFourIcsJL" : "") + '" style="position:relative"><button class="watchRow" data-abs-row="' + c + '" data-n="' + nm + '" aria-expanded="false"><span class="wNmJL"><b>' + nm + '<i class="wMkJL" data-mk="' + c + '"></i></b><small>' + sub + '</small></span>' +
+      recSparkJL(e.c, q && q.px) + '<span class="wPxJL ' + (q ? cl(q.p) : "") + '">' + (q ? q.px.toFixed(2) : "—") + '</span><em class="wChgJL ' + (q ? cl(q.p) : "") + '">' + (q ? (q.p >= 0 ? "+" : "") + q.p.toFixed(2) + "%" : "—") + '</em></button>' +
+      '<span class="wIcsJL"><button type="button" class="wIcJL" data-wk="' + c + '" aria-label="K线表"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M4 2v12M12 3v10"/><rect x="2.5" y="5" width="3" height="5" fill="currentColor"/><rect x="10.5" y="6" width="3" height="4"/></svg></button>' +
+      '<button type="button" class="wIcJL zp" data-wzp="' + c + '" aria-label="作战屏"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="8" cy="8" r="5.2"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg></button>' +
+      '<button type="button" class="wIcJL" data-wcockpit="' + c + '" data-wcname="' + nm + '" aria-label="驾驶舱"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 8l2.8-2.2M4 10.5h.1M12 10.5h.1M8 4.5v.6"/><circle cx="8" cy="8" r=".7" fill="currentColor"/></svg></button>' +
+      (more ? '<button type="button" class="wIcJL" data-wmore="' + c + '" aria-label="更多">⋯</button>' : '') + '</span>' +
+      (more ? '<div class="wMenuJL" data-wmenu="' + c + '" hidden><button type="button" data-wrec-add="' + c + '" data-n="' + nm + '" data-p="' + (q ? q.px : e.pr) + '" data-pc="' + (q ? q.p : 0) + '">加入观察</button></div>' : '') +
+      recMarkHtmlJL(e, r) + '<section class="wAbsJL" data-abs-host="' + c + '" hidden></section></article>';
+  }
   function recTimeJL(ts) { try { var d = new Date(+ts); return isFinite(d.getTime()) && +ts > 0 ? String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") : "未记录"; } catch (e) { return "未记录"; } }
   function recWatchRowsJL() {
     var daily = lsGet("jl_rec_daily_v1") || {}, D = daily.days || {}, out = [], seen = {};
@@ -1663,28 +1815,22 @@
   window.jlDailyRecWatchHtmlJL = function () {
     try {
       var all = recWatchRowsJL(), today = localDay(Date.now()), todayRows = all.filter(function (e) { return e.day === today; });
-      var latest = all[0], status = todayRows.length ? "今日入榜 " + todayRows.length + " 只 · 最近入榜 " + recTimeJL(todayRows[0].at) : "今日无新增" + (latest ? " · 最近入榜 " + latest.day + " " + recTimeJL(latest.at) : "");
+      var latest = all[0], status = todayRows.length ? "今日入榜 " + todayRows.length + " 只 · 最近入榜 " + recTimeJL(todayRows[0].at) : "今日无新增" + (latest ? " · 最近入榜 " + latest.day + (latest.at ? " " + recTimeJL(latest.at) : "") : "");
       var checkTs = S.day === today ? Math.max(+S.at || 0, S.bkq && +S.bkq.t || 0) : 0;
       if (checkTs) status += " · 最近更新 " + recTimeJL(checkTs);
-      var statusHtml = '<div style="margin:2px 2px 8px;padding:7px 9px;border:1px solid var(--wln);border-radius:9px;color:var(--wtx);font-size:11px;font-weight:700;line-height:1.6">' + esc(status) + '<div style="font-size:9.5px;font-weight:400;opacity:.62">只按正式候选真实留档统计；无新增不拿旧推荐凑数</div></div>';
-      if (!all.length) return statusHtml + '<div style="padding:26px 10px;text-align:center;color:var(--wtx)"><b style="font-size:15px">还没有每日推荐留档</b><div style="margin-top:8px;font-size:11px;line-height:1.7;opacity:.65">板块强度里的正式候选首次入榜后，会在这里记下日期、时间、涨幅和板块。<br>历史旧记录也会保留；旧记录没有的时间和涨幅不补造。</div></div>';
-      var master = lsGet("jl_rec_v1") || {}, dayN = {}, shown = all.filter(function (e) { var k = String(e.day || ""); dayN[k] = (dayN[k] || 0) + 1; return dayN[k] <= 30; }), lastDay = "", body = "";
+      var css = '<style>#watchList .wRecDtJL{display:none!important}#watchList .watchItem:has(.wAbsJL:not([hidden])) .wRecDtJL{display:flex!important}</style>';
+      var statusHtml = css + '<div style="margin:2px 2px 8px;padding:7px 9px;border:1px solid var(--wln);border-radius:9px;color:#fff;font-size:11px;font-weight:700;line-height:1.6">' + esc(status) + '</div>';
+      if (!all.length) return statusHtml + '<div style="padding:26px 10px;text-align:center;color:#fff"><b style="font-size:15px">还没有每日推荐留档</b></div>';
+      var off = recOfficialJL(all), res = recResAllJL(); recSettleRunJL(all); statusHtml += recStatHtmlJL(off, res);
+      var dayN = {}, shown = all.filter(function (e) { var k = String(e.day || ""); dayN[k] = (dayN[k] || 0) + 1; return dayN[k] <= 30; }), lastDay = "", body = "";
+      var codes = []; shown.forEach(function (e) { if (codes.indexOf(e.c) < 0) codes.push(e.c); });
+      recQuoteRunJL(codes.filter(function (c) { try { return !(window.jlStockByCodeJL && window.jlStockByCodeJL(c)); } catch (er) { return true; } }));
+      recSparkBarsJL(codes);
       shown.forEach(function (e) {
-        var m = master[e.c] || {}, stat = pickStatsJL(e.c, e), exists = false;
-        try { exists = window.jlStockByCodeJL ? !!window.jlStockByCodeJL(e.c) : (typeof byCode === "function" && !!byCode(e.c)); } catch (er) {}
-        if (e.day !== lastDay) { body += '<div style="margin:12px 2px 5px;font-size:12px;font-weight:700;color:var(--wtx)">' + esc(e.day) + ' · 推荐留档</div>'; lastDay = e.day; }
-        var ptxt = e.p != null && isFinite(e.p) ? (e.p >= 0 ? "+" : "") + (+e.p).toFixed(2) + "%" : "未记录";
-        var gtxt = stat ? (stat.g >= 0 ? "+" : "") + stat.g.toFixed(1) + "%" : "—";
-        var first = m.at ? recTimeJL(m.at) : (e.at ? recTimeJL(e.at) : "未记录");
-        body += '<article style="padding:9px 4px;border-bottom:1px solid var(--wln);color:var(--wtx)">' +
-          '<div data-wrec-open="' + esc(e.c) + '" style="display:flex;align-items:center;gap:6px;cursor:pointer"><b style="font-size:15px">' + esc(e.n || e.c) + '</b><span style="font-size:11px;color:#5fd4c4">' + esc(e.sec || "板块未记录") + '</span>' +
-          '<span style="margin-left:auto;text-align:right"><b style="display:block;font-size:14px;color:' + (stat && stat.g < 0 ? "#089981" : "#f23645") + '">' + gtxt + '</b><small style="font-size:9px;opacity:.62">推荐后累计</small></span></div>' +
-          '<div style="margin-top:5px;font-size:10.5px;line-height:1.7;opacity:.82">' + recTimeJL(e.at) + ' 入榜 · 首次入榜 ' + esc(m.day || e.day) + ' ' + first + '<br>推荐时 ' + (e.pr > 0 ? (+e.pr).toFixed(2) : "—") + ' · 涨幅 <b style="color:' + (e.p < 0 ? "#089981" : "#f23645") + '">' + ptxt + '</b>' + (isFinite(e.pos) && e.pos != null ? ' · 日K位置 ' + (+e.pos).toFixed(0) + '%' : '') + '</div>' +
-          '<div style="display:flex;align-items:center;margin-top:5px"><button data-wrec-open="' + esc(e.c) + '" style="border:0;background:transparent;color:var(--wtx);font-size:11px;padding:0">看K线 ›</button>' +
-          (exists ? '<span style="margin-left:auto;font-size:10px;opacity:.58">已在自选/持仓</span>' : '<button data-wrec-add="' + esc(e.c) + '" data-n="' + esc(e.n || e.c) + '" data-p="' + e.pr + '" data-pc="' + (e.p != null && isFinite(e.p) ? e.p : 0) + '" style="margin-left:auto;border:1px solid var(--wln);border-radius:7px;background:var(--wpn);color:var(--wtx);font-size:11px;padding:4px 10px">＋加入观察</button>') + '</div></article>';
+        if (e.day !== lastDay) { body += '<div class="wHdJL" style="margin-top:8px"><span>' + esc(e.day.slice(5)) + ' 推荐 ' + dayN[e.day] + '</span><span>走势</span><span>现价</span><span>涨跌</span></div>'; lastDay = e.day; }
+        body += recRowHtmlJL(e, res[e.day + "|" + e.c]);
       });
-      return statusHtml + '<div style="padding:3px 2px 8px;font-size:10px;line-height:1.6;color:var(--wtx);opacity:.65">按日正式留档，最多60天；同一股票当天重复出现只记第一次。推荐后累计按该次推荐价计算，不代表收益承诺。</div>' + body +
-        (all.length > shown.length ? '<div style="padding:10px;text-align:center;font-size:11px;color:var(--wtx);opacity:.65">每天最多列30条 · 共' + all.length + '条</div>' : '');
+      return statusHtml + body + (all.length > shown.length ? '<div style="padding:10px;text-align:center;font-size:11px;color:#fff">每天最多列30条 · 共' + all.length + '条</div>' : '');
     } catch (e) { return '<div style="padding:20px;color:var(--wtx)">每日推荐读取失败：' + esc(e && e.message || e) + '</div>'; }
   };
   /* 11-09 用户: 推荐过的板块从推荐那天起记——待了几天、涨了多少才退潮。只用自己算的板块日均涨幅(S.days), 零新增请求。

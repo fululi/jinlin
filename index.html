@@ -7243,6 +7243,7 @@ function playbookHTMLJL(s, leg, swSt) {
       JLPOOL_PROG = t;
       renderWatch();
     };
+    let _poolHideCkJL = null;
     try {
       const UNI = await poolUniJL();
       try { window.__jlUniN = UNI ? UNI.length : 0; } catch (eU) {}
@@ -7261,7 +7262,7 @@ function playbookHTMLJL(s, leg, swSt) {
         if (rw && rw.length > 11) JLPOOL_IDX10 = (+rw[rw.length - 1][2] / +rw[rw.length - 11][2] - 1) * 100;
       } catch (e) {
       }
-      let cand = [], done = 0, fail = 0, idx = 0;
+      let cand = [], done = 0, fail = 0, idx = 0, retryQ = [], failQ = []; /* 12-13 龙池修: retryQ=锁屏/切后台打断或首次失败的票, 扫完主表再补拉; failQ=两次都失败的, 中止时转入断点续扫 */
       const _heldSet9 =   new Set(); try { stocks.forEach((s2) => { if (s2 && s2.qty > 0 && s2.code) _heldSet9.add(/^(sh|sz|bj)/.test(String(s2.code)) ? String(s2.code) : (/^(6|5)/.test(String(s2.code)) ? "sh" : "sz") + s2.code); }); } catch (eH9) {}
       const _heldRows9 = {};
       try {
@@ -7271,6 +7272,7 @@ function playbookHTMLJL(s, leg, swSt) {
           done = ck.done || 0;
           fail = ck.fail || 0;
           idx = ck.idx || 0;
+          retryQ = Array.isArray(ck.rq) ? ck.rq : [];
           if (idx > 0) prog("\u26A1 \u65AD\u70B9\u7EED\u626B " + done + "/" + UNI.length);
         }
       } catch (e) {
@@ -7285,18 +7287,37 @@ function playbookHTMLJL(s, leg, swSt) {
           return await fetch(u2, { cache: "no-store", signal: ac2.signal }).finally(() => clearTimeout(tm2));
         }
       };
+      /* 12-13: 断点改为每200只+切后台/锁屏那一刻各存一次(原每600只, 锁屏丢进度); 候选不再截尾800(存不下才退回1500) */
+      const saveCkJL = (stage) => {
+        try {
+          const o = { v: 2, date: (new Date()).toLocaleDateString("sv-SE"), uniLen: UNI.length, idx, rq: retryQ.slice(0, 4000), cand, done, fail, ts: Date.now() };
+          if (stage) o.stage = stage;
+          let ok = false;
+          try { ok = typeof jlSafeSetJL === "function" ? jlSafeSetJL("jl_scan_ckpt_v1", JSON.stringify(o)) === true : (localStorage.setItem("jl_scan_ckpt_v1", JSON.stringify(o)), true); } catch (eS) { ok = false; }
+          if (!ok && cand.length > 1500) { o.cand = cand.slice(-1500); localStorage.setItem("jl_scan_ckpt_v1", JSON.stringify(o)); }
+        } catch (e) {
+        }
+      };
+      _poolHideCkJL = () => { if (document.hidden) saveCkJL(); };
+      document.addEventListener("visibilitychange", _poolHideCkJL);
       async function worker() {
-        while (idx < UNI.length) {
+        while (idx < UNI.length || retryQ.length) {
           if (window.__JL_HIDDEN) {
             if (String(JLPOOL_PROG || "").indexOf("暂停") < 0) prog("⏸ 已切后台 · 扫描暂停 · 切回自动继续");
             await new Promise((r) => setTimeout(r, 2e3));
             continue;
           }
-          const u = UNI[idx++], code = u[0], name = u[1];
+          const fromQ = idx >= UNI.length;
+          const u = fromQ ? retryQ.shift() : UNI[idx++];
+          if (!u) continue;
+          const code = u[0], name = u[1], t0 = Date.now();
+          let got = false;
+          if (fromQ) await new Promise((r) => setTimeout(r, 250));
           try {
             const r = await fetchK("https://proxy.finance.qq.com/ifzqgtimg/appstock/app/fqkline/get?param=" + code + ",day,,,300,qfq");
             const d = await r.json(), node = d && d.data && d.data[code], rows = node && (node.qfqday || (/^(sh5|sz1|sh000|sz399)/.test(code) ? node.day : null));
             if (_heldSet9.has(code) && rows && rows.length >= 30) _heldRows9[code] = { code, name, rows };
+            if (d && d.data) got = true; /* 接口正常返回(含次新股不足81根)=不算失败、不重拉 */
             if (rows && rows.length >= 81) {
               const hit = poolClassifyJL(code, name, rows);
               if (hit) {
@@ -7310,20 +7331,20 @@ function playbookHTMLJL(s, leg, swSt) {
                 }
                 cand.push(hit);
               }
-            } else fail++;
+            }
           } catch (e) {
-            fail++;
+            got = false;
+          }
+          if (!got) {
+            const bg = window.__JL_HIDDEN || (window.__JL_HIDE_TS || 0) >= t0; /* 锁屏/切后台打断的: 不算失败, 放回队列 */
+            if (bg || !(u[2] >= 1)) { retryQ.push([code, name, (u[2] || 0) + (bg ? 0 : 1)]); continue; }
+            fail++; failQ.push([code, name, 0]);
           }
           done++;
-          if (done % 600 === 0) {
-            try {
-              localStorage.setItem("jl_scan_ckpt_v1", JSON.stringify({ v: 2, date: (  new Date()).toLocaleDateString("sv-SE"), uniLen: UNI.length, idx, cand: cand.length > 800 ? cand.slice(-800) : cand  , done, fail, ts: Date.now() }));
-            } catch (e) {
-            }
-          }
+          if (done % 200 === 0) saveCkJL();
           if (done % 100 === 0 || done === UNI.length) {
             JLPOOL_PCT = done / UNI.length * 70;
-            prog("\u626B\u63CF " + done + "/" + UNI.length + (fail ? " \xB7 \u5931\u8D25" + fail : ""));
+            prog("\u626B\u63CF " + done + "/" + UNI.length + (fail ? " \xB7 \u5931\u8D25" + fail : "") + (retryQ.length ? " \xB7 \u5F85\u8865" + retryQ.length : ""));
           }
         }
       }
@@ -7331,13 +7352,10 @@ function playbookHTMLJL(s, leg, swSt) {
       if (done > 0 && (fail > done * 0.5 || !cand.length)) {
         window.JLPOOL_ABORT = "⚠️ K线源异常 · 扫描中止保旧榜 · 失败" + fail + "/" + done + (cand.length ? "" : " · 候选为空") + " · 90分钟内重按=断点续扫";
         try { toast("⚠️ K线源大面积失败 · 已中止并保留旧榜 · 90分钟内重按可续扫"); } catch (eA) {}
-        try { localStorage.removeItem("jl_scan_ckpt_v1"); } catch (eC) {}
+        try { retryQ = failQ.slice(); done = Math.max(0, done - fail); fail = 0; saveCkJL("abort"); } catch (eC) {} /* 12-13: 原来这里删断点, 提示却说"重按续扫"; 现在留断点, 失败的票重按时补拉 */
         return;
       }
-      try {
-        localStorage.setItem("jl_scan_ckpt_v1", JSON.stringify({ v: 2, date: (  new Date()).toLocaleDateString("sv-SE"), uniLen: UNI.length, idx: UNI.length, cand: cand.length > 800 ? cand.slice(-800) : cand  , done, fail, ts: Date.now(), stage: "scan-done" }));
-      } catch (e) {
-      }
+      saveCkJL("scan-done");
       const dc = {};
       cand.forEach((x) => dc[x.d] = (dc[x.d] || 0) + 1);
       let d0 = "", mx = 0;
@@ -7384,6 +7402,7 @@ function playbookHTMLJL(s, leg, swSt) {
       }
       try { toast("\u26A0\uFE0F \u9F99\u6C60\u626B\u63CF\u5F02\u5E38\u4E2D\u6B62 \u00B7 \u8BE6\u60C5\u89C1\u699C\u5355\u8FDB\u5EA6\u6761"); } catch (eT) {}
     } finally {
+      try { if (_poolHideCkJL) document.removeEventListener("visibilitychange", _poolHideCkJL); } catch (eL) {}
       JLPOOL_RUN = false; window.__jlPoolRunning = false;
       JLPOOL_PROG = window.JLPOOL_ABORT || "";
       renderWatch();
@@ -8231,10 +8250,15 @@ function playbookHTMLJL(s, leg, swSt) {
     }
     if (watchMode === "recs") {
       const wr = $("watchList");
-      wr.__h = null; wr.__f0 = null;
-      wr.innerHTML = typeof window.jlDailyRecWatchHtmlJL === "function" ? window.jlDailyRecWatchHtmlJL() : (window.__jlSecLoadFailed
+      const rh = typeof window.jlDailyRecWatchHtmlJL === "function" ? window.jlDailyRecWatchHtmlJL() : (window.__jlSecLoadFailed
         ? '<button type="button" data-jlrec-retry="1" class="watchEmptyJL" style="width:100%;border:0;background:transparent">每日推荐模块加载失败，点击重试</button>'
         : '<div class="watchEmptyJL">每日推荐模块加载中…</div>');
+      if (wr.__rh === rh && wr.firstChild && wr.firstChild === wr.__rf0) return; /* 12-13: 推荐行改观察页同款(点行展开波段), 现价刷新时别把展开的波段图冲掉 */
+      const keepAbsR = wr.querySelector(".wAbsJL:not([hidden])");
+      if (keepAbsR) keepAbsR.remove();
+      wr.__h = null; wr.__f0 = null;
+      wr.innerHTML = rh; wr.__rh = rh; wr.__rf0 = wr.firstChild;
+      if (keepAbsR) { const ph = wr.querySelector('.wAbsJL[data-abs-host="' + keepAbsR.dataset.absHost + '"]'); if (ph) { ph.replaceWith(keepAbsR); const rr = keepAbsR.parentElement.querySelector("[data-abs-row]"); if (rr) rr.setAttribute("aria-expanded", "true"); } }
       return;
     }
     window.addEventListener("jlsec:module", function () { if (watchMode === "recs") renderWatch(); });
@@ -8359,7 +8383,7 @@ function playbookHTMLJL(s, leg, swSt) {
     host.hidden = false; ar.setAttribute("aria-expanded", "true");
     if (!host.__v) host.__v = JLAbsorb.mount(host, { onClose: () => { host.hidden = true; ar.setAttribute("aria-expanded", "false"); } });
     host.scrollIntoView && host.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    host.__v.show(code, st ? st.name : code, { bars: dailyBarsOf(code) }).then(() => { wAbsLiveJL(host); const m = JLAbsorb.marks(code); if (m) { wMkMapJL[code] = m; const el = $("watchList").querySelector('[data-mk="' + code + '"]'); if (el) el.innerHTML = wMkHTMLJL(code); } });
+    host.__v.show(code, st ? st.name : (ar.dataset.n || code), { bars: dailyBarsOf(code) }).then(() => { wAbsLiveJL(host); const m = JLAbsorb.marks(code); if (m) { wMkMapJL[code] = m; const el = $("watchList").querySelector('[data-mk="' + code + '"]'); if (el) el.innerHTML = wMkHTMLJL(code); } });
     wAbsLiveJL(host);
     } catch (eA) { try { toast("波段走势打开出错：" + (eA && eA.message || eA)); } catch (e9) {} console.error(eA); }
   }, true);
@@ -17882,7 +17906,7 @@ var RLMCore = (function () {
         clearTimeout(_dsT);
         _dsT = setTimeout(() => {
           _ds._lp = true;
-          if (confirm("\u5B9E\u76D8\u5168A\u626B\u63CF\u22484000\u53EA\xD7K\u7EBF\u8BF7\u6C42\uFF0C\u53EF\u80FD\u5361\u6B7B/\u9650\u6D41\u3002\u786E\u5B9A\u91CD\u626B\uFF1F")) poolScanJL();
+          if (confirm("实盘全A扫描≈4400只日K，约10~20分钟。\n期间别锁屏、别切走（切走会暂停）；断了90分钟内再长按=接着扫。\n确定重扫？")) poolScanJL();
         }, 600);
       });
       ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => _ds.addEventListener(ev, () => clearTimeout(_dsT)));
@@ -22030,7 +22054,7 @@ var RLMCore = (function () {
 <script src="jl_concept_map.js?v=1" defer></script>
 <script src="jl_event_log.js?v=3" defer></script>
 <script src="jlv2.js?v=32" defer></script>
-<script id="jlSectorStrengthScript" src="jl_sector_strength.js?v=48" defer></script><script>
+<script id="jlSectorStrengthScript" src="jl_sector_strength.js?v=49" defer></script><script>
 (function () {
   var s = document.getElementById("jlSectorStrengthScript"), tries = 0, busy = true;
   function emit() { try { window.dispatchEvent(new Event("jlsec:module")); } catch (e) {} }
@@ -22041,7 +22065,7 @@ var RLMCore = (function () {
     if (tries >= 2) { window.__jlSecLoadFailed = true; emit(); return; }
     tries++; busy = true;
     var ns = document.createElement("script"); ns.id = "jlSectorStrengthScript";
-    ns.src = "jl_sector_strength.js?v=48&retry=" + tries + "&r=" + Date.now(); ns.defer = true;
+    ns.src = "jl_sector_strength.js?v=49&retry=" + tries + "&r=" + Date.now(); ns.defer = true;
     ns.onload = good; ns.onerror = bad;
     s.parentNode.replaceChild(ns, s); s = ns;
   }
