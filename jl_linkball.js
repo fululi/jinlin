@@ -329,7 +329,8 @@
   /* 11-12 用户: 联动球原来只在持仓页出现, 想在上证脉冲提醒时随时能点开——改成各页都在(K线全屏除外)。
      原因: 提醒是全局的(大盘快拉/持仓板块急变/同步冲高), 球却只在持仓页, 等于提醒响了也看不见。 */
   function onHolds() { var v = $('holds'); return !!(v && !v.hidden); }
-  function showBall() { return !document.body.classList.contains('ksFullJL'); } /* K线全屏时让位给走势图 */
+  /* 12-13 用户「移动到zp里了, 原来的就可以删掉」: 首页浮球和面板不再显示(内容已在作战屏「持仓联动」卡); 后台照旧每20秒算数+记提醒(震动/系统通知照旧), 作战屏卡读这份。恢复=改回下面注释里那句 */
+  function showBall() { return false; /* 原: return !document.body.classList.contains('ksFullJL'); */ }
   function mount() {
     var ph = phone();
     if (!ph) return false;
