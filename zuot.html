@@ -401,6 +401,10 @@ function pair(log){
 const TODAY=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})(), METHODS=['尺子','小球','今日共振','明日共振','五日图斐波','15分斐波','三角','自己判断'];
 const STK={'600105':{name:'永鼎股份',p:19.20,at:'11-20 15:00 收盘',hold:2000,sp:20.20,bp:19.30,ma20:22.55,fib:1},
            '000892':{name:'欢瑞世纪',p:3.58,at:'11-20 15:00 收盘 · 11-23 停牌',hold:1900,sp:3.70,bp:3.55,ma20:null,fib:0}};
+/* 1213 用户「都12-13了」: 上面现价/卖价/接价/MA20 是 11-20 收盘写死的, 带日期 + 过期判断(口径表 写死数据规则).
+   过了写死当天就不用: 现价清零等真实行情(applyQuote/日K快照会填), 卖接默认价清零让人自己填; 底仓 hold 是持仓设置不是价, 保留 */
+const STK_ASOF='2026-11-20';
+if(TODAY>STK_ASOF) Object.keys(STK).forEach(c=>{ const o=STK[c]; o.p=0; o.sp=0; o.bp=0; o.ma20=null; o.at='等行情（'+STK_ASOF.slice(5)+' 写死的旧价已过期，不用）'; });
 const K='zpT_panel_v1';
 const blank=c=>({mode:'s',sp:STK[c].sp,bp:STK[c].bp,sq:1000,bq:1000,meth:'自己判断',log:[],seq:0,target:0,demo:0});
 let st=JSON.parse(localStorage.getItem(K)||'null')||{code:'600105',s:{}};
@@ -1347,7 +1351,7 @@ function mrLive(){ let P=null; try{ P=window.parent&&window.parent!==window?wind
       if(!e && afterClose && P.JLReso.compute && LK.d && LK.d.length>=20){
         const rb=LK.d.map(r=>({t:String(r[0])+' 15:00', o:+r[1], h:+r[2], l:+r[3], c:+r[4]}));
         lbDay=String(rb[rb.length-1].t).slice(0,10);
-        const curP=+T().p||0, prevC=rb.length>1?rb[rb.length-2].c:0, orig=P.jlResoInputJL;
+        const curP=(window.__ztLive&&window.__ztLive[st.code]?+T().p:rb[rb.length-1].c)||0, prevC=rb.length>1?rb[rb.length-2].c:0, orig=P.jlResoInputJL;
         let c3=null;
         try{ P.jlResoInputJL=function(code){ if(code===st.code) return {bars:rb, cur:curP, prev:prevC}; return orig?orig(code):null; };
              c3=P.JLReso.compute(st.code, td); }
@@ -1368,7 +1372,7 @@ function mrTodayLv(){ let P=null; try{ P=window.parent&&window.parent!==window?w
   let e=null; try{ e=P.JLReso.ensure(st.code); }catch(x){ return null; } if(!e||!e.levels||e.stale) return null;
   const base=+e.pc; return e.levels.filter(q=>q.n>=2).map(q=>({c:'明日',k:(q.p>base?'S':'B'),p:+q.p,w:q.n})); }
 function drawNext(){
-  const el=$('f5'), d=mrLive(), cur=T().p;   /* 11-23: 每次来价都重画(原来只画一次, 现价不动) */
+  const el=$('f5'), d=mrLive(), live=!!(window.__ztLive&&window.__ztLive[st.code]), cur=live?T().p:0;   /* 11-23: 每次来价都重画; 1213: 没拿到真实现价前不拿写死价(19.20)分卖接, 先按昨收分 */
   if(d.err){ el.className='slide'; el.innerHTML='<div class="empty">明日共振：'+d.err+'</div>'; const had=(BAND.mr||[]).length; BAND.mr=[]; BAND.mrSig=''; BAND.mrBase=0; BAND.mrAtr=0; if(had&&!window.__ztSnap) drawBand(); return; }
   /* 11-23 用户「日波段共振的 S 19.2 价格过了也没显示」: 盘中(今日共振)按今天最高/最低真碰到才算到过(和作战屏 11-19 ✓口径一样，严格不放宽)：
      S=今日最高≥价，B=今日最低≤价 → 行变淡、价划线、写「✓ 到过」，并进价位带的到过(→复盘)。收盘后显示的是明日的，不打✓ */
@@ -1402,7 +1406,7 @@ function drawNext(){
       +'<span class="mrn">×'+x.n+'</span><b class="mrp '+c+'">'+x.p.toFixed(2)+'</b>'
       +'<span class="mrpct '+c+'">'+(x.hit?'✓'+(hitAt(x.p)||'到过'):x.near?'≈ 到过':pct(x.p))+'</span></div>';
   };
-  const nowRow='<div class="mrrow"><span class="mrno nl">现价</span><span class="ln"></span><b class="mrpill">'+f(cur)+'</b><span class="mrpct">'+((cur/d.base-1)*100>=0?'+':'−')+Math.abs((cur/d.base-1)*100).toFixed(1)+'%</span></div>';
+  const nowRow='<div class="mrrow"><span class="mrno nl">现价</span><span class="ln"></span><b class="mrpill">'+(cur>0?f(cur):'等行情')+'</b><span class="mrpct">'+(cur>0?((cur/d.base-1)*100>=0?'+':'−')+Math.abs((cur/d.base-1)*100).toFixed(1)+'%':'')+'</span></div>';
   /* 12-04 用户「别跟流水账一样, 得知道当天哪些价出现过、哪些没出现」: 卡片底部写今天给过的价总数/到过/没到, 明细在「今日成绩」 */
   const dayRec=(()=>{try{const db=JSON.parse(localStorage.getItem('tpanel_score_v2')||'{}');return (db[st.code]||{})[TODAY]||{};}catch(e){return{};}})();
   const dayArr=Object.values(dayRec), dayHit=dayArr.filter(r=>r.hit).length;
@@ -2080,9 +2084,12 @@ function applyQuote(q){
       if(typeof lkLoad==='function') lkLoad();
       /* 行情仍5秒刷新顶栏；结构卡含多组K线计算，限为每15秒重画一次，避免Safari持续整卡重排。 */
       var now=Date.now();
-      if(chg&&!window.__ztPtr&&typeof drawFib==='function'&&now-(window.__ztCalcDrawAt||0)>=15000){
-        window.__ztCalcDrawAt=now; drawFib(); drawSW(); drawNext();
-      }
+      (window.__ztLive=window.__ztLive||{})[c]=1;   /* 1213: 这只已拿到真实现价 */
+      /* 1213 用户「现价21.75 但S1红色卖21.01比现在还便宜」: 原来只在价变(chg)那一下重画, 第一笔行情常赶上点开面板的手指(__ztPtr)被跳过;
+         收盘后价不再变 → 永远不重画, 卡片一直用写死的 11-20 现价19.20分卖/接. 现在跳过了就记账, 下一笔来价补画 */
+      if((chg||window.__ztNeedCalc)&&!window.__ztPtr&&typeof drawFib==='function'&&now-(window.__ztCalcDrawAt||0)>=15000){
+        window.__ztNeedCalc=0; window.__ztCalcDrawAt=now; drawFib(); drawSW(); drawNext();
+      } else if(chg) window.__ztNeedCalc=1;
     }catch(x){ console.warn('[做T面板] 现价重画错',x&&x.message); }
     var b=document.querySelector('#fball span'); if(b&&!window.__ztKeepBall) b.textContent='做T';
     var ts=document.getElementById('ts'); if(ts&&q.at) ts.title='实时 '+q.at;
