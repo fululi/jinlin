@@ -250,6 +250,8 @@ function zzWaveSummaryJL(D, TH) {
   function g(k, d) { return TH[k] && d ? (d > 0 ? '△' : '▽') : zzDirGlyphJL(d); }   // 贴线用空心三角
   var out = {
     glyphs: '日' + g('day', day) + ' · 15' + g('m15', m15) + ' · 5' + g('m5', m5),
+    /* 12-13 用户「5↑ 是否箭头还是显示红的」: 每个箭头按自己方向上色(↑红 ↓绿 待定白), 右边结论字仍按结论色 */
+    glyphsHtml: [['日', 'day', day], ['15', 'm15', m15], ['5', 'm5', m5]].map(function (x) { return '<span style="color:' + (x[2] > 0 ? '#ff4757' : x[2] < 0 ? '#1ee3a0' : '#fff') + '">' + x[0] + g(x[1], x[2]) + '</span>'; }).join(' · '),
     word: '趋势待确认', status: 'warn', color: '#ffd21f'
   };
   if (!day) out.word = '日线待确认';
@@ -564,7 +566,7 @@ function mptMiniJL() {
       riskHtml = '<b>风险</b><span>待确认 · 先看 ' + fp(riskAbove) + ' / ' + fp(riskBelow) + ' 谁先到</span>';
       actTxt = '观望等确认';
     }
-    h.innerHTML = '<div class="mpb-wave-verdict ' + summary.status + '"><div class="mpb-wave-top"><b style="color:' + summary.color + '">' + summary.glyphs + '</b><strong style="color:' + summary.color + '">' + summary.word + '</strong></div>' +
+    h.innerHTML = '<div class="mpb-wave-verdict ' + summary.status + '"><div class="mpb-wave-top"><b>' + summary.glyphsHtml + '</b><strong style="color:' + summary.color + '">' + summary.word + '</strong></div>' +
       '<div class="mpb-meter-row"><span class="mpb-wave-meter">' + meterHtml + '</span><span class="mpb-meter-txt">' + meterTxt + '</span></div>' +
       '<div class="mpb-wave-hint">' + hint + '</div></div>' +
       '<div class="mpb-wave-cards">' + tiers + '</div>' +

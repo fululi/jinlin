@@ -621,7 +621,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   <button class="cta" id="cta">▶ 看盘中引擎怎么做上周五</button>
 </div>
 
-<div id="duoJL"><div class="card duo" id="resoCard"><div class="duoH"><b>今日共振</b><span class="duoT" id="resoTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="resoMiniJL"></div><div class="duoW" id="jlResoMountJL"></div></div><div class="card duo" id="waveCardJL"><div class="duoH"><b>日线波段</b><span class="duoT" id="waveTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="waveMiniJL"></div></div><div class="card duo" id="mptCardJL"><div class="duoH"><b>周期共振</b><span class="duoT" id="mptTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="mptMiniJL"></div></div></div>
+<div id="duoJL"><div class="card duo" id="resoCard"><div class="duoH"><b>今日共振</b><span class="duoT" id="resoTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="resoMiniJL"></div><div class="duoW" id="jlResoMountJL"></div></div><div class="card duo" id="waveCardJL"><div class="duoH"><b>日线波段</b><span class="duoT" id="waveTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="waveMiniJL"></div></div><div class="card duo" id="linkCardJL"><div class="duoH"><b>持仓联动</b><span class="duoT" id="linkTJL"></span><button type="button" class="duoF" id="linkFJL" aria-label="折叠">▴</button></div><div id="jlLkSheet" class="zpLkJL"></div></div><div class="card duo" id="mptCardJL"><div class="duoH"><b>周期共振</b><span class="duoT" id="mptTJL"></span><button type="button" class="duoF" aria-label="折叠">▴</button></div><div class="duoC" id="mptMiniJL"></div></div></div>
 <div class="card" id="truleCard"><div id="jlTRuleMountJL"></div></div>
 <!-- 11-21 用户「先把计算买卖(做T算账)做好」: 旧「仓位测算·周五跑测」卡(价格和1900股写死)换成 jl_tbook.js 做T算账 -->
 <div class="card sizecard">
@@ -6005,6 +6005,39 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
       var zs = document.getElementById('zpSub'), hh = document.getElementById('zpHuoJL'); if (zs && hh) { if (window.__zpHuoBelowJL()) zs.parentNode.insertBefore(hh, zs.nextSibling); else zs.parentNode.insertBefore(hh, zs); hh.style.order = window.__zpHuoBelowJL() ? '2' : ''; } }, true);   /* 11-25 用户「点切换没反应」: 工作台里 .chartbox 是 flex, jl_huo 的 #zpHuoJL{order:1} < #zpSub{order:2}, 只挪 DOM 看不出来 → 换到下面时 order 也设成 2 */
     sg.insertBefore(b, sg.firstChild); }, 1500);
 })();
+/* 12-13 用户「联动浮动球里面的内容是否可以迁移到zp」: 周期共振卡上面放「持仓联动」卡 = 首页浮球面板原样(温度+预判带/联动链/持仓主力合计/今日提醒)。
+   数据和渲染都借父页(首页) window.JLLink.sheet(window.jlLinkInputJL()) —— 首页浮球照旧, 这里只读, 不另发请求、不重复触发提醒; 20秒刷一次。
+   单独打开作战屏(没有首页) → 卡里一行「⚠ 联动数据在首页」。登记 zpw_check DEPS。 */
+(function () {
+  var FK = 'zp_link_fold_v1';
+  function P() { try { var p = window.parent; return p && p !== window && p.JLLink && p.JLLink.sheet && p.jlLinkInputJL ? p : null; } catch (e) { return null; } }
+  function css(p) {
+    if (document.getElementById('zpLkCssJL')) return;
+    var t = ''; try { t = p.JLLink.css(); } catch (e) { }
+    try { var g = p.document.getElementById('jlGlanceCss'); if (g) t += g.textContent; } catch (e) { }
+    var s = document.createElement('style'); s.id = 'zpLkCssJL';
+    s.textContent = t + '#linkCardJL #jlLkSheet{position:static!important;display:block!important;left:auto!important;top:auto!important;right:auto!important;bottom:auto!important;width:auto!important;max-width:none!important;max-height:none!important;overflow:visible!important;transform:none!important;box-shadow:none!important;border:0!important;background:transparent!important;margin:0!important;padding:2px 0 0!important;z-index:auto!important}#linkCardJL #jlLkSheet .sh{display:none!important}#linkCardJL.fold #jlLkSheet{display:none!important}';
+    document.head.appendChild(s);
+  }
+  function draw() {
+    var c = document.getElementById('linkCardJL'), sh = document.getElementById('jlLkSheet'); if (!c || !sh) return;
+    try { c.classList.toggle('fold', localStorage.getItem(FK) === '1'); } catch (e) { }
+    var p = P(); if (!p) { sh.innerHTML = '<div style="font-size:11px;opacity:.8;padding:4px 0">⚠ 联动数据在首页，单独打开作战屏看不到（从首页进作战屏就有）</div>'; return; }
+    css(p); if (c.classList.contains('fold') || document.hidden) return;
+    var D = null; try { D = p.jlLinkInputJL(); } catch (e) { }
+    try { sh.innerHTML = p.JLLink.sheet(D); } catch (e) { sh.innerHTML = '<div style="font-size:11px;opacity:.8">⚠ 联动卡渲染出错</div>'; }
+    var T = document.getElementById('linkTJL'); if (T) { var n = 0; try { n = (p.JLLink.alerts() || []).length; } catch (e) { } T.textContent = n ? '提醒 ' + n + ' 条' : ''; }
+  }
+  document.addEventListener('click', function (e) {
+    var f = e.target.closest && e.target.closest('#linkFJL');
+    if (f) { e.preventDefault(); e.stopPropagation(); var c = document.getElementById('linkCardJL'), on = !c.classList.contains('fold'); try { localStorage.setItem(FK, on ? '1' : '0'); } catch (e2) { } c.classList.toggle('fold', on); f.textContent = on ? '▾' : '▴'; draw(); return; }
+    var t = e.target.closest && e.target.closest('#linkCardJL [data-pick],#linkCardJL [data-jump]'); if (!t) return;
+    var p = P(); if (!p) return; e.preventDefault();
+    if (t.hasAttribute('data-jump')) { try { p.jlLinkJumpJL && p.jlLinkJumpJL(t.getAttribute('data-jump')); } catch (e3) { } return; }
+    try { p.JLLink._st.pick = +t.getAttribute('data-pick') || 0; } catch (e4) { } draw();
+  }, true);
+  setTimeout(draw, 1200); setInterval(draw, 20000); document.addEventListener('visibilitychange', function () { if (!document.hidden) draw(); });
+})();
 /* 12-12 用户「乖离那排的副图可以置顶🔝切换…挪到k引擎图上面」: 乖离副图头部加 🔝 小圆标, 点一下整块挪到K线主图上面, 再点回原位; 存 zp_huo_top_v1(本机)。
    位置由下面 tick(每2秒 JLHuo.mount) 统一摆, 这里点完立刻摆一次; 头部会被 jl_huo 重画, 用 MutationObserver 补回按钮 */
 (function () {
@@ -6029,7 +6062,7 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
   }, 800);
 })();
 </script>
-<script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=6" onload="try{zzMptTakeoverJL()}catch(e){}"></script>
+<script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=7" onload="try{zzMptTakeoverJL()}catch(e){}"></script>
 </body><style>
 /* 11-15 用户: 我的T栏字体小细亮白, 顶部留距不压副图 */
 #myT{margin-top:8px!important}

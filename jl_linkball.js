@@ -384,7 +384,8 @@
     sh.hidden = !(show && st.open);
     if (!sh.hidden) { var y = sh.scrollTop; sh.innerHTML = sheetHTML(D); sh.scrollTop = y; }
   }
-  window.JLLink = { tick: tick, input: function () { return st.last; }, alerts: todayA, _check: checkAlerts, _st: st };
+  /* 12-13 用户「联动浮球里面的内容迁移到zp」: 作战屏(iframe)借父页这份 sheet/css 原样渲染, 不另发请求; 只读不改提醒 */
+  window.JLLink = { tick: tick, input: function () { return st.last; }, alerts: todayA, _check: checkAlerts, _st: st, sheet: sheetHTML, css: function () { return CSS; } };
   function boot() { tick(); setInterval(tick, 20000); document.addEventListener('click', function () { setTimeout(function () { var b = $('jlLkBall'); if (b) b.style.display = showBall() ? '' : 'none'; if (!showBall() && st.open) { st.open = false; var s = $('jlLkSheet'); if (s) s.hidden = true; } }, 50); }, true); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else setTimeout(boot, 0);
 })();
