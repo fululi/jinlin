@@ -65,7 +65,10 @@
     '#jlZpSheetJL .zz:active,#jlZpSheetJL .zf:active{background:rgba(42,58,85,.9)}' +
     /* 11-26 用户「打开时一半看别的页面一半看它，放大了恢复现在这样」: 默认上半屏(.half)，⤢ 小圆标切全屏(原86vh)，记在 jl_zp_half_v1 */
     /* 11-26 用户「手机上看是全屏的 电脑上肯定不是」: 半屏只在手机(窄屏≤600)生效, 电脑照旧右侧 430 宽、不显示 ⤢ */
-    '@media (max-width:600px){#jlZpSheetJL.half{height:48vh}}@media (min-width:601px){#jlZpSheetJL .zf{display:none}}' +
+    '@media (max-width:600px){#jlZpSheetJL.half{height:48vh}}' +
+    /* 12-13 用户「zp 放大也可以像 zuot 一样铺满全屏幕」: ⤢ 放大 = 贴边铺满整屏(原 86vh 浮窗留边); 电脑也显示 ⤢(缩回=原右侧430窗) */
+    '#jlZpSheetJL:not(.half){top:0;left:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;max-width:none;border:0;border-radius:0;box-shadow:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);box-sizing:border-box}' +
+    '#jlZpSheetJL:not(.half) .zx,#jlZpSheetJL:not(.half) .zz,#jlZpSheetJL:not(.half) .zf,#jlZpSheetJL:not(.half) .zzT{margin-top:env(safe-area-inset-top)}' +
     '#jlZpSheetJL .zzT{position:absolute;top:12px;z-index:2;font:500 10px/16px ui-rounded,-apple-system,sans-serif;color:#fff;pointer-events:none;opacity:0;transition:opacity .3s}' +
     '#jlZpSheetJL .zzT.on{opacity:1}' +
     '#jlZpSheetJL iframe{transform-origin:0 0}' +
