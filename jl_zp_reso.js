@@ -339,7 +339,7 @@ function zzMptStyleJL() {
     '#mptCardJL .mpb-evidence{margin-top:8px;border-top:1px solid rgba(255,255,255,.09);padding-top:6px}',
     '#mptCardJL .mpb-evidence summary{cursor:pointer;font-size:10px;letter-spacing:.5px;color:rgba(255,255,255,.85);outline:none}',
     '#mptCardJL .mpb-evidence-body{padding-top:6px;font-size:10px;line-height:1.65;color:rgba(255,255,255,.9)}',
-    '#mptCardJL .mpb-evidence-body .mpb-tr{font-size:10px;line-height:1.55;margin-top:5px}',
+    '#mptCardJL .mpb-evidence-body .up{color:#ff4757}#mptCardJL .mpb-evidence-body .dn{color:#1ee3a0}#mptCardJL .mpb-evidence-body b{font-weight:500;color:#fff}#mptCardJL .mpb-evidence-body .mpb-tr{font-size:10px;line-height:1.55;margin-top:5px}',
     '@media(max-width:520px){#mptCardJL .mpb-wave-cards{grid-template-columns:1fr;gap:6px}#mptCardJL .mpb-wave-card{display:grid;grid-template-columns:78px minmax(0,1fr);padding:8px 9px}#mptCardJL .mpb-wave-head{display:block;padding-right:9px;border-right:1px solid rgba(255,255,255,.09)}#mptCardJL .mpb-wave-head b{font-size:12px}#mptCardJL .mpb-wave-body{margin-top:0;padding-left:10px}#mptCardJL .mpb-wave-line{margin-top:3px}#mptCardJL .mpb-wave-top strong{font-size:12px}'
   ].join('\n');
   document.head.appendChild(st);
@@ -444,12 +444,28 @@ function mptMiniJL() {
     }
     var pos = zzDayPositionJL(K.day, cur), Wv = window.__JLWV, okW = !!(Wv && Wv.code === STK.code);
     var dayBody = line(pos.ok ? chip('20日', pos.zone + ' ' + pos.pos + '%', pos.pos >= 80 ? 'hi' : pos.pos <= 20 ? 'lo' : '') : tag('20日位置 —')) +
-      line(chip('波段', okW ? Wv.pos ? '持有' : '空仓' : '—'), rsoTag('day'), macdTag('day')) + line('<span class="mpb-wave-agree">' + agreeText('day') + '</span>');
+      line(chip('波段', okW ? Wv.pos ? '持有' : '空仓' : '—'), rsoTag('day'), macdTag('day')) + cockLine('day') + line('<span class="mpb-wave-agree">' + agreeText('day') + '</span>');
     var F = window.__FFCUMJL, okF = !!(F && F.code === STK.code && F.date === sd && Number.isFinite(F.v));
     var fundDir = okF ? F.d > 0 ? 1 : F.d < 0 ? -1 : F.v > 0 ? 1 : F.v < 0 ? -1 : 0 : 0;
     var fundText = okF ? '累计 ' + zzMoneyJL(F.v) + ' · 15分 ' + zzMoneyJL(F.d) : '资金 —';
-    var m15Body = line(purpleTag(15)) + line(tag(fundText, zzDirClassJL(fundDir))) + line(rsoTag('m15'), macdTag('m15')) + line(turnTag()) + line('<span class="mpb-wave-agree">' + agreeText('m15') + '</span>');
-    var m5Body = line(purpleTag(5)) + line(rsoTag('m5'), macdTag('m5')) + line(tag(D.m5 === D.m15 && D.m5 ? '与15分同向' : !D.m5 ? '节奏待确认' : D.m15 > 0 ? '相对15分回调' : D.m15 < 0 ? '相对15分反弹' : '15分待确认')) + line('<span class="mpb-wave-agree">' + agreeText('m5') + '</span>');
+    /* 12-12 用户「颜色肯定是红涨绿跌」: 累计和15分各自上色(原来整格跟15分走, 累计−8117万显示成红) */
+    var fundHtml = okF ? '<span>累计 <span class="' + zzDirClassJL(F.v) + '">' + esc(zzMoneyJL(F.v)) + '</span> · 15分 <span class="' + zzDirClassJL(F.d) + '">' + esc(zzMoneyJL(F.d)) + '</span></span>' : tag('资金 —');
+    /* 12-12 用户「连接驾驶舱 15 5 日给的多空」: 每个周期一行, 只显示不计分·没回测, 不进3路确认; 口径见 jl_cock5.js dirs() */
+    function cockLine(k) {
+      var J = window.JLC5, bars = K[k], r = null, key;
+      if (!J || !J.dirs) return line(tag('驾驶舱 没加载上'));
+      key = k + '|' + bars.length + '|' + endOf(bars) + '|' + (bars.length ? bars[bars.length - 1].c : '');
+      window.__zzCockJL = window.__zzCockJL || {};
+      if (window.__zzCockJL[k] && window.__zzCockJL[k].key === key) r = window.__zzCockJL[k].r;
+      else { try { r = J.dirs(bars, 20); } catch (eC) { r = null; } window.__zzCockJL[k] = { key: key, r: r }; }
+      if (!r) return line(tag('驾驶舱 K线不足'));
+      var up = 0, dn = 0, dots = r.map(function (x) { if (x.d > 0) up++; else if (x.d < 0) dn++;
+        return '<span title="' + esc(x.m + (x.d > 0 ? ' 多' : x.d < 0 ? ' 空' : ' 近20根没信号')) + '" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin:0 1px;background:' + (x.d > 0 ? '#ff4757' : x.d < 0 ? '#1ee3a0' : 'rgba(255,255,255,.25)') + '"></span>'; }).join('');
+      var cnt = (dn ? '<span class="dn">' + dn + '空</span> ' : '') + (up ? '<span class="up">' + up + '多</span> ' : '') + (!up && !dn ? '<span>都没信号</span> ' : '');
+      return line('<span>驾驶舱 ' + cnt + '</span><span>' + dots + '</span><span style="opacity:.6">· 没回测</span>');
+    }
+    var m15Body = line(purpleTag(15)) + line(fundHtml) + line(rsoTag('m15'), macdTag('m15')) + cockLine('m15') + line(turnTag()) + line('<span class="mpb-wave-agree">' + agreeText('m15') + '</span>');
+    var m5Body = line(purpleTag(5)) + line(rsoTag('m5'), macdTag('m5')) + cockLine('m5') + line(tag(D.m5 === D.m15 && D.m5 ? '与15分同向' : !D.m5 ? '节奏待确认' : D.m15 > 0 ? '相对15分回调' : D.m15 < 0 ? '相对15分反弹' : '15分待确认')) + line('<span class="mpb-wave-agree">' + agreeText('m5') + '</span>');
     var tiers = card('day', '日线 · 中波段背景', dayBody) + card('m15', '15分 · 波段方向', m15Body) + card('m5', '5分 · 短线节奏', m5Body);
 
     try {
@@ -464,12 +480,15 @@ function mptMiniJL() {
     function whyOf(k, nm) {
       var cs = closes(K[k]); if (!cs || cs.length < 27) return nm + ' K线不足27根';
       var l = cs[cs.length - 1], a = ema(cs, 13), b = ema(cs, 26);
-      return nm + ' 收 ' + l.toFixed(2) + (l === a ? ' = ' : l > a ? ' > ' : ' < ') + 'EMA13 ' + a.toFixed(2) + '，EMA13 ' + (a === b ? '= ' : a > b ? '> ' : '< ') + 'EMA26 ' + b.toFixed(2);
+      /* 12-12 用户「这段话帮我优化一下」: 改白话+结论, 比较口径不变(收 vs EMA13, EMA13 vs EMA26) */
+      var v = l > a && a > b ? ['多头排列', 'up'] : l < a && a < b ? ['空头排列', 'dn'] : l >= a ? ['反弹中，还没转多', 'up'] : ['回调中，还没转空', 'dn'];
+      return '<b>' + esc(nm) + '</b>　收 ' + l.toFixed(2) + '，' + (l >= a ? '站上' : '压在') + ' 13线 ' + a.toFixed(2) + (l >= a ? ' 上' : ' 下') + '，13线在 26线 ' + b.toFixed(2) + (a >= b ? ' 上' : ' 下') + ' → <span class="' + v[1] + '">' + v[0] + '</span>';
     }
-    var evidence = '<div>' + esc(whyOf('day', '日线')) + '</div><div>' + esc(whyOf('m15', '15分')) + '</div><div>' + esc(whyOf('m5', '5分')) + '</div>' +
-      '<div>均线差 / ATR14　日 ' + spreadText(states.day) + '　15分 ' + spreadText(states.m15) + '　5分 ' + spreadText(states.m5) + '</div>' +
-      (pos.ok ? '<div>20日高 ' + pos.hi.toFixed(2) + ' / 低 ' + pos.lo.toFixed(2) + '；位置按现价在此区间计算</div>' : '') +
-      '<div>板块/资金路不计分：板块未回测验证中；资金 12-05 吸筹检验——相对优势 · 非反转 · 绝对收益≈0，只展示不投票。</div>';
+    function spreadHtml(t) { return '<span class="' + (t.spread == null ? '' : zzDirClassJL(t.spread)) + '">' + spreadText(t) + '</span>'; }
+    var evidence = '<div>' + whyOf('day', '日线') + '</div><div>' + whyOf('m15', '15分') + '</div><div>' + whyOf('m5', '5分') + '</div>' +
+      '<div><b>两线拉开多少</b>（13线减26线，按 ATR14 算，正=多 负=空）　日 ' + spreadHtml(states.day) + ' · 15分 ' + spreadHtml(states.m15) + ' · 5分 ' + spreadHtml(states.m5) + '</div>' +
+      (pos.ok ? '<div><b>20日区间</b>　' + pos.lo.toFixed(2) + ' ~ ' + pos.hi.toFixed(2) + '，现价在 ' + pos.pos + '% 位置</div>' : '') +
+      '<div style="opacity:.75"><b>板块、资金不计分</b>：板块还没回测；资金 12-05 测过，只能看出比同行强弱，看不出要反转，单靠它不赚钱，所以只看不投票。</div>';
 
     /* 其他日线副图状态仍保留，但默认折叠；它们不投票改变日/15/5的收线方向。 */
     var w = [], sg = [], cp = null;

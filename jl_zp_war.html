@@ -835,7 +835,7 @@ body #ampCardJL .acNx.acRow{grid-template-columns:11px auto auto minmax(0,1fr);m
   g.Elliott = { swingsFrom: swingsFrom, detect: detect, drawSVG: drawSVG };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
-<script src="jl_tri.js?v=2"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置', '三重共振', '暗盘资金', '乘风破浪', '低位起爆', '双模擒妖'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空; 12-06晚 +驾驶舱5副图(jl_cock5.js, 计算逐字自 ftj v9); 12-07早 jl_cock5 v2: 卖柱描圈改白+低位起爆分钟级y自适应, jl_huo v12: 线下·卖后多等只随乖离显示 */</script><script src="jl_cock5.js?v=7"></script><script src="jl_huo.js?v=12"></script><script src="jl_atr_band.js?v=1"></script>
+<script src="jl_tri.js?v=2"></script><script src="jl_zp_shapes.js?v=17"></script><script src="jl_ledger.js?v=6"></script><script src="jl_tbook.js?v=1"></script><script>window.ZP_HUO_INDS = ['乖离', '三线', '波段位置', '三重共振', '暗盘资金', '乘风破浪', '低位起爆', '双模擒妖'];   /* 11-25 用户删 穿越/趋势/庄控/阴阳, 留多空; 12-06晚 +驾驶舱5副图(jl_cock5.js, 计算逐字自 ftj v9); 12-07早 jl_cock5 v2: 卖柱描圈改白+低位起爆分钟级y自适应, jl_huo v12: 线下·卖后多等只随乖离显示 */</script><script src="jl_cock5.js?v=9"></script><script src="jl_huo.js?v=12"></script><script src="jl_atr_band.js?v=1"></script>
 <script>/* jl_macd.js 内联(11-12): 聊天转存会把本地src替换成临时CDN, 内联绝后患; 源文件仍在仓库 */
 /*! jl_macd.js — 分时 MACD 副图（MACDFS 12,26,9），仿同花顺：红绿柱 + DIF(白) + DEA(橙)
  * 做成独立的一块 SVG，插在走势图下面，不画在图上，所以不会压住任何字。
@@ -6005,8 +6005,31 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
       var zs = document.getElementById('zpSub'), hh = document.getElementById('zpHuoJL'); if (zs && hh) { if (window.__zpHuoBelowJL()) zs.parentNode.insertBefore(hh, zs.nextSibling); else zs.parentNode.insertBefore(hh, zs); hh.style.order = window.__zpHuoBelowJL() ? '2' : ''; } }, true);   /* 11-25 用户「点切换没反应」: 工作台里 .chartbox 是 flex, jl_huo 的 #zpHuoJL{order:1} < #zpSub{order:2}, 只挪 DOM 看不出来 → 换到下面时 order 也设成 2 */
     sg.insertBefore(b, sg.firstChild); }, 1500);
 })();
+/* 12-12 用户「乖离那排的副图可以置顶🔝切换…挪到k引擎图上面」: 乖离副图头部加 🔝 小圆标, 点一下整块挪到K线主图上面, 再点回原位; 存 zp_huo_top_v1(本机)。
+   位置由下面 tick(每2秒 JLHuo.mount) 统一摆, 这里点完立刻摆一次; 头部会被 jl_huo 重画, 用 MutationObserver 补回按钮 */
+(function () {
+  window.__zpHuoTopJL = function () { try { return localStorage.getItem('zp_huo_top_v1') === '1'; } catch (e) { return false; } };
+  function place() {
+    var h = document.getElementById('zpHuoJL'), ch = document.getElementById('ch'), zs = document.getElementById('zpSub'); if (!h) return;
+    if (window.__zpHuoTopJL() && ch) { if (h.nextSibling !== ch) ch.parentNode.insertBefore(h, ch); h.style.order = '0'; }
+    else if (zs) { var bl = window.__zpHuoBelowJL && window.__zpHuoBelowJL(); if (bl) zs.parentNode.insertBefore(h, zs.nextSibling); else zs.parentNode.insertBefore(h, zs); h.style.order = bl ? '2' : ''; }
+  }
+  function addBtn(h) {
+    var hh = h.querySelector('.hh'); if (!hh) return; var on = window.__zpHuoTopJL(), b = hh.querySelector('.htopJL');
+    if (!b) {
+      b = document.createElement('button'); b.type = 'button'; b.className = 'hf htopJL'; b.textContent = '🔝';
+      b.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); try { localStorage.setItem('zp_huo_top_v1', window.__zpHuoTopJL() ? '0' : '1'); } catch (e2) { } place(); addBtn(h); });
+      var xz = hh.querySelector('.xz'); if (xz) hh.insertBefore(b, xz); else hh.appendChild(b);
+    }
+    b.classList.toggle('on', on); b.title = on ? '已放到K线上面(点一下回原位)' : '放到K线主图上面';
+  }
+  var t = setInterval(function () {
+    var h = document.getElementById('zpHuoJL'); if (!h) return; clearInterval(t); addBtn(h); place();
+    try { new MutationObserver(function () { addBtn(h); }).observe(h, { childList: true }); } catch (eM) { }
+  }, 800);
+})();
 </script>
-<script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=5" onload="try{zzMptTakeoverJL()}catch(e){}"></script>
+<script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=6" onload="try{zzMptTakeoverJL()}catch(e){}"></script>
 </body><style>
 /* 11-15 用户: 我的T栏字体小细亮白, 顶部留距不压副图 */
 #myT{margin-top:8px!important}
@@ -8985,7 +9008,7 @@ setRange = function (lo, hi) {
   window.addEventListener('wheel', function (e) {   /* 绘图区拦住纵向滚轮，左侧滑动带翻页；Ctrl 滚轮缩放，横向扫平移 */
     var hz = Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.2;
     if (!e.ctrlKey && !hz) {
-      if (e.target.closest && e.target.closest('#ch,#zpVol,#zpPane,#zpRso,#wkSvg,#zpHuoJL .hb svg,#zpHuoJL .sxbox svg')) e.preventDefault();
+      if (e.target.closest && e.target.closest('#ch,#zpVol,#zpPane,#zpSub,#zpRso,#wkSvg,#zpHuoJL')) e.preventDefault();
       return;
     }
     var s = zsvg(e.target); if (!s) return;
@@ -9782,6 +9805,9 @@ window.addEventListener('click', function (e) {
 <style>
 /* 11-05: 图区锁住触摸(拖动/十字线/缩放不再带着页面跑), 页面上下滑只在这条"滑动带"上做; 11-08 jl-zpyax: 滑动带从右边挪到左边, 右边让给价格轴拖动缩放 */
 #ch,#zpVol,#zpPane,#zpRso,#wkSvg,#zpHuoJL .hb svg,#zpHuoJL .sxbox svg{touch-action:none!important}
+/* 12-12 试: 火候块/副图区只认左右划, 上下划不带页面晃(用户先在8871试) */
+#zpHuoJL,#zpHuoJL .hcs,#zpSub,#zpSub .zb-seg{touch-action:pan-x}
+#zpHuoJL .htopJL{font-size:8px;line-height:14px;opacity:.75}#zpHuoJL .htopJL.on{opacity:1;border-color:#ffd23f;background:rgba(255,210,63,.14)}
 #zpLinePopups{position:fixed;top:calc(12px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99999;width:max-content;max-width:92%;pointer-events:none;display:grid;gap:4px}
 #zpLinePopups>div{background:#ffd66e;color:#1a1a1a;border-radius:8px;padding:8px 12px;box-shadow:0 4px 18px #0006;font:600 13px/1.45 system-ui}
 /* 11-18 用户「线再细点, 鼠标放上去才显示」: 现价虚线+右轴价签平时隐藏, 鼠标移到主图上才显示(红涨绿跌色不变) */
@@ -10269,7 +10295,7 @@ function zpGaugeJL(A) {
 (function () {
   function tick() {
     if (document.hidden || !window.JLHuo) return;
-    try { var zs0 = document.getElementById('zpSub'), bef = zs0; if (zs0 && window.__zpHuoBelowJL && window.__zpHuoBelowJL()) { var an = document.getElementById('zpHuoAnJL'); if (!an) { an = document.createElement('div'); an.id = 'zpHuoAnJL'; } var pv = an.previousSibling; if (an.parentNode !== zs0.parentNode || !(pv === zs0 || (pv && pv.id === 'zpHuoJL' && pv.previousSibling === zs0))) zs0.parentNode.insertBefore(an, zs0.nextSibling); bef = an; } var h = JLHuo.mount(bef); if (h) { try { h.style.order = (window.__zpHuoBelowJL && window.__zpHuoBelowJL()) ? '2' : ''; } catch (eO) { } }   /* 11-25 ⇅换位: 同上, flex order 跟着 */ if (h) JLHuo.render(h, (LIVE.hist && LIVE.hist.day) || [], LIVE.sessDate || ''); } catch (e) { }
+    try { var zs0 = document.getElementById('zpSub'), bef = zs0; if (zs0 && window.__zpHuoBelowJL && window.__zpHuoBelowJL()) { var an = document.getElementById('zpHuoAnJL'); if (!an) { an = document.createElement('div'); an.id = 'zpHuoAnJL'; } var pv = an.previousSibling; if (an.parentNode !== zs0.parentNode || !(pv === zs0 || (pv && pv.id === 'zpHuoJL' && pv.previousSibling === zs0))) zs0.parentNode.insertBefore(an, zs0.nextSibling); bef = an; } var topJL = window.__zpHuoTopJL && window.__zpHuoTopJL(), chT = document.getElementById('ch'); if (topJL && chT) bef = chT; /* 12-12 🔝置顶: 挪到K线主图上面 */ var h = JLHuo.mount(bef); if (h) { try { h.style.order = (topJL && chT) ? '0' : (window.__zpHuoBelowJL && window.__zpHuoBelowJL()) ? '2' : ''; } catch (eO) { } }   /* 11-25 ⇅换位: 同上, flex order 跟着 */ if (h) JLHuo.render(h, (LIVE.hist && LIVE.hist.day) || [], LIVE.sessDate || ''); } catch (e) { }
   }
   tick(); setInterval(tick, 2000);
 })();

@@ -659,9 +659,26 @@ var sealed = [], shrink = [], expand = [], lowSig = [], topSig = [];
     if (pl2) svg.insertBefore(g, pl2); else svg.appendChild(g);
   }
 
+  /* 12-12 用户「连接驾驶舱 15 5 日给的多空结果」: 周期共振卡每个周期显示一行(只显示不计分·没回测)。
+     口径(推理, 没跑回测): 每个副图看最近 LB 根内最后一次信号 —— 三重共振 买/卖信号; 暗盘资金 净额上穿/下穿; 乘风破浪 ▲机会/翻空;
+     双模擒妖 辅买·主力低吸/逃顶卖出; 低位起爆 低位起爆·均线突破·强势启动(只有多信号, 没有空)。LB 根内没信号 = 0(灰)。计算函数原样调用, 一个数没改。 */
+  function dirs(bars, LB) {
+    LB = LB || 20; var out = [];
+    if (!bars || bars.length < 30) return null;
+    var rows = bars.map(function (k) { return { d: String(k.t || k.key || ''), o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v || 0 }; });
+    var n = rows.length, i0 = Math.max(0, n - LB);
+    function last(up, dn) { for (var i = n - 1; i >= i0; i--) { var u = up(i), d = dn(i); if (u && !d) return { d: 1, i: i }; if (d && !u) return { d: -1, i: i }; } return { d: 0, i: -1 }; }
+    function one(m, f) { var r; try { r = f(); } catch (e) { r = { d: 0, i: -1, err: 1 }; } r.m = m; out.push(r); }
+    one('三重共振', function () { var d = computeTriple(rows, 60); return last(function (i) { return d.buy[i]; }, function (i) { return d.sell[i]; }); });
+    one('暗盘资金', function () { var c = apCrosses(apCalc(rows)); return last(function (i) { return c.up[i]; }, function (i) { return c.dn[i]; }); });
+    one('乘风破浪', function () { var d = cfCompute(rows); return last(function (i) { return d.cf[i]; }, function (i) { return d.kong[i]; }); });
+    one('低位起爆', function () { var d = qpCompute(rows); return last(function (i) { return d.低位起爆[i] || d.均线突破[i] || d.金叉信号[i]; }, function () { return false; }); });
+    one('双模擒妖', function () { var d = qyCompute(rows.map(function (r) { return { d: r.d, o: r.o, h: r.h, l: r.l, c: r.c, v: r.v, a: null }; }), { mode: 'relative', ratio: qyRatio(), chain: 12 }); return last(function (i) { return d.buySig[i] || d.lowSig[i]; }, function (i) { return d.topSig[i]; }); });
+    return out;
+  }
   W.JLC5 = {
     version: 'v1', mods: function () { return MODS.slice(); }, short: function (m) { return SHORT[m] || m; },
     embedNode: embedNode, feed: feed, xhKey: xhKey, calc: { tp: computeTriple, ap: apCalc, cf: cfCompute, qy: qyCompute, qp: qpCompute },
-    prep: prep, candleOf: candleOf, paintMain: paintMain
+    prep: prep, candleOf: candleOf, paintMain: paintMain, dirs: dirs
   };
 })(window);
