@@ -5806,14 +5806,14 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
 </style><script>
 (function(){
   var on=false,view=null,current='',timer=null;
-  try{on=localStorage.getItem('zp_absorb_on_v1')==='1';}catch(e){}
+  /* 12-13b 用户「可以删掉波段小图标这个功能了, 自选/持仓点进去就能看波段走势」: ▲▼ 与「波段」两个入口不再建, 强制关(旧本机开着的也关) */on=false;try{localStorage.setItem('zp_absorb_on_v1','0');}catch(e){}
   function currentStock(){return typeof STK!=='undefined'&&STK?STK:null;}
   function set(value){on=!!value;try{localStorage.setItem('zp_absorb_on_v1',on?'1':'0');}catch(e){}sync();}
   window.zpAbsSetJL=set;window.zpAbsToggleJL=function(){set(!on);};
   function sync(){
     if(!window.JLAbsorb)return;var ch=document.getElementById('ch'),mi=document.querySelector('#zpModeJL .mi'),per=document.querySelector('.zp-per'),stk=currentStock();
-    if(mi&&!mi.querySelector('.ab')){var b=document.createElement('button');b.type='button';b.className='ab';b.title='波段走势图 / 返回引擎图';b.setAttribute('aria-label','切换当前股票波段走势图');b.innerHTML='<span style="color:#ffe16b">▲</span><span style="color:#54d9ee">▼</span>';b.onclick=function(e){e.stopPropagation();set(!on);};mi.appendChild(b);}
-    if(per&&!per.querySelector('.zp-abs')){var p=document.createElement('button');p.type='button';p.className='zp-abs';p.textContent='波段';p.title='波段走势(东财日级资金)';per.insertBefore(p,per.querySelector('.zp-liq'));}
+    /* 12-13b ▲▼ 波段钮已删 */
+    /* 12-13b 「波段」钮已删 */
     var title=document.getElementById('stkNm');
     if(title&&!document.getElementById('zpStockFavJL')){var f=document.createElement('button');f.type='button';f.id='zpStockFavJL';f.onclick=function(e){e.stopPropagation();var x=currentStock();if(x)JLAbsorb.toggleFavorite(x.code,x.name);sync();};title.parentNode.insertBefore(f,title.nextSibling);}
     var fav=document.getElementById('zpStockFavJL');if(fav&&stk)fav.textContent=(JLAbsorb.isFavorite(stk.code)?'★':'☆')+'收藏';
@@ -6449,73 +6449,145 @@ function xhPlusJL(g,px0,py,price){
     window.addEventListener('mousedown',begin,true);window.addEventListener('mousemove',move,true);window.addEventListener('mouseup',end,true);
   }
 })();
-/* 12-13 用户「引擎k图放大铺满屏幕, 缩小就正常返回(含乖离副图那排); 横屏跟着横」: ⛶ 钮。
-   做法: #ch 临时 fixed 铺满视口, viewBox 高按屏长宽比重算(引擎坐标系固定 360 宽, 高度 PH+46 拉到同屏比例, 竖屏字形观感与现在一致、无拉伸);
-   PH 只临时改、不写 zp_mainh_v1, 退出原样还原整页布局(其余行全程没动、被盖住而已); resize/orientationchange 全屏态重算重绘。
-   注: zp 嵌首页工作台时铺满的是 zp 自身(iframe)视口; 单独打开 zp 才是手机整屏。 */
+/* 12-13b 用户「放大=k线引擎图带上乖离那排副图铺满, 退出全部复原; 放大后选股/分时/画图小图标不见; 放大钮压到波段钮; 放大后透明透出后面周期共振」:
+   换掉 12-13 只把 #ch fixed 的做法(它 z99990 盖住 z9990 的 周期胶囊/画笔/选股钮; 嵌首页时 injlin 规则把 .chartbox svg 底刷透明; 退出钮 fixed 右上被首页面板 ✕ 压住)。
+   现在: body 加 zpFsOnJL → 整个引擎卡 .chartbox fixed 铺满本页视口, 实底 var(--bg), z9980 低于 胶囊/画笔/选股(9990+);
+   卡内顺序 = 顶栏 → 主图 → 乖离 → 其余(往下滑看); 状态行/持仓行/我的T/回放条 铺满时藏。
+   主图高 PH 按屏高临时算(竖屏按原比例不拉伸; 横屏同旧版铺满), 不写 zp_mainh_v1; 退出删 class、还原 PH/viewBox/页面滚动位置。
+   放大钮 = 主图右上小圆标那排最后一个(原 ▲▼ 波段钮位置, 不再单独浮一个); 嵌首页全屏面板时顶部让 38px 给面板的 提醒/−/+/✕。只改显示, 不碰算法。 */
 (function () {
-  var btn = null, on = false, ph0 = null, vb0 = null, pa0 = null, css0 = null, rt = 0;
+  var on = false, ph0 = null, vb0 = null, pa0 = null, sy0 = 0, rt = 0;
   window.__zpFsJL = function () { return on; };
   function ch() { return document.getElementById('ch'); }
-  function fullRedraw() { try { if (window.zpRedrawFull) window.zpRedrawFull(); } catch (e) { } }
+  function box() { return document.querySelector('.card.chartbox'); }
+  function redraw() { try { if (window.zpRedrawFull) window.zpRedrawFull(); } catch (e) { } }
+  function hostTop() { try { var f = window.frameElement; return f && f.closest && f.closest('#jlZpSheetJL') ? 38 : 0; } catch (e) { return 0; } }
+  var st = document.createElement('style'); st.id = 'zpFsCssJL';
+  st.textContent =
+    'body.zpFsOnJL{overflow:hidden!important}' +
+    'body.zpFsOnJL .card.chartbox{position:fixed!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:auto!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;z-index:9980!important;' +
+      'display:flex!important;flex-direction:column!important;overflow-x:hidden!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--bg)!important;padding-bottom:calc(56px + env(safe-area-inset-bottom))!important;transform:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}' +
+    'body.zpFsOnJL .card.chartbox>*{order:5!important;flex:none!important}' +
+    'body.zpFsOnJL .card.chartbox>#wkSeg,body.zpFsOnJL .card.chartbox>.sech,body.zpFsOnJL .card.chartbox>#chTitle,body.zpFsOnJL .card.chartbox>#zpModeJL,body.zpFsOnJL .card.chartbox>#ch{order:1!important}' +
+    'body.zpFsOnJL .card.chartbox>#zpHuoJL{order:2!important}' +
+    'body.zpFsOnJL .card.chartbox>#live,body.zpFsOnJL .card.chartbox>#lad,body.zpFsOnJL .card.chartbox>#metaLine,body.zpFsOnJL .card.chartbox>#myT,body.zpFsOnJL .card.chartbox>.ctl,body.zpFsOnJL .card.chartbox>#rnds,body.zpFsOnJL .card.chartbox>#cta{display:none!important}' +
+    'body.zpFsOnJL .card.chartbox svg,body.zpFsOnJL .card.chartbox #zpSub,body.zpFsOnJL .card.chartbox #zpRsoW{background:var(--bg)!important}' +
+    /* 周期胶囊点开: 铺满时竖着往上弹(TradingView 手机版那样), 平时照旧横排 */
+    'body.zpFsOnJL #zpPerRow.on{flex-direction:column-reverse}body.zpFsOnJL #zpPerRow button{padding:7px 14px}' +
+    '#zpModeJL .fsJL{font-size:10px!important}';
+  document.head.appendChild(st);
+  function mode0() { var m = document.getElementById('zpModeJL'); if (m) m.__chCss = '#'; }   /* 让 mk() 下一轮按当前样式重读 #ch 的 order, 别把铺满态的 order 留在图标行上 */
   function apply() {
-    var c = ch(); if (!c) return;
-    var w = window.innerWidth, h = window.innerHeight; if (!(w > 0 && h > 0)) return;
-    var vbH = Math.max(266, Math.round(360 * h / w));   /* 266 = 主图 PH 下限 220 + 46; 竖屏 390×844 ≈ 778 */
-    PH = vbH - 46;
+    var c = ch(), b = box(); if (!c || !b || !on) return;
+    b.style.paddingTop = hostTop() + 'px';
+    var vw = window.innerWidth, vh = window.innerHeight, land = vw > vh;
+    var cr = c.getBoundingClientRect(), w = cr.width || vw, top = cr.top - b.getBoundingClientRect().top + b.scrollTop;
+    var hu = document.getElementById('zpHuoJL'), huTop = window.__zpHuoTopJL && window.__zpHuoTopJL();
+    var huH = hu && !huTop && hu.offsetParent ? hu.offsetHeight : 0;
+    var want = Math.max(200, vh - top - huH - 6);
+    if (land) { PH = Math.max(220, Math.round(360 * want / w - 46)); c.setAttribute('preserveAspectRatio', 'none'); c.style.height = want + 'px'; }
+    else { PH = Math.max(220, Math.min(1200, Math.round(want * 360 / w - 46))); if (pa0 == null) c.removeAttribute('preserveAspectRatio'); else c.setAttribute('preserveAspectRatio', pa0); c.style.removeProperty('height'); }
     try { YRES = zpVolHeightJL(YRES); } catch (e) { }
-    c.setAttribute('viewBox', '0 0 360 ' + vbH);
-    c.setAttribute('preserveAspectRatio', 'none');
-    c.style.position = 'fixed'; c.style.left = '0'; c.style.top = '0'; c.style.zIndex = '99990';
-    c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.background = 'var(--bg)';
-    fullRedraw();
+    c.setAttribute('viewBox', '0 0 360 ' + (PH + 46));
+    redraw();
   }
   function enter() {
-    var c = ch(); if (!c || on) return;
-    on = true; ph0 = PH; vb0 = c.getAttribute('viewBox') || ''; pa0 = c.getAttribute('preserveAspectRatio'); css0 = c.getAttribute('style');
-    apply(); place();
+    var c = ch(), b = box(); if (!c || !b || on) return;
+    on = true; ph0 = PH; vb0 = c.getAttribute('viewBox') || ''; pa0 = c.getAttribute('preserveAspectRatio'); sy0 = window.scrollY || 0;
+    document.body.classList.add('zpFsOnJL'); b.scrollTop = 0; mode0();
+    apply(); paint();
   }
   function exit() {
-    var c = ch(); if (!c || !on) return;
+    var c = ch(), b = box(); if (!c || !on) return;
     on = false; PH = ph0;
+    document.body.classList.remove('zpFsOnJL'); if (b) b.style.paddingTop = '';
     try { YRES = zpVolHeightJL(YRES); } catch (e) { }
-    if (vb0) c.setAttribute('viewBox', vb0); else c.setAttribute('viewBox', '0 0 360 ' + (PH + 46));
-    if (pa0 == null) c.removeAttribute('preserveAspectRatio'); else if (pa0) c.setAttribute('preserveAspectRatio', pa0);
-    if (css0 == null) c.removeAttribute('style'); else c.setAttribute('style', css0);
-    fullRedraw(); place(); sync();
+    c.setAttribute('viewBox', vb0 || '0 0 360 ' + (PH + 46));
+    if (pa0 == null) c.removeAttribute('preserveAspectRatio'); else c.setAttribute('preserveAspectRatio', pa0);
+    c.style.removeProperty('height'); mode0();
+    redraw(); paint();
+    requestAnimationFrame(function () { try { window.scrollTo(0, sy0); } catch (e) { } });
   }
-  function place() {
-    if (!btn) return;
-    btn.classList.toggle('fs', on);
-    if (on) { btn.style.top = ''; btn.style.left = ''; }   /* fs 态 fixed 右上, 清掉 inline 坐标防把钮钉在原图位置 */
-    btn.textContent = on ? '⤡' : '⛶';
-    btn.title = on ? '退出铺满, 引擎图回原位' : '引擎图铺满屏幕';
+  function paint() {
+    var mi = document.querySelector('#zpModeJL .mi'); if (!mi) return;
+    var x = mi.querySelector('.fsJL');
+    if (!x) { x = document.createElement('button'); x.type = 'button'; x.className = 'fsJL';
+      x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (on) exit(); else enter(); }); }
+    if (x !== mi.lastElementChild) mi.appendChild(x);
+    var t = on ? '⤡' : '⛶'; if (x.textContent !== t) x.textContent = t;
+    x.title = on ? '缩回原样' : '引擎图放大铺满'; x.setAttribute('aria-label', x.title); x.classList.toggle('on', on);
   }
-  function sync() {
-    var c = ch(); if (!c || on) return;
-    var host = c.offsetParent || document.body; if (!host) return;
-    if (!btn) {
-      btn = document.createElement('button'); btn.id = 'zpFsBtnJL'; btn.type = 'button'; btn.textContent = '⛶'; btn.title = '引擎图铺满屏幕';
-      btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (on) exit(); else enter(); });
-      if (!document.getElementById('zpFsCssJL')) {
-        var s = document.createElement('style'); s.id = 'zpFsCssJL';
-        s.textContent = '#zpFsBtnJL{position:absolute;z-index:6;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(16,22,32,.5);color:#fff;font:400 13px/1 system-ui,-apple-system,sans-serif;opacity:.62;cursor:pointer;padding:0;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}' +
-          '#zpFsBtnJL:hover{opacity:1}' +
-          '#zpFsBtnJL.fs{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));right:6px;z-index:99999;opacity:.92;background:rgba(16,22,32,.72)}';
-        document.head.appendChild(s);
-      }
-    }
-    if (btn.parentNode !== host) host.appendChild(btn);
-    var r = c.getBoundingClientRect(); if (!(r.height > 0)) { btn.style.display = 'none'; return; }
-    btn.style.display = '';
-    var hr = host.getBoundingClientRect();
-    btn.style.top = Math.round(r.top - hr.top + host.scrollTop + 4) + 'px';
-    btn.style.left = Math.round(r.right - hr.left + host.scrollLeft - 30) + 'px';
+  function re(ms) { clearTimeout(rt); rt = setTimeout(function () { if (on) apply(); }, ms); }
+  window.addEventListener('resize', function () { re(150); });
+  window.addEventListener('orientationchange', function () { re(300); });
+  document.addEventListener('zp:drawn', paint);
+  setInterval(paint, 1500);
+  var huH0 = -1; setInterval(function () { if (!on) return; var h = document.getElementById('zpHuoJL'), v = h ? h.offsetHeight : 0; if (huH0 >= 0 && v !== huH0) apply(); huH0 = v; }, 2000);   /* 乖离格晚挂上/折叠 → 主图高跟着让 */
+  document.addEventListener('keydown', function (e) { if (on && e.key === 'Escape') exit(); });
+  paint();
+})();
+/* 12-13c 用户「放大后 周期分时以及画图 做成 TradingView 手机版那样, 小小一个不占地方… 来回切换股票」(效果图 outputs/放大态底部转轮_效果图_1213.html, 用户「按效果图做」):
+   铺满态(body.zpFsOnJL)屏底一条细栏: 左 股票转轮(上下拨=持仓+自选顺序上/下一只, 点一下=打开原自选列表, 搜代码/加股票原样) · 中 周期转轮(分时/1分/5分/15分/日) · 右 画笔(原画笔条挪进栏里)。
+   切票/切周期都点原来的按钮(#stkSeg .stk / .zp-per), 不另写一套; 铺满时藏 左下周期胶囊 和 右下☰选股钮(功能在栏里), 不放大时全照旧。只改显示。 */
+(function () {
+  var PS = [[0, '分时'], [1, '1分'], [5, '5分'], [15, '15分'], [101, '日']];
+  var st = document.createElement('style'); st.id = 'zpFsBarCssJL';
+  st.textContent =
+    '#zpFsBarJL{display:none}' +
+    'body.zpFsOnJL #zpFsBarJL{position:fixed;left:0;right:0;bottom:0;z-index:9985;display:flex;align-items:center;height:calc(48px + env(safe-area-inset-bottom));padding:0 6px env(safe-area-inset-bottom);background:var(--bg);border-top:1px solid var(--line)}' +
+    '#zpFsBarJL .wh{height:48px;display:flex;flex-direction:column;justify-content:center;padding:0 8px;touch-action:none;-webkit-user-select:none;user-select:none;cursor:ns-resize;overflow:hidden}' +
+    '#zpFsBarJL .wh i{display:block;font-style:normal;height:13px;line-height:13px;font-size:10px;color:var(--txt);opacity:.3;white-space:nowrap}' +
+    '#zpFsBarJL .wh b{display:block;height:20px;line-height:20px;font-size:15px;font-weight:600;color:var(--txt);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}' +
+    '#zpFsBarJL .wh.p b{color:#81e6d9}#zpFsBarJL .ws{width:1px;height:26px;background:var(--line);margin:0 6px}' +
+    'body.zpFsOnJL #zpPerCap,body.zpFsOnJL #zpPerRow,body.zpFsOnJL #wlBtnJL{display:none!important}' +
+    'body.zpFsOnJL #wlPanJL{bottom:calc(54px + env(safe-area-inset-bottom));left:8px;right:auto}' +
+    /* 画笔条: 铺满时挪进细栏(分隔线右边), 点开照旧往上竖着弹 */
+    'body.zpFsOnJL .zd-bar.zdDock{left:var(--zpFsPenX,190px)!important;transform:none!important;bottom:calc(9px + env(safe-area-inset-bottom))!important;z-index:9990}';
+  document.head.appendChild(st);
+  var bar = document.createElement('div'); bar.id = 'zpFsBarJL';
+  bar.innerHTML = '<div class="wh s" title="上下拨切股票 · 点一下打开自选列表"><i></i><b></b><i></i></div><div class="wh p" title="上下拨切周期"><i></i><b></b><i></i></div><div class="ws"></div>';
+  document.body.appendChild(bar);
+  var wS = bar.querySelector('.s'), wP = bar.querySelector('.p');
+  function stocks() { try { return jlStocksJL() || []; } catch (e) { return []; } }
+  function sIdx(L) { var c = window.STK && STK.code; for (var i = 0; i < L.length; i++) if (L[i].code === c) return i; return -1; }
+  function pIdx() { var p = 0; try { p = window.zpPerOf ? +zpPerOf() : 0; } catch (e) { } for (var i = 0; i < PS.length; i++) if (PS[i][0] === p) return i; return 0; }
+  function nm(x) { return x ? String(x.name || x.code).replace(/[<>&"]/g, '') : ''; }
+  var last = '';
+  function paint() {
+    if (!document.body.classList.contains('zpFsOnJL')) { last = ''; return; }
+    var L = stocks(), i = sIdx(L), j = pIdx(), cur = i >= 0 ? L[i] : window.STK;
+    var k = L.map(function (x) { return x.code; }).join(',') + '|' + i + '|' + j + '|' + nm(cur);
+    if (k !== last) { last = k;
+      var a = wS.children; a[0].textContent = i > 0 ? nm(L[i - 1]) : ''; a[1].textContent = nm(cur) || '选股'; a[2].textContent = i >= 0 && i < L.length - 1 ? nm(L[i + 1]) : '';
+      var b = wP.children; b[0].textContent = j > 0 ? PS[j - 1][1] : ''; b[1].textContent = PS[j][1]; b[2].textContent = j < PS.length - 1 ? PS[j + 1][1] : ''; }
+    var sep = bar.querySelector('.ws'); if (sep) document.body.style.setProperty('--zpFsPenX', Math.round(sep.getBoundingClientRect().right + 6) + 'px');
   }
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (on) apply(); else sync(); }, 150); });
-  window.addEventListener('orientationchange', function () { clearTimeout(rt); rt = setTimeout(function () { if (on) apply(); else sync(); }, 300); });
-  document.addEventListener('zp:drawn', function () { try { if (!on) sync(); } catch (e) { } });
-  var t0 = setInterval(function () { if (ch()) { clearInterval(t0); sync(); setInterval(sync, 3000); } }, 800);
+  function goStock(d) {
+    var L = stocks(), i = sIdx(L), n = i + d; if (i < 0 || n < 0 || n >= L.length) return;
+    var seg = document.getElementById('stkSeg'); if (!seg) return;
+    try { window.zpSegRenderJL && zpSegRenderJL(); } catch (e) { }
+    var t = seg.querySelector('.stk[data-c="' + L[n].code + '"]'); if (t) t.click();
+    last = ''; setTimeout(paint, 60); setTimeout(paint, 800);
+  }
+  function goPer(d) {
+    var n = pIdx() + d; if (n < 0 || n >= PS.length) return;
+    var b = document.querySelector('.zp-per button[data-p="' + PS[n][0] + '"]'); if (b) b.click();
+    last = ''; setTimeout(paint, 60); setTimeout(paint, 600);
+  }
+  function wheel(el, go, tap) {
+    var y0 = null, moved = false;
+    el.addEventListener('touchmove', function (e) { if (y0 != null && e.cancelable) e.preventDefault(); }, { passive: false });
+    el.addEventListener('pointerdown', function (e) { y0 = e.clientY; moved = false; try { el.setPointerCapture(e.pointerId); } catch (x) { } });
+    el.addEventListener('pointermove', function (e) { if (y0 == null) return; var d = e.clientY - y0; if (Math.abs(d) > 18) { moved = true; go(d < 0 ? 1 : -1); y0 = e.clientY; } });   /* 上拨=下一个(同效果图) */
+    el.addEventListener('pointerup', function () { y0 = null; });
+    el.addEventListener('pointercancel', function () { y0 = null; });
+    el.addEventListener('click', function (e) { e.stopPropagation(); if (moved) { moved = false; return; } if (tap) tap(); });
+  }
+  wheel(wS, goStock, function () { var b = document.getElementById('wlBtnJL'); if (b) { b.__mvJL = 0; b.click(); } });
+  wheel(wP, goPer, null);   /* 点一下不切, 防误触 */
+  document.addEventListener('zp:drawn', paint);
+  setInterval(paint, 1000);
+  paint();
 })();
 function toSvg(cx,cy){
   var m=svgEl.getScreenCTM();if(!m)return null;
@@ -8591,7 +8663,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
   var NS = 'http://www.w3.org/2000/svg', KEY = 'zp_per_v2', LK = 'zp_liq_v1', per = 0, liqOn = true;
   try { var v = localStorage.getItem(KEY); if (v === '1' || v === '5' || v === '15' || v === '101') per = +v; else if (v == null) { var o1 = +localStorage.getItem('zp_per_v1'); if (o1 === 5 || o1 === 15) per = o1; } } catch (e) { }   /* 旧 zp_per_v1 的 1=分时; 101=日线档 */
   try { liqOn = localStorage.getItem(LK) !== '0'; } catch (e) { }
-  var VW = { 1: { n: 240, end: null }, 5: { n: 240, end: null }, 15: { n: 160, end: null }, 101: { n: 120, end: null } };   /* 11-05 用户: 多点蜡烛进来(形态至少跨几天): 默认 1分=1天, 5分=5天, 15分=10天; end=null 贴最新 */
+  var VW = { 1: { n: 240, end: null }, 5: { n: 96, end: null }, 15: { n: 48, end: null }, 101: { n: 120, end: null } };   /* 12-13 用户「15分的这个线会不会太拥挤了」→「默认显示近3天」: 15分 160根(10天)→48根(3天×16根); 同日用户「5分要改吗」→「2」: 5分 240根(5天)→96根(2天×48根); 双指缩小/往右拖照样看更早 */   /* 11-05 用户: 多点蜡烛进来(形态至少跨几天): 默认 1分=1天, 5分=5天, 15分=10天; end=null 贴最新 */
   var PER_DAY = 101;   /* 11-12 日线档: 用 LIVE.hist.day(240根) 画图, 数据早就在, 之前只用来算均振幅/12%清仓线 */
   function E(n, a, t) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; }
   function mins(hm) { hm = +hm; return Math.floor(hm / 100) * 60 + hm % 100; }
@@ -9270,7 +9342,9 @@ document.addEventListener('touchmove', function (e) {
 (function () {
   var NS = 'http://www.w3.org/2000/svg', KEY = 'zp_pat_v1', GOLD = '#ffd66e';
   var C_TRI = { ln: '#b2b5be', fill: 'rgba(242,54,69,.14)' }, C_XAB = { ln: '#089981', fill: 'rgba(8,153,129,.2)' };
-  var NEED = { tri: 4, xab: 5, tr3: 3, hs: 7 }, LAB = { tri: ['A', 'B', 'C', 'D'], xab: ['X', 'A', 'B', 'C', 'D'], tr3: [], hs: [] };
+  var NEED = { tri: 4, xab: 5, tr3: 3, hs: 7, path: 99 }, LAB = { tri: ['A', 'B', 'C', 'D'], xab: ['X', 'A', 'B', 'C', 'D'], tr3: [], hs: [], path: [] };
+  /* 12-13 用户「画图上加一个一比一的(TradingView)路径这个功能」: path=TV「路径」—— 点几下放几个点(不限), 折线+末端箭头; 再点一下最后那个点(或再点路径图标/Esc)=画完, 少于2点不留。拖点/拖整条/删 同其他形态 */
+  var C_PATH = { ln: '#2962ff', fill: 'none' };
   /* 11-16 用户「三角形/头肩 要和 TradingView 一样」: tr3=TV「三角形」(3点, 实线+半透明填充, 无字); hs=TV「头肩」(7点: 起点-左肩-颈1-头-颈2-右肩-终点, 颈线延长, 肩/头标签) */
   var C_TR3 = { ln: '#f57c00', fill: 'rgba(245,124,0,.16)' }, C_HS = { ln: '#2962ff', fill: 'rgba(41,98,255,.16)' };
   var myTool = '', cur = -1, sel = -1, drag = null, hover = null, cache = null, cacheKey = '', bar = null, lastSig = '';
@@ -9387,9 +9461,13 @@ document.addEventListener('touchmove', function (e) {
     ln(g, { x: xs, y: ny(xs) }, { x: xe, y: ny(xe) }, c, 1.1, '4 3', .95);   /* 颈线(两颈点连线, 延长到首尾点) */
     [[1, '左肩'], [3, '头'], [5, '右肩']].forEach(function (z) { var q = P[z[0]]; if (!q) return; tag(g, z[1], q.x, q.y + (top ? -11 : 11), col.ln, '#fff', 'none', 7.5); });
   }
+  function drawPath(g, P, c) {   /* 路径末端箭头(同 TV): 最后一段方向, 两翼 8px ±28° */
+    var n = P.length; if (n < 2) return; var a = P[n - 2], b = P[n - 1], an = Math.atan2(b.y - a.y, b.x - a.x); if (!(Math.hypot(b.x - a.x, b.y - a.y) > 1)) return;
+    [0.49, -0.49].forEach(function (d) { ln(g, b, { x: b.x - 8 * Math.cos(an + d), y: b.y - 8 * Math.sin(an + d) }, c, 1.5); });
+  }
   function drawPat(g, p, P, on, i) {
-    var T = p.t, col = T === 'tri' ? C_TRI : T === 'tr3' ? C_TR3 : T === 'hs' ? C_HS : C_XAB, c = on ? GOLD : col.ln, n = P.length;
-    if (T === 'tri') drawTri(g, P, col, c); else if (T === 'tr3') drawTr3(g, P, col, c); else if (T === 'hs') drawHs(g, P, col, c); else drawXab(g, P, col, c);
+    var T = p.t, col = T === 'tri' ? C_TRI : T === 'tr3' ? C_TR3 : T === 'hs' ? C_HS : T === 'path' ? C_PATH : C_XAB, c = on ? GOLD : col.ln, n = P.length;
+    if (T === 'tri') drawTri(g, P, col, c); else if (T === 'tr3') drawTr3(g, P, col, c); else if (T === 'hs') drawHs(g, P, col, c); else if (T === 'path') drawPath(g, P, c); else drawXab(g, P, col, c);
     for (var j = 0; j < n - 1; j++) ln(g, P[j], P[j + 1], c, on ? 1.8 : 1.5);
     if (i === cur && hover && n < NEED[T]) ln(g, P[n - 1], hover, c, 1, '3 3');
     P.forEach(function (q, j) { if (!LAB[T][j]) return; var up = isHigh(P, j); tag(g, LAB[T][j], q.x, q.y + (up ? -11 : 11), 'rgba(120,123,134,.85)', '#fff', 'none', 7); });
@@ -9441,7 +9519,10 @@ document.addEventListener('touchmove', function (e) {
     if (myTool) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (svg.id !== 'ch') return;
-      var q = toS(svg, e.clientX, e.clientY); if (q) placePoint(svg, q);
+      var q = toS(svg, e.clientX, e.clientY);
+      if (q && myTool === 'path' && cur >= 0) { var Lp = getL()[cur], Kp = kInfo(), lp = Lp && Lp.pts.length >= 2 ? decPt(Kp, Lp.pts[Lp.pts.length - 1]) : null, sp = 360 / (svg.getBoundingClientRect().width || 360);
+        if (lp && Math.hypot(q.x - lp.x, q.y - lp.y) <= 14 * sp) { myTool = ''; cur = -1; hover = null; saveL(); busy(); syncBar(); paint(); return; } }   /* 12-13 路径: 再点最后一个点 = 画完 */
+      if (q) placePoint(svg, q);
       return;
     }
     if (window.zpDrawOn || lockOn() || hidAll()) return;
@@ -9474,7 +9555,7 @@ document.addEventListener('touchmove', function (e) {
   document.addEventListener('touchmove', function (e) { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
 
   /* ── 工具条: 图标直接放进画线条里 ── */
-function cancelCur() { if (cur >= 0) { var L = getL(), p = L[cur]; if (p && p.pts.length < NEED[p.t]) L.splice(cur, 1); cur = -1; sel = -1; saveL(); } }
+function cancelCur() { if (cur >= 0) { var L = getL(), p = L[cur]; if (p && p.pts.length < (p.t === 'path' ? 2 : NEED[p.t])) L.splice(cur, 1);   /* 12-13 路径: ≥2点就留下(=画完) */ cur = -1; sel = -1; saveL(); } }
 function setTool(t) {
   if (t === myTool) return;
   cancelCur(); myTool = ''; sel = -1; hover = null;
@@ -9502,9 +9583,10 @@ function mountBar() {
   }
   IC.tr3 = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M3 13L8 3L13 11Z"/></svg>';
   IC.hs = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1 12L3.5 7L5.5 10L8 3L10.5 10L12.5 7L15 12"/><path d="M2 10H14" opacity=".6" stroke-dasharray="1.5 1.5"/></svg>';
-  var b1 = mk('tri', '三角形态'), b2 = mk('xab', 'XABCD形态'), b3 = mk('tr3', '三角形'), b4 = mk('hs', '头肩'), anchor = tb.querySelector('[data-t="meas"]');
-  if (anchor && anchor.parentNode) { anchor.parentNode.insertBefore(b1, anchor.nextSibling); anchor.parentNode.insertBefore(b2, b1.nextSibling); anchor.parentNode.insertBefore(b3, b2.nextSibling); anchor.parentNode.insertBefore(b4, b3.nextSibling); }
-  else { tb.appendChild(b1); tb.appendChild(b2); tb.appendChild(b3); tb.appendChild(b4); }
+  IC.path = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 10.5L5 7L8 10L14 4"/><path d="M10.5 4H14V7.5"/></svg>';   /* 12-13 TV「路径」图标 */
+  var b1 = mk('tri', '三角形态'), b2 = mk('xab', 'XABCD形态'), b3 = mk('tr3', '三角形'), b4 = mk('hs', '头肩'), b5 = mk('path', '路径(点几下放几个点, 再点最后一个点=画完)'), anchor = tb.querySelector('[data-t="meas"]');
+  if (anchor && anchor.parentNode) { anchor.parentNode.insertBefore(b1, anchor.nextSibling); anchor.parentNode.insertBefore(b2, b1.nextSibling); anchor.parentNode.insertBefore(b3, b2.nextSibling); anchor.parentNode.insertBefore(b4, b3.nextSibling); anchor.parentNode.insertBefore(b5, b4.nextSibling); }
+  else { tb.appendChild(b1); tb.appendChild(b2); tb.appendChild(b3); tb.appendChild(b4); tb.appendChild(b5); }
 }
 function syncBar() {
   document.querySelectorAll('.zd-bar button[data-q]').forEach(function (b) { b.className = b.getAttribute('data-q') === myTool ? 'on' : ''; });
