@@ -5788,12 +5788,17 @@ body,button,input,select{font-family:ui-rounded,"SF Pro Rounded","PingFang SC",s
 </style>
 <script>
 /* 11-16 iPhone: 长按出十字线后拖动, 页面跟着滚(背景跟着跑)。原因: iOS 只在 touchstart 那一刻读 touch-action, 长按200ms后再改成 none 不生效。
-   改: 手指从图里按下 且 任一十字线已打开(__xhOwnJL: main/sub/rso/wk) → touchmove preventDefault。只拦图内起手的手势, 页面别处照常滚。 */
+   12-13 修「手放上图(捏合放大/画线拖动)页面就往下跳」(用户在首页工作台内嵌 zp 反馈): 原守卫只拦"十字线已打开"的手势, 捏合缩放/画图拖动不在拦截面内,
+   且 iOS 对 SVG 元素的 touch-action:none 常不生效 → 手势被当成页面滚动, 图跟着往下跳。
+   改: 只要有一根手指从图区(#ch/量柱/副图/RSO/周图/意愿)按下, 这轮手势的所有 touchmove 全程 preventDefault
+   (含第二指落点在图外的情况), 全部手指抬起才结束; 页面滚动照旧走左侧滑动带或图区以外。 */
 (function () {
-  var inChart = false;
-  document.addEventListener('touchstart', function (e) { var t = e.target; inChart = !!(t && t.closest && t.closest('#ch,#zpSub svg,#zpRso,#wkSvg,#zpVol,#zpPane,#zpYyB')); }, { passive: true, capture: true });
-  document.addEventListener('touchmove', function (e) { if (!inChart || !e.cancelable) return; var o = window.__xhOwnJL; if (o && Object.keys(o).length) e.preventDefault(); }, { passive: false, capture: true });
-  document.addEventListener('touchend', function () { inChart = false; }, { passive: true, capture: true });
+  var n = 0, HIT = '#ch,#zpSub svg,#zpRso,#wkSvg,#zpVol,#zpPane,#zpYyB';
+  document.addEventListener('touchstart', function (e) { var t = e.target; if (t && t.closest && t.closest(HIT)) n++; }, { passive: true, capture: true });
+  document.addEventListener('touchmove', function (e) { if (n > 0 && e.cancelable) e.preventDefault(); }, { passive: false, capture: true });
+  function off(e) { if (!e.touches || !e.touches.length) n = 0; }
+  document.addEventListener('touchend', off, { passive: true, capture: true });
+  document.addEventListener('touchcancel', off, { passive: true, capture: true });
 })();
 </script>
 <style>
@@ -6372,6 +6377,7 @@ function xhPlusJL(g,px0,py,price){
   function save() { try { localStorage.setItem('zp_mainh_v1', String(PH)); } catch (e) { } }
   function begin(e) {
     var t = e.target && e.target.closest && e.target.closest('[data-zpmgrip]'); if (!t || st) return;
+    if (window.__zpFsJL && window.__zpFsJL()) return;   /* 12-13: ⛶铺满态锁主图高度拖条, 防 PH 临时值被 220~640 夹回 */
     if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation();
     var q = e.touches ? e.touches[0] : e, now = Date.now();
     if (lastTap && now - lastTap < 320 && Math.abs(q.clientX - lastX) < 24 && Math.abs(q.clientY - lastY) < 24) { lastTap = 0; if (setH(316)) { save(); redraw(false); } return; }
@@ -6442,6 +6448,74 @@ function xhPlusJL(g,px0,py,price){
     window.addEventListener('touchend',end,true);window.addEventListener('touchcancel',end,true);
     window.addEventListener('mousedown',begin,true);window.addEventListener('mousemove',move,true);window.addEventListener('mouseup',end,true);
   }
+})();
+/* 12-13 用户「引擎k图放大铺满屏幕, 缩小就正常返回(含乖离副图那排); 横屏跟着横」: ⛶ 钮。
+   做法: #ch 临时 fixed 铺满视口, viewBox 高按屏长宽比重算(引擎坐标系固定 360 宽, 高度 PH+46 拉到同屏比例, 竖屏字形观感与现在一致、无拉伸);
+   PH 只临时改、不写 zp_mainh_v1, 退出原样还原整页布局(其余行全程没动、被盖住而已); resize/orientationchange 全屏态重算重绘。
+   注: zp 嵌首页工作台时铺满的是 zp 自身(iframe)视口; 单独打开 zp 才是手机整屏。 */
+(function () {
+  var btn = null, on = false, ph0 = null, vb0 = null, pa0 = null, css0 = null, rt = 0;
+  window.__zpFsJL = function () { return on; };
+  function ch() { return document.getElementById('ch'); }
+  function fullRedraw() { try { if (window.zpRedrawFull) window.zpRedrawFull(); } catch (e) { } }
+  function apply() {
+    var c = ch(); if (!c) return;
+    var w = window.innerWidth, h = window.innerHeight; if (!(w > 0 && h > 0)) return;
+    var vbH = Math.max(266, Math.round(360 * h / w));   /* 266 = 主图 PH 下限 220 + 46; 竖屏 390×844 ≈ 778 */
+    PH = vbH - 46;
+    try { YRES = zpVolHeightJL(YRES); } catch (e) { }
+    c.setAttribute('viewBox', '0 0 360 ' + vbH);
+    c.setAttribute('preserveAspectRatio', 'none');
+    c.style.position = 'fixed'; c.style.left = '0'; c.style.top = '0'; c.style.zIndex = '99990';
+    c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.background = 'var(--bg)';
+    fullRedraw();
+  }
+  function enter() {
+    var c = ch(); if (!c || on) return;
+    on = true; ph0 = PH; vb0 = c.getAttribute('viewBox') || ''; pa0 = c.getAttribute('preserveAspectRatio'); css0 = c.getAttribute('style');
+    apply(); place();
+  }
+  function exit() {
+    var c = ch(); if (!c || !on) return;
+    on = false; PH = ph0;
+    try { YRES = zpVolHeightJL(YRES); } catch (e) { }
+    if (vb0) c.setAttribute('viewBox', vb0); else c.setAttribute('viewBox', '0 0 360 ' + (PH + 46));
+    if (pa0 == null) c.removeAttribute('preserveAspectRatio'); else if (pa0) c.setAttribute('preserveAspectRatio', pa0);
+    if (css0 == null) c.removeAttribute('style'); else c.setAttribute('style', css0);
+    fullRedraw(); place(); sync();
+  }
+  function place() {
+    if (!btn) return;
+    btn.classList.toggle('fs', on);
+    if (on) { btn.style.top = ''; btn.style.left = ''; }   /* fs 态 fixed 右上, 清掉 inline 坐标防把钮钉在原图位置 */
+    btn.textContent = on ? '⤡' : '⛶';
+    btn.title = on ? '退出铺满, 引擎图回原位' : '引擎图铺满屏幕';
+  }
+  function sync() {
+    var c = ch(); if (!c || on) return;
+    var host = c.offsetParent || document.body; if (!host) return;
+    if (!btn) {
+      btn = document.createElement('button'); btn.id = 'zpFsBtnJL'; btn.type = 'button'; btn.textContent = '⛶'; btn.title = '引擎图铺满屏幕';
+      btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (on) exit(); else enter(); });
+      if (!document.getElementById('zpFsCssJL')) {
+        var s = document.createElement('style'); s.id = 'zpFsCssJL';
+        s.textContent = '#zpFsBtnJL{position:absolute;z-index:6;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(16,22,32,.5);color:#fff;font:400 13px/1 system-ui,-apple-system,sans-serif;opacity:.62;cursor:pointer;padding:0;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}' +
+          '#zpFsBtnJL:hover{opacity:1}' +
+          '#zpFsBtnJL.fs{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));right:6px;z-index:99999;opacity:.92;background:rgba(16,22,32,.72)}';
+        document.head.appendChild(s);
+      }
+    }
+    if (btn.parentNode !== host) host.appendChild(btn);
+    var r = c.getBoundingClientRect(); if (!(r.height > 0)) { btn.style.display = 'none'; return; }
+    btn.style.display = '';
+    var hr = host.getBoundingClientRect();
+    btn.style.top = Math.round(r.top - hr.top + host.scrollTop + 4) + 'px';
+    btn.style.left = Math.round(r.right - hr.left + host.scrollLeft - 30) + 'px';
+  }
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (on) apply(); else sync(); }, 150); });
+  window.addEventListener('orientationchange', function () { clearTimeout(rt); rt = setTimeout(function () { if (on) apply(); else sync(); }, 300); });
+  document.addEventListener('zp:drawn', function () { try { if (!on) sync(); } catch (e) { } });
+  var t0 = setInterval(function () { if (ch()) { clearInterval(t0); sync(); setInterval(sync, 3000); } }, 800);
 })();
 function toSvg(cx,cy){
   var m=svgEl.getScreenCTM();if(!m)return null;
@@ -10414,3 +10488,4 @@ body.zpNoFlash #zpChipsJL>.acSeg{animation:none!important}
 @media(prefers-reduced-motion:reduce){#zpChipsJL>.acSeg{animation:none!important}}
 </style>
 </html>
+<!-- 注：部分内容可能由AI生成 -->
