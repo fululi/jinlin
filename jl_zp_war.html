@@ -4738,9 +4738,11 @@ function liveRender(fromRpl) {
   var DH = dayHiJL(), DL = dayLoJL();   /* 11-25 日高低统一取极值(口径表 H1) */
   var lo = DL > 0 ? DL - mg : (pc0 ? pc0 - 8 * mg : 0);
   var hi = DH > 0 ? DH + mg : (pc0 ? pc0 + 8 * mg : 0);
-  if (pc0 > 0) { lo = Math.min(lo, pc0 - mg); hi = Math.max(hi, pc0 + mg); }
+  /* 12-13h 用户「分时能不能铺满」→ 铺满开关(默认开, localStorage zp_fill_v1='0'=关): 开=纵轴只按当日高低(+竞价), 昨收离日内区间≤1/4区间高才拉进来, 缺口带不强拉(画面内的照常画, 颜色/逻辑不动); 关=原样 */
+  var fillJL = (function () { try { return localStorage.getItem('zp_fill_v1') !== '0'; } catch (eF) { return true; } })() && DH > 0 && DL > 0;
+  if (pc0 > 0 && (!fillJL || (pc0 >= lo - (hi - lo) * 0.25 && pc0 <= hi + (hi - lo) * 0.25))) { lo = Math.min(lo, pc0 - mg); hi = Math.max(hi, pc0 + mg); }
   if (!LIVE.pts.length && LIVE.auc && LIVE.auc.hi > 0 && LIVE.auc.lo < 1e8) { lo = Math.min(lo, LIVE.auc.lo - mg); hi = Math.max(hi, LIVE.auc.hi + mg); }   /* 11-14: 9:30 前只有竞价段, 竞价高低要在图里 */
-  if (INJL && LIVE.last > 0) {   /* jl-zp6: 离现价6%以内最近的上/下缺口整条带进画面, 线才画得出来 */
+  if (INJL && LIVE.last > 0 && !fillJL) {   /* jl-zp6: 离现价6%以内最近的上/下缺口整条带进画面, 线才画得出来 */
     var cu = LIVE.last, gs = []; try { gs = ledgerGapsJL(cu); var Zr = zonesForLive(null, null); if (Zr && Zr.grp) gs = gs.concat(Zr.grp); } catch (er) { }
     var gu = null, gd = null;
     gs.forEach(function (g) { if (g.lo > cu && (!gu || g.lo < gu.lo)) gu = g; if (g.hi < cu && (!gd || g.hi > gd.hi)) gd = g; });
@@ -6474,7 +6476,7 @@ function xhPlusJL(g,px0,py,price){
     'body.zpFsOnJL .card.chartbox svg,body.zpFsOnJL .card.chartbox #zpSub,body.zpFsOnJL .card.chartbox #zpRsoW{background:var(--bg)!important}' +
     /* 周期胶囊点开: 铺满时竖着往上弹(TradingView 手机版那样), 平时照旧横排 */
     'body.zpFsOnJL #zpPerRow.on{flex-direction:column-reverse}body.zpFsOnJL #zpPerRow button{padding:7px 14px}' +
-    '#zpModeJL .fsJL{font-size:10px!important}';
+    '#zpModeJL .fsJL{font-size:10px!important}#zpModeJL .fillJL{font-size:10px!important}';
   document.head.appendChild(st);
   function mode0() { var m = document.getElementById('zpModeJL'); if (m) m.__chCss = '#'; }   /* 让 mk() 下一轮按当前样式重读 #ch 的 order, 别把铺满态的 order 留在图标行上 */
   function apply() {
@@ -6514,6 +6516,18 @@ function xhPlusJL(g,px0,py,price){
     if (!x) { x = document.createElement('button'); x.type = 'button'; x.className = 'fsJL';
       x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (on) exit(); else enter(); }); }
     if (x !== mi.lastElementChild) mi.appendChild(x);
+    /* 12-13h 分时「铺满」开关, 紧挨放大钮左边 */
+    var f = mi.querySelector('.fillJL');
+    if (!f) { f = document.createElement('button'); f.type = 'button'; f.className = 'fillJL';
+      f.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
+        var v = false; try { v = localStorage.getItem('zp_fill_v1') !== '0'; localStorage.setItem('zp_fill_v1', v ? '0' : '1'); } catch (eS) { }
+        try { if (RPL) rplShowJL(RPL.I); else if (MODE === 'live') liveRender(); } catch (eR) { }
+        paint(); }); }
+    if (f.nextElementSibling !== x) mi.insertBefore(f, x);
+    var fo = true; try { fo = localStorage.getItem('zp_fill_v1') !== '0'; } catch (eG) { }
+    f.style.display = MODE === 'live' ? '' : 'none';
+    if (f.textContent !== '↕') f.textContent = '↕';
+    f.title = fo ? '分时铺满: 开(点一下=昨收/缺口全拉进画面)' : '分时铺满: 关(点一下=线铺满)'; f.setAttribute('aria-label', f.title); f.classList.toggle('on', fo);
     var t = on ? '⤡' : '⛶'; if (x.textContent !== t) x.textContent = t;
     x.title = on ? '缩回原样' : '引擎图放大铺满'; x.setAttribute('aria-label', x.title); x.classList.toggle('on', on);
   }
