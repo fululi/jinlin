@@ -5793,17 +5793,26 @@ body,button,input,select{font-family:ui-rounded,"SF Pro Rounded","PingFang SC",s
    12-13 修「手放上图(捏合放大/画线拖动)页面就往下跳」(用户在首页工作台内嵌 zp 反馈): 原守卫只拦"十字线已打开"的手势, 捏合缩放/画图拖动不在拦截面内,
    且 iOS 对 SVG 元素的 touch-action:none 常不生效 → 手势被当成页面滚动, 图跟着往下跳。
    改: 只要有一根手指从图区(#ch/量柱/副图/RSO/周图/意愿)按下, 这轮手势的所有 touchmove 全程 preventDefault
-   (含第二指落点在图外的情况), 全部手指抬起才结束; 页面滚动照旧走左侧滑动带或图区以外。 */
+   (含第二指落点在图外的情况), 全部手指抬起才结束; 页面滚动照旧走左侧滑动带或图区以外。
+   1214 真机仍未除根, 两处补: ① 乖离排 #zpHuoJL 原先不在 HIT 里(12-12 起置顶挪到主图上方, 手指最常落的位置) → 一碰就滚页;
+   ② iOS 原生滚动一旦接管, touchmove 变不可取消, 纯 JS preventDefault 拦不住 → 配合下方 style 的 touch-action:none 在手势识别阶段就禁滚;
+   ③ iOS 捏合手势 gesturestart 同拦。 */
 (function () {
-  var n = 0, HIT = '#ch,#zpSub svg,#zpRso,#wkSvg,#zpVol,#zpPane,#zpYyB';
+  var n = 0, HIT = '#ch,#zpSub svg,#zpRso,#wkSvg,#zpVol,#zpPane,#zpYyB,#zpHuoJL';
   document.addEventListener('touchstart', function (e) { var t = e.target; if (t && t.closest && t.closest(HIT)) n++; }, { passive: true, capture: true });
   document.addEventListener('touchmove', function (e) { if (n > 0 && e.cancelable) e.preventDefault(); }, { passive: false, capture: true });
+  document.addEventListener('gesturestart', function (e) { if (n > 0) { try { e.preventDefault(); } catch (x) { } } }, { capture: true });   /* 1214: iOS 捏合原生手势同步拦 */
   function off(e) { if (!e.touches || !e.touches.length) n = 0; }
   document.addEventListener('touchend', off, { passive: true, capture: true });
   document.addEventListener('touchcancel', off, { passive: true, capture: true });
 })();
 </script>
 <style>
+/* 1214 iOS 真机「手一碰图页面就一直往下跑」双保险: touch-action 在手势识别阶段就禁掉原生滚动(JS preventDefault 在 iOS 滚动接管后拦不住)。
+   触点起向上到最近滚动容器取交集, svg 与所在 HTML 容器都挂; 铺满态 .chartbox 是内部滚动容器, "其余"排(#zpSub/#zpRsoW/#wkBox)不挂保住往下滑看。
+   页面滚动照旧: 右侧 #zpScr 滑动带(自带 pan-y)或图区以外。 */
+#ch,#zpHuoJL,#zpHuoJL svg{touch-action:none!important}
+body:not(.zpFsOnJL) #zpSub,body:not(.zpFsOnJL) #zpSub svg,body:not(.zpFsOnJL) #zpRso,body:not(.zpFsOnJL) #zpRsoW,body:not(.zpFsOnJL) #wkSvg,body:not(.zpFsOnJL) #wkBox{touch-action:none!important}
 body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height:280px}#zpAbsViewJL .jlAbsHead{padding-top:22px}#zpModeJL .ab span{font-size:7px;letter-spacing:-2px}#zpStockFavJL{background:transparent;color:#ffe16b;border:1px solid #ffe16b55;border-radius:7px;font:11px sans-serif;min-height:26px}
 </style><script>
 (function(){
@@ -10584,4 +10593,5 @@ body.zpNoFlash #zpChipsJL>.acSeg{animation:none!important}
 @media(prefers-reduced-motion:reduce){#zpChipsJL>.acSeg{animation:none!important}}
 </style>
 </html>
+<!-- 注：部分内容可能由AI生成 -->
 <!-- 注：部分内容可能由AI生成 -->
