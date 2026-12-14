@@ -7118,7 +7118,7 @@ function playbookHTMLJL(s, leg, swSt) {
     try { jlPoolAnchorSetJL(d0); } catch (eAn) {}
     if (!jlSafeSetJL("jl_pool_v1", JSON.stringify(JLPOOL))) {
       try {
-        toast("\u5B58\u50A8\u5DF2\u6EE1 \xB7 \u9F99\u6C60\u7ED3\u679C\u672A\u80FD\u4FDD\u5B58\uFF0C\u9694\u65E5\u5C06\u770B\u4E0D\u5230\u6863\uFF0C\u8BF7\u6E05\u7406\u6D4F\u89C8\u5668\u7F13\u5B58\u540E\u91CD\u626B");
+        toast("存储已满 · 龙池结果未存档 · 本次打开仍可正常看，明日重扫一次即可 · 持仓/自选/做T不受影响，切勿清浏览器数据");
       } catch (e2) {
       }
     }
@@ -8900,11 +8900,30 @@ function ffMergeJL(oldRows, newRows) {
       localStorage.setItem(k, v);
       return true;
     } catch (e) {
-      if (!e || e.name !== "QuotaExceededError") return false;
+      const _qJL = e && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
+      if (!_qJL) return false;
+      const _keep1 = {};
+      try { (typeof stocks !== "undefined" ? stocks : []).forEach((s) => { if (s && s.code) _keep1[String(s.code).replace(/^(sh|sz|bj)/, "")] = 1; }); } catch (eK) {}
       const tiers = [() => {
         localStorage.removeItem("jl_scan_ckpt_v1");
       }, () => {
         Object.keys(localStorage).filter((x) => x.indexOf("jl_cyq2_") === 0).forEach((x) => localStorage.removeItem(x));
+      }, () => {
+        Object.keys(localStorage).filter((x) => x.indexOf("jl_atr5_") === 0).forEach((x) => localStorage.removeItem(x));
+      }, () => {
+        const all = JSON.parse(localStorage.getItem("jl_ff_v1") || "{}") || {};
+        Object.keys(all).forEach((c) => {
+          const r = all[c];
+          if (!r || !_keep1[c]) { delete all[c]; return; }
+          if (r.rows && r.rows.length > 60) r.rows = r.rows.slice(-60);
+        });
+        localStorage.setItem("jl_ff_v1", JSON.stringify(all));
+      }, () => {
+        Object.keys(localStorage).filter((x) => x.indexOf("jl_dk_") === 0 && !_keep1[x.slice(6).replace(/^(sh|sz|bj)/, "")]).forEach((x) => localStorage.removeItem(x));
+      }, () => {
+        Object.keys(localStorage).filter((x) => x.indexOf("jl_dk_") === 0).forEach((x) => localStorage.removeItem(x));
+      }, () => {
+        localStorage.removeItem("jl_pool_prev_v1");
       }];
       for (const fn of tiers) {
         try {
@@ -19851,7 +19870,7 @@ var RLMCore = (function () {
       JLPOOL.ts = (  new Date()).toTimeString().slice(0, 5);
       if (!jlSafeSetJL("jl_pool_v1", JSON.stringify(JLPOOL))) {
         try {
-          toast("\u5B58\u50A8\u5DF2\u6EE1 \xB7 \u9F99\u6C60\u7ED3\u679C\u672A\u80FD\u4FDD\u5B58\uFF0C\u9694\u65E5\u5C06\u770B\u4E0D\u5230\u699C\uFF0C\u8BF7\u6E05\u7406\u6D4F\u89C8\u5668\u7F13\u5B58\u540E\u91CD\u626B");
+          toast("存储已满 · 龙池结果未存档 · 本次打开仍可正常看，明日重扫一次即可 · 持仓/自选/做T不受影响，切勿清浏览器数据");
         } catch (e2) {
         }
       }
