@@ -3,6 +3,45 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>
+/* 1214c 根治「不动它就往下跑」(真机日志+本地实锤): 每秒 bTag/hdFoldJL/tbFoldJL/bMain/bSub 同值 textContent 重写、
+   每3秒 我的T/做T卡 innerHTML 整卡拆建 —— 文本节点被删了重建, iOS Safari 滚动锚点的锚点节点一被删, scrollY 就被挪,
+   页面每秒爬 10~15px。两个全页写入保护(最早执行, 之后所有脚本生效):
+   ① textContent: 值相同直接跳过; 只有一个文本子节点时原地改 data(不删节点, 只发 characterData 变更, 不动锚点);
+   ② innerHTML: 串相同跳过(内容没变不再整卡拆建)。 */
+(function () {
+  if (window.__zpTcGuard) return; window.__zpTcGuard = 1;
+  try { var oa = document.createElement('style'); oa.textContent = 'html,body{overflow-anchor:none!important}'; (document.head || document.documentElement).appendChild(oa); } catch (e) { }   /* 1214c: iOS18+ 禁滚动锚定漂移, 双保险 */
+  try {
+    var nd = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+    if (nd && nd.set) Object.defineProperty(Node.prototype, 'textContent', {
+      configurable: true, enumerable: true,
+      get: function () { return nd.get.call(this); },
+      set: function (v) {
+        try {
+          if (this.nodeType === 1) {
+            if (nd.get.call(this) === v) return;
+            var c = this.firstChild;
+            if (c && c.nodeType === 3 && !c.nextSibling) { c.data = v; return; }
+          }
+        } catch (e) { }
+        nd.set.call(this, v);
+      }
+    });
+  } catch (e) { }
+  try {
+    var ed = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+    if (ed && ed.set) Object.defineProperty(Element.prototype, 'innerHTML', {
+      configurable: true, enumerable: true,
+      get: function () { return ed.get.call(this); },
+      set: function (v) {
+        try { if (this.nodeType === 1 && ed.get.call(this) === v) return; } catch (e) { }
+        ed.set.call(this, v);
+      }
+    });
+  } catch (e) { }
+})();
+</script>
 <!-- 12-03 用户「板块强度不被封/不能拖累作战屏」: 必须是第一个脚本. 在首页里时请求只登记不排队(零延迟), 单独打开时什么都不做 --><script src="jl_req.js?v=6" data-src="zp"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>做T作战屏</title>
@@ -6079,52 +6118,6 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
 })();
 </script>
 <script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=7" onload="try{zzMptTakeoverJL()}catch(e){}"></script>
-<script>
-/* 1214诊断: 抓「不动它就往下跑」真凶。记录每次滚动跳变(窗口scrollY/铺满卡scrollTop/视口高) + 跳变前800ms 的 DOM 变动摘要;
-   页面右侧红钮 ⓛ 点开日志(截图发回)。附带无害保险: overflow-anchor:none(iOS18+ 生效, 禁滚动锚定漂移)。 */
-(function () {
-  if (window.__zpDiag1214) return; window.__zpDiag1214 = 1;
-  try { var oa = document.createElement('style'); oa.textContent = 'html,body{overflow-anchor:none!important}'; document.head.appendChild(oa); } catch (e) { }
-  var log = [], lastWin = window.scrollY, mutBuf = [], lastTouch = 0;
-  ['touchstart', 'touchmove', 'mousedown', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { lastTouch = Date.now(); }, { capture: true, passive: true }); });
-  try {
-    new MutationObserver(function (muts) {
-      if (mutBuf.length > 240) return;
-      var step = muts.length > 40 ? 3 : 1;   /* 每秒重绘量大, 抽样记 */
-      for (var i = 0; i < muts.length; i += step) {
-        var m = muts[i], el = m.target;
-        var d = el && el.id ? '#' + el.id : el && el.parentNode && el.parentNode.id ? 'in#' + el.parentNode.id : (el && el.tagName ? el.tagName : '?');
-        if (m.type === 'childList') d += ' ' + m.addedNodes.length + '加/' + m.removedNodes.length + '删';
-        else if (m.type === 'attributes') d += '.' + m.attributeName;
-        else d += '.text';
-        mutBuf.push([Date.now(), d]);
-      }
-      if (mutBuf.length > 240) mutBuf.splice(0, mutBuf.length - 240);
-    }).observe(document.body, { childList: true, attributes: true, characterData: true, subtree: true, attributeFilter: ['points', 'd', 'transform', 'class', 'style', 'height', 'viewBox'] });
-  } catch (e) { }
-  function recentMut(t0) { return mutBuf.filter(function (m) { return m[0] >= t0 - 800; }).slice(-8).map(function (m) { return m[1]; }); }
-  function snap(where, extra) {
-    var box = document.querySelector('.card.chartbox');
-    log.push(new Date().toTimeString().slice(0, 8) + ' ' + where + ' 页滚=' + Math.round(window.scrollY) + ' 卡滚=' + (box ? Math.round(box.scrollTop) : -1) + ' 视口=' + Math.round(window.innerHeight) + (extra || '') + ' | 前变动: ' + recentMut(Date.now()).join(' ; '));
-    if (log.length > 300) log.shift();
-  }
-  window.addEventListener('scroll', function () { if (Math.abs(window.scrollY - lastWin) > 3) { snap('页跳', Date.now() - lastTouch < 1500 ? '(刚有输入)' : '(无输入)'); } lastWin = window.scrollY; }, { passive: true });
-  var pvCard = 0;
-  setInterval(function () { var box = document.querySelector('.card.chartbox'); if (!box) return; if (Math.abs(box.scrollTop - pvCard) > 3) { snap('卡跳', Date.now() - lastTouch < 1500 ? '(刚有输入)' : '(无输入)'); } pvCard = box.scrollTop; }, 400);
-  try { window.visualViewport.addEventListener('resize', function () { snap('视口变'); }); } catch (e) { }
-  var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'ⓛ';
-  btn.style.cssText = 'position:fixed;z-index:2147483647;right:8px;bottom:130px;width:42px;height:42px;border-radius:50%;background:rgba(255,70,70,.92);color:#fff;font-size:21px;line-height:38px;border:2px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.55);cursor:pointer';
-  btn.addEventListener('click', function () {
-    var lines = log.length ? log : ['(没记录到跳变——请让页面跳几次再点我)'];
-    var ta = document.createElement('textarea');
-    ta.style.cssText = 'position:fixed;inset:4% 5%;z-index:2147483647;width:90%;height:85%;font-size:11px;line-height:1.5;background:#0b141c;color:#fff;border:1px solid #888;border-radius:10px;padding:8px;box-sizing:border-box';
-    ta.value = '== 1214诊断日志(整段截图发回) ==\n' + lines.join('\n');
-    document.body.appendChild(ta); ta.focus(); ta.select();
-    ta.addEventListener('blur', function () { ta.remove(); });
-  });
-  (document.body || document.documentElement).appendChild(btn);
-})();
-</script>
 </body><style>
 /* 11-15 用户: 我的T栏字体小细亮白, 顶部留距不压副图 */
 #myT{margin-top:8px!important}
@@ -6241,7 +6234,10 @@ function render(force){
     var x=hintOf(L,i,E);
     h+='<div class="mt-r"><b>T'+(i+1)+'</b>卖<input type="number" inputmode="decimal" step="0.01" data-i="'+i+'" data-f="s" value="'+(t.s===undefined?'':t.s)+'">买<input type="number" inputmode="decimal" step="0.01" data-i="'+i+'" data-f="b" value="'+(t.b===undefined?'':t.b)+'">股<input class="q" type="number" inputmode="numeric" step="100" data-i="'+i+'" data-f="q" value="'+(t.q||E.sh)+'"><button data-del="'+i+'">✕</button></div><div class="mt-c" data-hi="'+i+'"'+(x.txt?'':' style="display:none"')+'>'+(x.txt||'')+'</div>';
   });
-  box.innerHTML='<summary><span>我的T（实盘对照）</span><span class="mTs">'+sumHTML(L,E)+'</span></summary><div class="mt-b">'+h+'<div style="margin-top:8px"><button data-add="1">＋ 加一笔</button></div></div>';
+  /* 1214c: 用上次写入的源字符串比对(渲染后按钮会被亮白重写器加内联style, DOM序列化≠源串 → 每轮误判有变、整卡拆建, iOS锚点被删页面往下爬);
+     内容没变整卡不重建(输入行状态也保得更稳), 变了照常重建 */
+  var mtHtml='<summary><span>我的T（实盘对照）</span><span class="mTs">'+sumHTML(L,E)+'</span></summary><div class="mt-b">'+h+'<div style="margin-top:8px"><button data-add="1">＋ 加一笔</button></div></div>';
+  if(box.__zpMtLastJL!==mtHtml){box.__zpMtLastJL=mtHtml;box.innerHTML=mtHtml;}
 }
 function sumLine(){   /* 就地刷新摘要+每行小字, 不动输入行(整卡重画会丢iOS焦点) */
   var L=load(),E=env();
