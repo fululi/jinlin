@@ -537,22 +537,41 @@ function pair(log){
   return {open:open.filter(o=>o.left>0),rounds};
 }
 
+/* ===== 1214c 防跳基座：写保护(jlTxt) + 重建前后的滚动锚定补偿(jlKeep) =====
+   根因: 盘中每 5s/15s 无条件重写文字/整段重建列表 → 内容高度涨缩/节点删建 → 滚动锚定补偿 = 页面自己往下跳。
+   jlTxt: 值没变不写(消 textContent 翻搅); jlKeep: 重建前后把「第一个可见行」钉回原屏幕位置(消高度涨缩的视觉跳动)。 */
+function jlTxt(el,v){ v=String(v); if(el&&el.textContent!==v) el.textContent=v; }
+function jlKeep(mut){
+  let fb=null; try{ fb=document.getElementById('fwbody'); }catch(e){}
+  if(!fb||typeof mut!=='function'){ mut(); return; }
+  const top0=fb.getBoundingClientRect().top, sel='.pb,.w5r,.slide,.head4,.mid4';
+  const keyOf=n=>{ const d=n.dataset||{}; return (d.p||'')+'|'+(d.fill||'')+'|'+String(n.className||'').slice(0,24)+'|'+String(n.textContent||'').slice(0,20); };
+  let r=null;
+  const rows=fb.querySelectorAll(sel);
+  for(let i=0;i<rows.length;i++){ const rc=rows[i].getBoundingClientRect(); if(rc.height>10&&rc.bottom>top0+6){ r=rows[i]; break; } }
+  const k=r?keyOf(r):null, off=r?r.getBoundingClientRect().top-top0:0;
+  mut();
+  if(!r||k==null) return;
+  const rows2=fb.querySelectorAll(sel);
+  for(let j=0;j<rows2.length;j++){ if(keyOf(rows2[j])===k){ const d2=rows2[j].getBoundingClientRect().top-top0-off;
+    if(Math.abs(d2)>0.5){ try{ fb.scrollTop+=d2; }catch(e){} } return; } }
+}
+window.__jlTxt=jlTxt; window.__jlKeep=jlKeep;
 function header4(){
   const t=T(),pc=t.pc,p=t.p,ok=p>0&&pc>0;
-  $('ticker').textContent=st.code;
-  $('px').removeAttribute('data-pct');$('px').style.color='';$('px').style.borderLeftColor='';
-  $('delta').textContent=ok?(p>=pc?'+':'')+(p-pc).toFixed(2):'';
-  $('delta').className=ok?(p>=pc?'u':'d'):'';
-  $('swing').textContent=ok&&t.dh>=t.dl&&t.dl>0?'振幅 '+((t.dh-t.dl)*100/pc).toFixed(2)+'%':'';
+  jlTxt($('ticker'),st.code);
+  jlTxt($('delta'),ok?(p>=pc?'+':'')+(p-pc).toFixed(2):'');
+  { const dc=ok?(p>=pc?'u':'d'):''; if($('delta').className!==dc) $('delta').className=dc; }
+  jlTxt($('swing'),ok&&t.dh>=t.dl&&t.dl>0?'振幅 '+((t.dh-t.dl)*100/pc).toFixed(2)+'%':'');
   const box=$('pband');
   if(box.dataset.code!==st.code){box.replaceChildren(); box.dataset.code=st.code;}
   if(!box.children.length)ladder4(box,false,[],[],()=>'', '');
-  if(box.querySelector('.mid4 b'))box.querySelector('.mid4 b').textContent=p>0?f(p):'—';
+  { const mb=box.querySelector('.mid4 b'); jlTxt(mb,p>0?f(p):'—'); }
   for(const row of box.querySelectorAll('button.pb')){
     const diff=p>0?(+row.dataset.p/p-1)*100:null;
-    row.querySelector('em').textContent=diff===null?'—':(diff>0?'+':'')+diff.toFixed(2)+'%';
+    const em=row.querySelector('em'); if(em) jlTxt(em,diff===null?'—':(diff>0?'+':'')+diff.toFixed(2)+'%');
     const status=row.querySelector('small');
-    if(!status.dataset.fixed){ status.textContent=diff===null?'':Math.abs(diff)<0.0001?'到价':Math.abs(diff)<=0.5?'临近':''; }
+    if(!status.dataset.fixed){ jlTxt(status,diff===null?'':Math.abs(diff)<0.0001?'到价':Math.abs(diff)<=0.5?'临近':''); }
   }
 }
 function account4(P){
@@ -577,7 +596,13 @@ function focusBook4(){
   else fb.scrollTop=0;
 }
 function ladder4(el,fin,sells,buys,limit,trig){
-  const N=NOW(),grp=document.createDocumentFragment(),head=document.createElement('div');
+  const N=NOW();
+  /* 1214c: 结构没变直接跳过整段重建(消节点删建=滚动锚定跳位); 行内 em/small/现价文字由 header4 每 5s 定点更新 */
+  const sigRows=arr=>arr.map(m=>[m.p,m.t,limit(m)||'',(m.routeHit||m.done)?1:0,m.routeDay||'',Object.keys(m.ks||{}).join('|'),Object.keys(m.srcs||{}).join('|')].join('~')).join(',');
+  const sig=(fin?'F':'D')+'|'+sigRows(sells)+'|'+sigRows(buys)+'|'+String(trig||'')+'|'+(N>0?1:0);
+  if(el.__jlSig===sig){ el.dataset.code=st.code; return; }
+  el.__jlSig=sig;
+  const grp=document.createDocumentFragment(),head=document.createElement('div');
   head.className='head4';
   head.innerHTML='<strong><svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg> '+(fin?'明日':'今日')+'价位</strong>'+(fin?'<button data-pgo="mr">明日共振 <svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>':'')+'<button data-pgo="all">今日汇总 <svg class="ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>';
   grp.append(head);
@@ -602,7 +627,7 @@ function ladder4(el,fin,sells,buys,limit,trig){
   mid.innerHTML='<span>现价</span><b>'+(N>0?f(N):'—')+'</b><span>'+(N>0?(sells.length+buys.length?'距现价':'暂无可用档位'):'等待行情')+'</span>';grp.append(mid);
   if(N>0)group(buys,false);
   if(trig){const extra=document.createElement('div');extra.className='prow';extra.innerHTML=trig;grp.append(extra);}
-  el.replaceChildren(grp);el.dataset.code=st.code;
+  jlKeep(function(){ el.replaceChildren(grp); });el.dataset.code=st.code;   /* 1214c: 重建前后钉住第一个可见行, 高度涨缩不再带着视口跳 */
 }
 
 /* ================= 页面 ================= */
@@ -1341,13 +1366,23 @@ function add(side){ const s=mutS(), sd=side==='s'; s.seq++;
   drawLog(); const ok=savedOK(e.id);
   $('msg').textContent=(ok?'已记✓ ':'⚠ 没存上(本机存储'+(window.__ztSaveErr==='QuotaExceededError'?'满了':'写不进')+')，关掉重开会丢 · ')+T().name+' '+hm(e.ts)+' '+(sd?'卖 ':'买 ')+e.q+' 股 @'+f(e.p)+(e.target?'（手动配）':''); }
 function drawTop(){
-  $('code').value=st.code; header4(); $('px').textContent=NOW()>0?f(NOW()):'—'; $('ts').textContent=AT();
-  /* 11-23 用户「左上角放个实时价，小一点，不然拉上拉下看不到」: 浮动窗标题条左边常显 名称·现价·涨跌% */
-  { const tt=document.getElementById('fwtt'), pc=T().pc, p=NOW(); if(tt&&p>0){ const d=pc>0?(p/pc-1)*100:0, c=d>0?'#ff4d57':d<0?'#2fe39b':'#fff';
-      tt.innerHTML='<span style="font-weight:400">'+T().name+'</span> <b style="color:'+c+';font-weight:500;font-variant-numeric:tabular-nums">'+f(p)+'</b>'+(pc>0?' <span style="color:'+c+';font-size:10.5px">'+(d>=0?'+':'−')+Math.abs(d).toFixed(2)+'%</span>':''); if(window.ztStaleMark) window.ztStaleMark();   /* 标题重写后补上断流标(函数在下面 IIFE 里, 挂 window) */ } }
-  /* 11-23 用户「实时价格要绿跌红涨」: 按昨收上色，旁边写涨跌% */
-  { const pc=T().pc, p=NOW(), el=$('px'); if(pc>0&&p>0){ const d=(p/pc-1)*100, c=d>0?'#ff4d57':d<0?'#2fe39b':'#fff'; el.style.color=c; el.style.borderLeftColor=c;
-      el.setAttribute('data-pct',(d>=0?'+':'−')+Math.abs(d).toFixed(2)+'%'); } }
+  if($('code').value!==st.code) $('code').value=st.code; header4(); jlTxt($('px'),NOW()>0?f(NOW()):'—'); jlTxt($('ts'),AT());
+  /* 11-23 用户「左上角放个实时价，小一点，不然拉上拉下看不到」: 浮动窗标题条左边常显 名称·现价·涨跌%
+     1214c: 原来每 5s innerHTML 整段重写(删建节点=滚动锚定跳位元凶之一) → 拆具名节点定点写, 断流标 #ztStale 也不再被冲掉 */
+  { const tt=document.getElementById('fwtt'), pc=T().pc, p=NOW(); if(tt&&p>0){
+      if(!document.getElementById('ztTtP')) tt.innerHTML='<span id="ztTtN" style="font-weight:400"></span> <b id="ztTtP" style="font-weight:500;font-variant-numeric:tabular-nums"></b><span id="ztTtD" style="font-size:10.5px"></span>';
+      const d=pc>0?(p/pc-1)*100:0, c=d>0?'#ff4d57':d<0?'#2fe39b':'#fff';
+      jlTxt(document.getElementById('ztTtN'),T().name);
+      const pb=document.getElementById('ztTtP'); if(pb){ jlTxt(pb,f(p)); if(pb.style.color!==c) pb.style.color=c; }
+      const db=document.getElementById('ztTtD');
+      if(pc>0){ if(db){ if(db.style.display==='none') db.style.display=''; const ds=(d>=0?'+':'−')+Math.abs(d).toFixed(2)+'%'; jlTxt(db,ds); if(db.style.color!==c) db.style.color=c; } }
+      else if(db&&db.style.display!=='none') db.style.display='none';
+      if(window.ztStaleMark) window.ztStaleMark();   /* 标题骨架不重建后, 断流标只在数据变化时自己更新 */ } }
+  /* 11-23 用户「实时价格要绿跌红涨」: 按昨收上色，旁边写涨跌% (1214c: 值变才写) */
+  { const pc=T().pc, p=NOW(), el=$('px'); if(pc>0&&p>0){ const d=(p/pc-1)*100, c=d>0?'#ff4d57':d<0?'#2fe39b':'#fff', dc=(d>=0?'+':'−')+Math.abs(d).toFixed(2)+'%';
+      if(el.getAttribute('data-pct')!==dc) el.setAttribute('data-pct',dc);
+      if(el.style.color!==c) el.style.color=c;
+      if(el.style.borderLeftColor!==c) el.style.borderLeftColor=c; } }
 }
 
 /* ---- 五日卡（搬自 五日页_买卖价格_设计稿_1122 v6.1；线/清单点价→data-fill 进算账，来源＝五日图斐波） ---- */
@@ -1521,11 +1556,16 @@ function w5Chart(){ const box=$('w5cv'); if(!box) return; d5Load();
   lab.forEach(l=>{ if(l.t<7) return; sv+='<text x="'+(R+3)+'" y="'+l.t.toFixed(1)+'" font-size="'+(l.now?8.5:7.5)+'" fill="'+l.col+'"'+(l.now?' font-weight="500"':'')+'>'+l.txt+'</text>'; });
   box.innerHTML=sv+'</svg>'; }
 function w5List(rows,sess){ const el=$('w5list'); if(!el) return;
-  { const lh=document.querySelector('#f4 .w5lh'); if(lh) lh.textContent='买卖清单'+(sess?'(实时)':'')+' · 没到的在上 · 到过✓沉底'+(sess?' · 「跟价」=盘中跟着行情变，不进价位带':''); }
-  el.innerHTML=rows.length?rows.map(r=>'<div class="w5r'+(r.dn?' dn':'')+'" data-fill="'+r.p.toFixed(2)+'" data-lab="五日 '+(r.role==='卖'?'卖':'接')+'">'
+  { const lh=document.querySelector('#f4 .w5lh'); if(lh) jlTxt(lh,'买卖清单'+(sess?'(实时)':'')+' · 没到的在上 · 到过✓沉底'+(sess?' · 「跟价」=盘中跟着行情变，不进价位带':'')); }
+  /* 1214c: 行集(价/角色/到过/来源)没变不重建(消节点删建跳位); 复盘 renderRev 改由复盘数据真变时才重画, 不再这里每轮连带整段重建 */
+  const sig=(sess?'S|':'-|')+rows.map(r=>[r.p.toFixed(2),r.role||'',r.dn?1:0,r.t,String(r.src||'')].join('~')).join(',');
+  if(el.__jlSig===sig) return;
+  el.__jlSig=sig;
+  const html=rows.length?rows.map(r=>'<div class="w5r'+(r.dn?' dn':'')+'" data-fill="'+r.p.toFixed(2)+'" data-lab="五日 '+(r.role==='卖'?'卖':'接')+'">'
     +'<span class="k" style="color:'+(r.role==='卖'?'#ff4d57':'#2fe39b')+'">'+(r.role||'·')+'</span><b>'+r.p.toFixed(2)+'</b>'+(r.t>=2?'<span class="xn">×'+r.t+'</span>':'')
     +'<span class="sr">'+r.src+'</span><span class="ok">'+(r.dn?'✓ 到过':'没到')+'</span></div>').join(''):'<div class="empty">还没有买卖价</div>';
-  try{ window.__ztRenderRev&&window.__ztRenderRev(); }catch(e){} }
+  jlKeep(function(){ el.innerHTML=html; });
+}
 
 /* ---- 明日共振卡（数据= jinlin JLReso.next() 输出结构；实盘时一份喂两端，不硬编） ----
    levels[{no,n,p,src}] src∈ATR|昨|五日|iv|斐；base=昨收，atr5=ATR5 */
@@ -2026,7 +2066,8 @@ function drawBand(){
     let b=elc.querySelector('.rband');
     if(!byCard[c]){ if(b) b.remove(); return; }
     if(!b){ b=document.createElement('div'); b.className='rband'; elc.appendChild(b); }
-    b.innerHTML=byCard[c].map(x=>'<span'+(x.meta.gray?' class="off"':'')+' style="color:'+x.meta.col+'">'+x.p.toFixed(2)+'</span>').join(' ');
+    const bh=byCard[c].map(x=>'<span'+(x.meta.gray?' class="off"':'')+' style="color:'+x.meta.col+'">'+x.p.toFixed(2)+'</span>').join(' ');
+    if(b.__jlH!==bh){ b.__jlH=bh; b.innerHTML=bh; }   /* 1214c: 徽章内容没变不重写 */
   });
   try{ w5Chart(); }catch(e){ console.warn('[做T面板] 五日图',e&&e.message); }
 }
@@ -2219,8 +2260,13 @@ var f2=function(x){return (Math.round(parseFloat(x)*100)/100).toFixed(2)};
 /* 3 复盘自动记录 */
 function revArr(){ try{ return JSON.parse(localStorage.getItem('tpanel_rev_v1')||'[]') }catch(e){ return [] } }
 function renderRev(){ var box=$w('#w5rev'); if(!box) return; var arr=revArr();
+  /* 1214c: 复盘数据没变不整段重建(消节点删建跳位); 真变了再重建并钉住视口锚 */
+  var sig=arr.map(function(r){ return [r.px,r.side,r.src,r.t,r.d].join('~') }).join(',');
+  if(box.__jlSig===sig) return; box.__jlSig=sig;
   var rows=arr.map(function(r){ return '<div style="display:flex;gap:8px;align-items:baseline;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.07)"><b style="font-size:13px;color:'+(r.side==='接'?'#4dffb4':'#ff5459')+'">'+r.px+'</b><span style="font-size:10px;color:#9aa7b3;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+(r.src||'')+'</span><i style="font-size:10px;color:#ffb763;font-style:normal">'+(r.t||'')+'</i></div>' }).join('');
-  box.innerHTML='<div style="font-size:11px;color:#fff;padding:6px 6px 2px">已发生 · 价格 × 来源卡 × 出现时间（自动记录，本地持久）</div>'+(rows||'<div style="padding:8px;color:#fff">暂无自动记录（盘中价触线即记）</div>'); }
+  var html='<div style="font-size:11px;color:#fff;padding:6px 6px 2px">已发生 · 价格 × 来源卡 × 出现时间（自动记录，本地持久）</div>'+(rows||'<div style="padding:8px;color:#fff">暂无自动记录（盘中价触线即记）</div>');
+  var keep=window.__jlKeep||function(fn){ fn(); };
+  try{ keep(function(){ box.innerHTML=html; }); }catch(e){ box.innerHTML=html; } }
 window.__ztRenderRev=renderRev;
 
 /* 6 窗宽三档 280/340/全宽 */
@@ -2295,7 +2341,7 @@ function applyQuote(q){
       /* 1213 用户「现价21.75 但S1红色卖21.01比现在还便宜」: 原来只在价变(chg)那一下重画, 第一笔行情常赶上点开面板的手指(__ztPtr)被跳过;
          收盘后价不再变 → 永远不重画, 卡片一直用写死的 11-20 现价19.20分卖/接. 现在跳过了就记账, 下一笔来价补画 */
       if((chg||window.__ztNeedCalc)&&!window.__ztPtr&&typeof drawFib==='function'&&now-(window.__ztCalcDrawAt||0)>=15000){
-        window.__ztNeedCalc=0; window.__ztCalcDrawAt=now; drawFib(); drawSW(); drawNext();
+        window.__ztNeedCalc=0; window.__ztCalcDrawAt=now; jlKeep(function(){ drawFib(); drawSW(); drawNext(); });   /* 1214c: 卡片整轮重画前后钉住第一个可见行, 消高度涨缩的视口跳动 */
       } else if(chg) window.__ztNeedCalc=1;
     }catch(x){ console.warn('[做T面板] 现价重画错',x&&x.message); }
     var b=document.querySelector('#fball span'); if(b&&!window.__ztKeepBall) b.textContent='做T';
@@ -2384,7 +2430,9 @@ var CSS='#fball{background:radial-gradient(circle at 32% 28%,#1b4a63,#0c1f2e 72%
 /* 12-13 用户「最上面黑色背景太丑」: 顶部行情/账面两行改成和面板同色半透明; 「价位字和空间太大」: 斐波卡图宽封顶 460(宽屏不再按整宽放大) */
 '#market{background:rgba(10,23,37,.9)!important;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.08)!important}#account,#account>*{background:transparent!important}'+
 '.slide .cbody>svg,.slide .cbody>.zoom>svg{max-width:460px;display:block}'+
-'.empty{color:#fff!important;background:rgba(255,255,255,.03)!important;border:1px dashed rgba(255,255,255,.14)!important;border-radius:12px!important;padding:12px!important;font-size:12px!important;line-height:1.5!important}';
+'.empty{color:#fff!important;background:rgba(255,255,255,.03)!important;border:1px dashed rgba(255,255,255,.14)!important;border-radius:12px!important;padding:12px!important;font-size:12px!important;line-height:1.5!important}'+
+/* 1214c: 关原生滚动锚定(与 jlKeep 显式补偿二选一, 防双重补偿; iOS18+ 生效, 老iOS 由 jlKeep 兜底) */
+'#fwbody,#fwbody .pb,#fwbody .w5r,#fwbody .slide,#fwbody .head4,#fwbody .mid4{overflow-anchor:none!important}';
 try{ var stEl=document.createElement('style'); stEl.textContent=CSS; document.head.appendChild(stEl); }catch(e){}
 
 /* 启动 + 接线 */
@@ -2443,3 +2491,4 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 })();
 
 </script></body></html>
+<!-- 注：部分内容可能由AI生成 -->
