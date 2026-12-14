@@ -6079,6 +6079,52 @@ body.zpAbsOnJL #ch{display:none!important}#zpAbsViewJL{margin:0 0 4px;min-height
 })();
 </script>
 <script src="jl_reso_card.js?v=1"></script><script src="jl_zp_reso.js?v=7" onload="try{zzMptTakeoverJL()}catch(e){}"></script>
+<script>
+/* 1214诊断: 抓「不动它就往下跑」真凶。记录每次滚动跳变(窗口scrollY/铺满卡scrollTop/视口高) + 跳变前800ms 的 DOM 变动摘要;
+   页面右侧红钮 ⓛ 点开日志(截图发回)。附带无害保险: overflow-anchor:none(iOS18+ 生效, 禁滚动锚定漂移)。 */
+(function () {
+  if (window.__zpDiag1214) return; window.__zpDiag1214 = 1;
+  try { var oa = document.createElement('style'); oa.textContent = 'html,body{overflow-anchor:none!important}'; document.head.appendChild(oa); } catch (e) { }
+  var log = [], lastWin = window.scrollY, mutBuf = [], lastTouch = 0;
+  ['touchstart', 'touchmove', 'mousedown', 'wheel'].forEach(function (ev) { window.addEventListener(ev, function () { lastTouch = Date.now(); }, { capture: true, passive: true }); });
+  try {
+    new MutationObserver(function (muts) {
+      if (mutBuf.length > 240) return;
+      var step = muts.length > 40 ? 3 : 1;   /* 每秒重绘量大, 抽样记 */
+      for (var i = 0; i < muts.length; i += step) {
+        var m = muts[i], el = m.target;
+        var d = el && el.id ? '#' + el.id : el && el.parentNode && el.parentNode.id ? 'in#' + el.parentNode.id : (el && el.tagName ? el.tagName : '?');
+        if (m.type === 'childList') d += ' ' + m.addedNodes.length + '加/' + m.removedNodes.length + '删';
+        else if (m.type === 'attributes') d += '.' + m.attributeName;
+        else d += '.text';
+        mutBuf.push([Date.now(), d]);
+      }
+      if (mutBuf.length > 240) mutBuf.splice(0, mutBuf.length - 240);
+    }).observe(document.body, { childList: true, attributes: true, characterData: true, subtree: true, attributeFilter: ['points', 'd', 'transform', 'class', 'style', 'height', 'viewBox'] });
+  } catch (e) { }
+  function recentMut(t0) { return mutBuf.filter(function (m) { return m[0] >= t0 - 800; }).slice(-8).map(function (m) { return m[1]; }); }
+  function snap(where, extra) {
+    var box = document.querySelector('.card.chartbox');
+    log.push(new Date().toTimeString().slice(0, 8) + ' ' + where + ' 页滚=' + Math.round(window.scrollY) + ' 卡滚=' + (box ? Math.round(box.scrollTop) : -1) + ' 视口=' + Math.round(window.innerHeight) + (extra || '') + ' | 前变动: ' + recentMut(Date.now()).join(' ; '));
+    if (log.length > 300) log.shift();
+  }
+  window.addEventListener('scroll', function () { if (Math.abs(window.scrollY - lastWin) > 3) { snap('页跳', Date.now() - lastTouch < 1500 ? '(刚有输入)' : '(无输入)'); } lastWin = window.scrollY; }, { passive: true });
+  var pvCard = 0;
+  setInterval(function () { var box = document.querySelector('.card.chartbox'); if (!box) return; if (Math.abs(box.scrollTop - pvCard) > 3) { snap('卡跳', Date.now() - lastTouch < 1500 ? '(刚有输入)' : '(无输入)'); } pvCard = box.scrollTop; }, 400);
+  try { window.visualViewport.addEventListener('resize', function () { snap('视口变'); }); } catch (e) { }
+  var btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'ⓛ';
+  btn.style.cssText = 'position:fixed;z-index:2147483647;right:8px;bottom:130px;width:42px;height:42px;border-radius:50%;background:rgba(255,70,70,.92);color:#fff;font-size:21px;line-height:38px;border:2px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.55);cursor:pointer';
+  btn.addEventListener('click', function () {
+    var lines = log.length ? log : ['(没记录到跳变——请让页面跳几次再点我)'];
+    var ta = document.createElement('textarea');
+    ta.style.cssText = 'position:fixed;inset:4% 5%;z-index:2147483647;width:90%;height:85%;font-size:11px;line-height:1.5;background:#0b141c;color:#fff;border:1px solid #888;border-radius:10px;padding:8px;box-sizing:border-box';
+    ta.value = '== 1214诊断日志(整段截图发回) ==\n' + lines.join('\n');
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    ta.addEventListener('blur', function () { ta.remove(); });
+  });
+  (document.body || document.documentElement).appendChild(btn);
+})();
+</script>
 </body><style>
 /* 11-15 用户: 我的T栏字体小细亮白, 顶部留距不压副图 */
 #myT{margin-top:8px!important}
