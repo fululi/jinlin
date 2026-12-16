@@ -8319,13 +8319,24 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
       g.appendChild(E('text', { x: tx + 4, y: G[1] + 8.5, fill: z.c, 'font-size': 8.5, 'font-weight': 700 }, t));
     });
   }
+  function paintBox(g, ln, on, edit) {   /* 12-16 箱体: 虚线矩形+半透明底, 右缘标箱顶/箱底价; 角点圆可拖 */
+    var x0 = Math.min(ln.ax, ln.bx), x1 = Math.max(ln.ax, ln.bx), pt = Math.max(ln.ay, ln.by), pb = Math.min(ln.ay, ln.by), c = on ? '#ffd66e' : '#ffffff';
+    if (x1 - x0 < 2) x1 = x0 + 2;
+    var yt = Y(pt), yb = Y(pb);
+    g.appendChild(E('rect', { x: x0, y: yt, width: x1 - x0, height: Math.max(1.5, yb - yt), fill: on ? 'rgba(255,214,110,.10)' : 'rgba(122,184,255,.08)', stroke: c, 'stroke-width': on ? 1.4 : 1, 'stroke-dasharray': '3 2', rx: 2, opacity: .95 }));
+    [[ln.ax, Y(ln.ay)], [ln.bx, Y(ln.by)]].forEach(function (q) { g.appendChild(E('circle', { cx: q[0], cy: q[1], r: edit || on ? 3.4 : 2, fill: on ? '#ffd66e' : '#0a0e13', stroke: c, 'stroke-width': 1.2 })); });
+    [[pt, '箱顶'], [pb, '箱底']].forEach(function (z) { var t = z[1] + ' ' + z[0].toFixed(2), w = t.length * 5.4 + 8, tx = x1 + 4 + w > LX - 4 ? x1 - w - 2 : x1 + 4, yv = Math.max(PY0 + 2, Math.min(PY0 + PH - 11, Y(z[0]) - 3));
+      g.appendChild(E('rect', { x: tx, y: yv, width: w, height: 12, rx: 3, fill: 'rgba(10,14,19,.6)' }));
+      g.appendChild(E('text', { x: tx + 4, y: yv + 9, fill: c, 'font-size': 9, 'font-weight': 700 }, t)); });
+  }
   function paintLines(pn, svg, L) {
     var g = svg.querySelector('.zd-lay'); if (g) g.remove();
     g = E('g', { class: 'zd-lay' });
     if (!hid) L.forEach(function (ln, i) {
       if (ln.pn !== pn || ln._h) return;
-      var ax = ln.ax, ay = dec(pn, ln.ay), bx = ln.bx, by = dec(pn, ln.by), on = i === sel, c = on ? '#ffd66e' : '#ffffff', edit = tool === 'line' || tool === 'fib';
+      var ax = ln.ax, ay = dec(pn, ln.ay), bx = ln.bx, by = dec(pn, ln.by), on = i === sel, c = on ? '#ffd66e' : '#ffffff', edit = tool === 'line' || tool === 'fib' || tool === 'box';
       if (ln.k === 'long') { if (pn === 'ch') paintLong(g, ln, on); return; }
+      if (ln.k === 'box') { paintBox(g, ln, on, edit); return; }   /* 12-16 箱体 */
       if (ln.k === 'fib') paintFib(g, ln, on);
       else g.appendChild(E('line', { x1: ax, y1: ay, x2: bx, y2: by, stroke: c, 'stroke-width': on ? 1.6 : 1.2, 'stroke-linecap': 'round' }));
       [[ax, ay], [bx, by]].forEach(function (q) { g.appendChild(E('circle', { cx: q[0], cy: q[1], r: edit || on ? 3.4 : 2, fill: on ? '#ffd66e' : '#0a0e13', stroke: c, 'stroke-width': 1.2 })); });
@@ -8459,6 +8470,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     hl: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="1.5" y1="8" x2="14.5" y2="8"/><circle cx="8" cy="8" r="1.8" fill="currentColor"/></svg>',
     fib: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><line x1="2" y1="3" x2="14" y2="3"/><line x1="2" y1="6.5" x2="14" y2="6.5" opacity=".75"/><line x1="2" y1="9.5" x2="14" y2="9.5" opacity=".75"/><line x1="2" y1="13" x2="14" y2="13"/></svg>',
     meas: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="8" y1="2.5" x2="8" y2="13.5"/><path d="M5 5l3-3 3 3M5 11l3 3 3-3"/></svg>',
+    box: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.5" y="4.5" width="11" height="7"/></svg>',   /* 12-16 箱体 */
     eye: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>',
     lk: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="7" width="9" height="6.5" rx="1.3"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>',
     ulk: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="7" width="9" height="6.5" rx="1.3"/><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"/></svg>',
@@ -8487,11 +8499,11 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     var ch = $('ch'), wkv = $('wkBox') && $('wkBox').style.display !== 'none' ? $('wkSvg') : null; if (!bar || !ch) return;
     /* 11-25 用户「画图的要和分时胶囊一样, 上拉下来随时都在屏幕下面」: 画笔/工具列固定在屏幕底部正中(分时胶囊和选股胶囊之间), 不跟图滚; zd_dock_v1=0 回到贴图 */
     if (localStorage.getItem('zd_dock_v1') !== '0') { if (bar.parentNode !== document.body) document.body.appendChild(bar);   /* 卡片有 backdrop-filter, fixed 会相对卡片 → 挂到 body */ bar.classList.add('zdDock'); bar.style.left = ''; bar.style.top = ''; bar.style.display = (ch.style.display === 'none' && !wkv) ? 'none' : 'flex';
-      [].forEach.call(bar.querySelectorAll('[data-q],[data-t="fib"],[data-t="meas"],[data-t="long"]'), function (b) { b.style.display = wkv ? 'none' : ''; }); return; }
+      [].forEach.call(bar.querySelectorAll('[data-q],[data-t="fib"],[data-t="box"],[data-t="meas"],[data-t="long"]'), function (b) { b.style.display = wkv ? 'none' : ''; }); return; }
     bar.classList.remove('zdDock'); if (bar.parentNode !== ch.parentNode) ch.parentNode.appendChild(bar);
     var tgt = wkv || ch, top0 = wkv ? 20 : PY0;
     bar.style.display = (ch.style.display === 'none' && !wkv) ? 'none' : 'flex';
-    [].forEach.call(bar.querySelectorAll('[data-q],[data-t="fib"],[data-t="meas"],[data-t="long"]'), function (b) { b.style.display = wkv ? 'none' : ''; });
+    [].forEach.call(bar.querySelectorAll('[data-q],[data-t="fib"],[data-t="box"],[data-t="meas"],[data-t="long"]'), function (b) { b.style.display = wkv ? 'none' : ''; });
     var host = bar.offsetParent || ch.parentNode, hr = host.getBoundingClientRect(), cr = tgt.getBoundingClientRect(), sc = cr.width / 360 || 1;   /* svg 没有 offsetTop, 用相对父卡的屏幕坐标 */
     /* 11-13 用户: 小画笔能移动 —— 按住画笔拖, 位置(相对默认左上角的偏移)记本机; 拖出卡外会被拉回 */
     var OF = { x: 0, y: 0 }; try { OF = JSON.parse(localStorage.getItem('zd_pos_v1') || '{"x":0,"y":0}'); } catch (eO) { }
@@ -8548,6 +8560,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     bar.innerHTML = '<button type="button" data-t="line" title="趋势线：在主图或副图按住起点，拖到终点松手；需要提醒时选中线再点铃铛" aria-label="两点趋势线">' + IC.line + '</button>' +
       '<button type="button" data-t="hl" title="水平线(点一下放一条, 点价签锁住)" aria-label="水平线">' + IC.hl + '</button>' +
       '<button type="button" data-t="fib" title="斐波" aria-label="斐波">' + IC.fib + '</button>' +
+      '<button type="button" data-t="box" title="箱体：主图上按住拖出矩形(起点终点=对角两角), 标箱顶/箱底价; 拖角/拖身调整, 删除键删" aria-label="箱体">' + IC.box + '</button>' +   /* 12-16 箱体 */
       '<button type="button" data-t="meas" title="测量" aria-label="测量">' + IC.meas + '</button>' +
       '<button type="button" data-t="long" title="多头仓位(拖出: 起点=开仓, 终点=目标; 下面红框=止损, 拖蓝角改; 点画好的仓位弹出参数面板, 可改价格/股数)" aria-label="多头仓位"><svg viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="6" fill="#089981" opacity=".85"/><rect x="3" y="8.5" width="10" height="4.5" fill="#f23645" opacity=".85"/><line x1="3" y1="8.5" x2="13" y2="8.5" stroke="#fff" stroke-width="1"/></svg></button>' +   /* 11-18 可交互仓位工具: 独立参数面板 + 独立股数 */
       '<button type="button" class="zd-eye" title="隐藏/显示画线" aria-label="隐藏或显示画线">' + IC.eye + '</button>' +
@@ -8596,13 +8609,18 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     if (hid) return null;
     var pv = pnOf(e.target); if (!pv) return null;
     var pn = pv[0], svg = pv[1], q = toS(svg, e.clientX, e.clientY); if (!q) return null;
-    var L = load(), hit = null, sc = 360 / (svg.getBoundingClientRect().width || 360), R = 14 * sc, RB = 9 * sc;
+    var L = load(), hit = null, sc = 360 / (svg.getBoundingClientRect().width || 360), tc = e && e.pointerType === 'touch', R = (tc ? 24 : 14) * sc, RB = (tc ? 18 : 9) * sc;   /* 12-16: 手指点线常按不准(9px太小), 被K线平移手势抢走=蜡烛跟手动; 触摸容忍放大到24/18, 鼠标精度不变 */
     for (var i = L.length - 1; i >= 0 && !hit; i--) {
       var ln = L[i]; if (ln.pn !== pn || ln._h) continue;
       var ax = ln.ax, ay = dec(pn, ln.ay), bx = ln.bx, by = dec(pn, ln.by);
       if (ln.k === 'long') { var lxa = Math.min(ax, bx), lxb = Math.max(ax, bx), lys = dec(pn, longSp(ln)), lyt = Math.min(ay, by, lys), lyb = Math.max(ay, by, lys);
         if (Math.hypot(q.x - lxb, q.y - lys) <= R) hit = { i: i, k: 's' }; else if (Math.hypot(q.x - lxb, q.y - by) <= R) hit = { i: i, k: 'b' }; else if (Math.hypot(q.x - lxa, q.y - ay) <= R) hit = { i: i, k: 'a' };
         else if (q.x >= lxa && q.x <= lxb && q.y >= lyt && q.y <= lyb) hit = { i: i, k: 'body', ax: ax, ay: ay, bx: bx, by: by, sy: lys };
+        continue; }
+      if (ln.k === 'box') { var ox0 = Math.min(ax, bx), ox1 = Math.max(ax, bx), oy0 = Math.min(ay, by), oy1 = Math.max(ay, by);   /* 12-16 箱体: 角点拖/体内拖整箱 */
+        if (Math.hypot(q.x - ax, q.y - ay) <= R) hit = { i: i, k: 'a' };
+        else if (Math.hypot(q.x - bx, q.y - by) <= R) hit = { i: i, k: 'b' };
+        else if (q.x >= ox0 - RB && q.x <= ox1 + RB && q.y >= oy0 - RB && q.y <= oy1 + RB) hit = { i: i, k: 'body', ax: ax, ay: ay, bx: bx, by: by };
         continue; }
       if (Math.hypot(q.x - ax, q.y - ay) <= R) hit = { i: i, k: 'a' };
       else if (Math.hypot(q.x - bx, q.y - by) <= R) hit = { i: i, k: 'b' };
@@ -8632,9 +8650,9 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     if (!window.zpDrawOn && !(H && H.hit && !mini)) { if ((sel >= 0 || selH >= 0) && pnOf(e.target)) { sel = -1; selH = -1; paint(); } return; }   /* 没进工具态: 只接管按在已画好东西上的手势 */
     if (!H) return;
     var pn = H.pn, svg = H.svg, q = H.q, hit = tool ? null : H.hit;
-    if (!hit && (tool === 'meas' || tool === 'fib' || tool === 'long') && pn !== 'ch') return;
+    if (!hit && (tool === 'meas' || tool === 'fib' || tool === 'long' || tool === 'box') && pn !== 'ch') return;
     if (activePid != null && activePid !== e.pointerId) return; activePid = e.pointerId;
-    if (!hit && (tool === 'meas' || tool === 'fib' || tool === 'long') && pn !== 'ch') return;
+    if (!hit && (tool === 'meas' || tool === 'fib' || tool === 'long' || tool === 'box') && pn !== 'ch') return;
     e.preventDefault(); e.stopPropagation();
     if (hit && hit.k === 'hbody') { selH = hit.h; sel = -1; drag = { k: 'h', i: hit.h, svg: svg }; window.zpDrawBusy = true; paint(); return; }
     if (!hit && tool === 'hl') { var HN = loadH(); HN.push(pn === 'ch' ? { p: +pOfY(q.y).toFixed(3), lk: false } : pn === 'wk' ? { pn: 'wk', p: +pOfYwk(q.y).toFixed(3), lk: false } : pn === 'rso' && window.zpRsoV ? { pn: 'rso', y: +q.y.toFixed(1), v: zpRsoV.vOf(q.y), rp: window.zpPerOf ? zpPerOf() : 0, p: 0, lk: false, al: false } : { pn: pn, y: +q.y.toFixed(1), v: paneVal(q.y), vv: 1, sm: window.__zpPaneModeJL || 'zz', p: 0, lk: false, al: true }); saveH(HN); selH = HN.length - 1; sel = -1; drag = { k: 'h', i: selH, svg: svg }; window.zpDrawBusy = true; paint(); return; }
@@ -8650,7 +8668,7 @@ body.ampRevOn .zd-bar.zdDock{display:none!important}
     if (hit) { sel = hit.i; drag = { k: hit.k, i: hit.i, pn: pn, svg: svg, sx: q.x, sy: q.y, o: hit, moved: false }; window.zpDrawBusy = true; paint(); return; }
     sel = -1; dropPend(); L = load();
     var sp0 = tool === 'fib' && pn === 'ch' ? fibSnap(svg, q.x, q.y) : null;   /* 11-08: 斐波起点吸附高低点 */
-    var it = { pn: pn, ax: sp0 ? sp0.x : +q.x.toFixed(1), ay: sp0 ? sp0.p : enc(pn, q.y), bx: sp0 ? sp0.x : +q.x.toFixed(1), by: sp0 ? sp0.p : enc(pn, q.y) }; if (pn === 'pane') { it.vv = 1; it.sm = window.__zpPaneModeJL || 'zz'; it.av = paneVal(q.y); it.bv = it.av; it.al = false; } if (tool === 'fib') it.k = 'fib'; if (tool === 'long') { it.k = 'long'; it.qty = qtyDef(); it.side = 'long'; it.cur = 'CNY'; }   /* 11-18 多头仓位: 独立股数(每轮→持仓→100), 固定 LONG/CNY, 存进 ln */
+    var it = { pn: pn, ax: sp0 ? sp0.x : +q.x.toFixed(1), ay: sp0 ? sp0.p : enc(pn, q.y), bx: sp0 ? sp0.x : +q.x.toFixed(1), by: sp0 ? sp0.p : enc(pn, q.y) }; if (pn === 'pane') { it.vv = 1; it.sm = window.__zpPaneModeJL || 'zz'; it.av = paneVal(q.y); it.bv = it.av; it.al = false; } if (tool === 'fib') it.k = 'fib'; if (tool === 'box') it.k = 'box'; if (tool === 'long') { it.k = 'long'; it.qty = qtyDef(); it.side = 'long'; it.cur = 'CNY'; }   /* 11-18 多头仓位: 独立股数(每轮→持仓→100), 固定 LONG/CNY, 存进 ln */
     L.push(it); save(L); drag = { k: 'new', i: L.length - 1, pn: pn, svg: svg, sx: q.x, sy: q.y, moved: false }; window.zpDrawBusy = true; paint();
   }
   var mvRaf = 0, mvEv = null, activePid = null;
