@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="zh"><head><script>(function(){var q=new URLSearchParams(location.search),c=String(q.get('code')||'').toLowerCase(),valid=/^(?:(?:sh|sz|bj)?\d{6})$/.test(c);window.LG_REAL_ENTRY=valid;window.LG_ORDERFLOW_SAMPLE=!valid&&q.get('sample')==='1'})();</script><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<title>流光 · 副图驾驶舱 1210a · 真实价资与完整订单流</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; fill=&#39;%2319191d&#39;/%3E%3Cpath d=&#39;M4 23 11 14l6 4 11-12&#39; fill=&#39;none&#39; stroke=&#39;%2368ead5&#39; stroke-width=&#39;2&#39;/%3E%3C/svg%3E"/><meta name="theme-color" content="#151518"/><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。"/>
+<title>流光 · 副图驾驶舱 1210b · 真实价资与完整订单流</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; viewBox=&#39;0 0 32 32&#39;%3E%3Crect width=&#39;32&#39; height=&#39;32&#39; fill=&#39;%2319191d&#39;/%3E%3Cpath d=&#39;M4 23 11 14l6 4 11-12&#39; fill=&#39;none&#39; stroke=&#39;%2368ead5&#39; stroke-width=&#39;2&#39;/%3E%3C/svg%3E"/><meta name="theme-color" content="#151518"/><meta name="description" content="本地CSV指标驾驶舱：行情、主力资金、共振信号与3D资金地形。"/>
 <!-- ftj.html v1 (11-25) 副图体检: 上传东财/腾讯/通达信/csv 数据(日线·分钟·分时·主力资金) → 每个副图单测 + 汇总(国家队卡式)。
      公式=作战屏/K线表同一份 jl_huo/jl_sx/jl_zd/jl_hy/jl_dk.js + jl_rso.js(拷自 ks.html, tools/bt/ftj_1125/rso_parity.js 0差异)。
      ftj v2 (11-25晚) F-FTJ2 口径新增(全部没回测只显示, 数据只在本机算): ATR(14,Wilder)副图 / 缺口(跳空0.5%=昨收→今开·影线跌回缺口底即补完 + FVG三蜡烛·同K站口径·缺口力度=高度÷ATR14) /
@@ -580,7 +580,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
     if (e.fly) return;
     e.fly = 1; e.code = code;
     var sym = /^(sh|sz)\d{6}$/i.test(code) ? code.toLowerCase() : (/^[569]/.test(String(code).replace(/\D/g, '')) ? 'sh' : 'sz') + String(code).replace(/\D/g, '');
-    var k = MK[lv], hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var k = MK[lv], hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) { e.fly = 0; e.err = '几个域名都没通'; e.at = Date.now(); redraw(host);
         if (!e.tmr) e.tmr = setTimeout(function () { e.tmr = 0; if (!e.bars && !e.fly && host.isConnected && e.code === code) redraw(host); }, 16000);   /* 兜底自动重试: 一轮失败后16秒再试一次, 不叠发 */
@@ -1179,7 +1179,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   var LVSX = ['日', '15分', '5分', '1分'], MKX = { '15分': 'm15', '5分': 'm5', '1分': 'm1' };
   function fetchMinJ(code, lv, cb) {
     var sym = symOf(code); if (!sym) return cb(null, '拿不到代码');
-    var hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) return cb(null, '三个域名都没通');
       var h = hosts[i++];
@@ -1197,7 +1197,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   }
   function fetchDayJ(code, cb) {
     var sym = symOf(code); if (!sym) return cb(null, '拿不到代码');
-    var hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) return cb(null, '三个域名都没通');
       var h = hosts[i++];
@@ -1420,7 +1420,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   function symFull(code) { var s = symOf(code); return s || (/^(sh|sz)\d{6}$/i.test(String(code)) ? String(code).toLowerCase() : ''); }
   function fetchDayJ(code, cb) {
     var sym = symFull(code); if (!sym) return cb(null, '拿不到代码');
-    var hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) return cb(null, '三域名都没通');
       var h = hosts[i++];
@@ -1434,7 +1434,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   function fetchMinJ(code, lv, cb) {
     var sym = symFull(code); if (!sym) return cb(null, '拿不到代码');
     var MK = { '30分': 'm30', '15分': 'm15', '5分': 'm5', '1分': 'm1' }, k = MK[lv] || 'm15';
-    var hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) return cb(null, '三域名都没通');
       var h = hosts[i++];
@@ -1761,7 +1761,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   function fetchMinJ(code, lv, cb) {
     var sym = symOf(code); if (!sym) return cb(null, '拿不到代码');
     var MKX = { '30分': 'm30', '15分': 'm15', '5分': 'm5', '1分': 'm1' };
-    var hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) return cb(null, '三个域名都没通');
       var h = hosts[i++];
@@ -1779,7 +1779,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   }
   function fetchDayJ(code, cb) {
     var sym = symOf(code); if (!sym) return cb(null, '拿不到代码');
-    var hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) return cb(null, '三个域名都没通');
       var h = hosts[i++];
@@ -2040,7 +2040,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   function fetchMinJ(code, lv, cb) {
     var sym = symOf(code); if (!sym) return cb(null, '拿不到代码');
     var MKX = { '30分': 'm30', '15分': 'm15', '5分': 'm5', '1分': 'm1' };
-    var hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) return cb(null, '三个域名都没通');
       var h = hosts[i++];
@@ -2058,7 +2058,7 @@ body,button,input,select,textarea{font-family:-apple-system,BlinkMacSystemFont,"
   }
   function fetchDayJ(code, cb) {
     var sym = symOf(code); if (!sym) return cb(null, '拿不到代码');
-    var hosts = ['proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn', 'ifzq.gtimg.cn'], i = 0;
+    var hosts = ['ifzq.gtimg.cn', 'proxy.finance.qq.com/ifzqgtimg', 'web.ifzq.gtimg.cn'], i = 0;
     (function nx() {
       if (i >= hosts.length) return cb(null, '三个域名都没通');
       var h = hosts[i++];
@@ -7054,3 +7054,4 @@ if(SAMPLE_BUILD&&W.FTJ&&FTJ.ui&&FTJ.ui.tab==='订单流')setTimeout(function(){v
 
 
 </body></html>
+<!-- 注：部分内容可能由AI生成 -->
